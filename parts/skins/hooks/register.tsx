@@ -4,7 +4,9 @@ import type { EngineInterface, Register, RenderElement, RenderSurface, SessionCo
 import type { CustomSkin, Disclosure, Prefs, SkinSlot, SkinsMarkdownArgs, Touch, TurnStats, UsageSnap } from '../types'
 import { DEFAULT_PREFS, listing, nextTables, parsePrefs, runSkinCommand, TOGGLES, withCalm } from './command'
 import { buildCustom, resolveSkin, skinNames, withSlot } from './custom'
-import { forTheme, gnomeDark, macDark, resolveLight, windowsDark } from './light'
+import { forTheme, resolveLight } from './light'
+import { followSystem } from '../../window/register'
+import { systemDark } from '../../window/system'
 import { parseFolders, prefsFor, withFolder, withoutFolder } from './folders'
 import { DESIGN_TOOL, runDesign } from './designer'
 import type { DesignState } from './designer'
@@ -30,9 +32,7 @@ import { shortenPath } from './format'
 import { kindOf, summarize, toolLabel } from './tools'
 import { commandOf, errorLine, isQuiet, quietLabel } from './quiet'
 import { MAX_MARKDOWN, replySegments } from './reply'
-import { isDue, isNewer, LATEST_URL, STAR_NOTICE, starStep, updateNotice, versionOf } from './updates'
 import { hyperlinksFrom, touchOf } from './links'
-import type { Checked, Star } from './updates'
 
 const SETTINGS = 'skins-settings'
 const GALLERY = 'skins-gallery'
@@ -72,6 +72,8 @@ const turnsAtom = atom({ plugin: 'hivemind', key: 'turns' } as const, {})
 const durationAtom = atom({ plugin: 'hivemind', key: 'duration' } as const, -1)
 const editingAtom = atom({ plugin: 'hivemind', key: 'editing' } as const, 'user' as SkinSlot)
 const lightAtom = atom({ plugin: 'hivemind', key: 'isLight' } as const, false)
+// Set by the window part: the chat has to go with the window it is drawn on, whatever the computer is set to.
+const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
 const imagesAtom = atom({ plugin: 'hivemind', key: 'images' } as const, false)
 // Whether a call only looked, so quiet output folds its result away.
 const quietAtom = atom({ plugin: 'hivemind', key: 'quiet' } as const, false)
@@ -104,12 +106,17 @@ type Active = { prefs: Prefs; skin: Skin; custom: Record<string, CustomSkin> }
 
 const NO_STATS: TurnStats = { tools: 0, added: 0, removed: 0 }
 
-async function activeSkin($: EngineInterface): Promise<Active | null> {
+// The surfaces that the window part's colors reach. A terminal keeps its own ground.
+const PAINTED: ReadonlySet<RenderSurface> = new Set<RenderSurface>(['desktop', 'mobile'])
+
+async function activeSkin($: EngineInterface, surface?: RenderSurface): Promise<Active | null> {
   const prefs = await read($, prefsAtom)
   const custom = await read($, customAtom)
   const skin = resolveSkin(prefs.skin, custom)
+  const mode = surface !== undefined && PAINTED.has(surface) ? await read($, windowModeAtom) : null
+  const isLight = mode === null ? await read($, lightAtom) : mode === 'light'
 
-  return skin === undefined ? null : { prefs, skin: forTheme(skin, await read($, lightAtom)), custom }
+  return skin === undefined ? null : { prefs, skin: forTheme(skin, isLight), custom }
 }
 
 // Whether the skin-code mod draws this reply's code in a VS Code theme. False when it is not
@@ -140,16 +147,6 @@ async function drawnBySkinCode($: EngineInterface, text: unknown): Promise<boole
   }
 }
 
-// Where each system keeps its appearance, and how to read the answer.
-const PROBES = [
-  { argv: ['defaults', 'read', '-g', 'AppleInterfaceStyle'], dark: macDark },
-  {
-    argv: ['reg', 'query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'AppsUseLightTheme'],
-    dark: windowsDark,
-  },
-  { argv: ['gsettings', 'get', 'org.gnome.desktop.interface', 'color-scheme'], dark: gnomeDark },
-] as const
-
 // Read once a session or a turn and kept here: each read through `$` is a dispatch, and
 // every row draws often. Whether the terminal draws OSC 8 links, the session's folder, and
 // whether this turn has touched a file at all (the list itself is `touchedAtom`).
@@ -159,32 +156,11 @@ let hasTouched = false
 
 const cwdOf = async ($: EngineInterface): Promise<string> => sessionCwd ?? (await $.session.cwd())
 
-// The probe that answered last, so the timer asks one system rather than all three.
-let answering: (typeof PROBES)[number] | undefined
-
-// The system's appearance, for an `auto` theme. Undefined when no probe answers.
-async function systemDark($: EngineInterface): Promise<boolean | undefined> {
-  for (const probe of answering === undefined ? PROBES : [answering, ...PROBES]) {
-    try {
-      const dark = probe.dark(await $.process.run([...probe.argv], { timeoutMs: 2000 }))
-
-      if (dark !== undefined) {
-        answering = probe
-        return dark
-      }
-    } catch {
-      // The other systems' tools are missing here; that is expected, not a failure.
-    }
-  }
-
-  answering = undefined
-  return undefined
-}
-
 // Claude Code's own theme decides whether skins draw for a light or a dark background:
 // `SKINS_THEME` first, then the theme setting, and for `auto` the terminal and the system.
 // `theme` is a value just written, which `$.config.list()` does not answer with yet.
-// Resolves true when the answer came from the system's appearance, which can change under it.
+// The window goes by the system alone, so that is always asked.
+// Resolves true when the system answered: its appearance can change under it.
 // A setting that cannot be read (no session bound yet, or an organization policy that keeps
 // settings from user plugins, #107) still lets SKINS_THEME and the system decide; the
 // rejection is passed on once the palette is set, so the caller can try the setting again.
@@ -204,15 +180,15 @@ async function refreshTheme($: EngineInterface, theme?: unknown): Promise<boolea
     theme: setting,
     colorfgbg: await $.env.get('COLORFGBG'),
   }
-  // Asks the system only when nothing before it decided.
-  const needsSystem = resolveLight(hints) !== resolveLight({ ...hints, systemDark: false })
-  const dark = needsSystem ? await systemDark($) : undefined
+  const dark = await systemDark($)
   const isLight = resolveLight({ ...hints, systemDark: dark })
 
   // A write redraws every row, and the system is asked again every few seconds.
   if ((await read($, lightAtom)) !== isLight) {
     await update($, lightAtom, () => isLight)
   }
+
+  await followSystem($, dark)
 
   if (unread !== undefined) {
     throw unread
@@ -607,7 +583,7 @@ async function drawMarkdown($: EngineInterface, args: SkinsMarkdownArgs): Promis
     throw new Error('skins.markdown takes { surface, text, columns }: a surface name, a string and a number')
   }
 
-  const active = await activeSkin($)
+  const active = await activeSkin($, args.surface)
   const segments = active === null || args.text.length > MAX_MARKDOWN * 4 ? null : replySegments(args.text, active.prefs, args.surface)
 
   if (active === null || segments === null) {
@@ -943,7 +919,7 @@ export const register: Register = on => {
 
   // Every element the skin draws, numbered, to point at when asking for a change.
   on('ui.render', { component: 'Pane', requestId: GALLERY }, async ($, e) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
     const ui = $.ui.resolve(e)
 
     if (active === null) {
@@ -957,7 +933,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const kind = kindOf(e.props.tool)
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
 
     if (kind === null || active === null) {
       return next(e)
@@ -1014,7 +990,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
 
     if (active === null) {
       return next(e)
@@ -1044,7 +1020,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
     const output = e.props.output as { stdout?: unknown } | null
     const copy = (text: string) => {
       void $.ui.copy({ text, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
@@ -1123,7 +1099,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
 
     // Off the terminal your messages keep Claude Code's own component: it carries the copy
     // and rewind buttons, the context menu and selectable text, which an outline would lose.
@@ -1154,7 +1130,7 @@ export const register: Register = on => {
 
   // A reply keeps Claude Code's own drawing unless it holds a card or markdown the pack draws.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
 
     const text = e.props.text
 
@@ -1192,7 +1168,7 @@ export const register: Register = on => {
   // tables and code as cards, a run of `key: value` lines as a table. /skin's own rows are
   // already the skin's.
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
 
     if (active === null || !active.prefs.commands || active.prefs.tables === 'off' || e.props.isErrored || e.props.command === 'skin') {
       return next(e)
@@ -1219,7 +1195,7 @@ export const register: Register = on => {
   // The terminal's spinner gets the skin's word with a shimmer; the desktop's keeps its
   // word, which says what the step is doing, beside an animated icon.
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
 
     if (active === null) {
       return next(e)
@@ -1249,7 +1225,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
 
     if (active === null) {
       return next(e)
@@ -1264,7 +1240,7 @@ export const register: Register = on => {
   // The band above the prompt: context and plan limits. Another mod's drawing there,
   // and a survey, keep their place.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
     const usage = await read($, usageAtom)
     // Drawn from the clock so a countdown switched on shows at once; reading the atom
     // redraws the band when the minute tick changes one.
@@ -1308,7 +1284,7 @@ export const register: Register = on => {
 
   // Claude Code's own dialog stays whole: the skin only adds a band above it.
   on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
-    const active = await activeSkin($)
+    const active = await activeSkin($, e.surface)
     const theirs = await next(e)
 
     if (active === null) {

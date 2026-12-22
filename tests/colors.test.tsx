@@ -1,8 +1,9 @@
-import { SVG_COLORS } from '../parts/flightdeck/hooks/core'
+import { SVG_COLORS, SVG_COLORS_LIGHT } from '../parts/flightdeck/hooks/core'
 import { spinnerColor } from '../parts/skins/hooks/icons'
 import { ACCENT_RED } from '../parts/skins/hooks/prose'
 import github from '../parts/skins/hooks/themes/github'
-import { theme } from '../parts/window/register'
+import { deeper } from '../parts/pet/hooks/daylight'
+import { problems, theme } from '../parts/window/register'
 import { expect, test } from 'claude-code/testing'
 
 const GROUND = '#0a0c10'
@@ -52,5 +53,29 @@ test('the window has the same green, red, gold and blue as the chat, and its but
 
       expect([role, fill, seen >= 4.4]).toEqual([role, fill, true])
     }
+  }
+})
+
+test('the light half is GitHub Light on paper, and reads well', () => {
+  const { inputs } = theme as unknown as { inputs: { light: Record<string, string> } }
+  const pale = github.light ?? github.palette
+
+  expect(problems.filter(line => line.includes('Desktop won'))).toEqual([])
+  expect(inputs.light['text-git-added']).toBe(pale.ok)
+
+  for (const color of [...Object.values(SVG_COLORS_LIGHT), ...['read', 'write', 'run', 'search', 'web', 'mcp', 'other', 'user', 'fg', 'muted', 'ok', 'err', 'warn'].map(key => (pale as unknown as Record<string, string>)[key] ?? '')]) {
+    for (const ground of ['#f4ecdd', '#faf5ea', pale.surface, pale.zebra]) {
+      expect([color, ground, contrast(color, ground) >= 4.5]).toEqual([color, ground, true])
+    }
+  }
+
+  for (const role of ['accent', 'danger', 'success', 'warning', 'pro']) {
+    const seen = contrast(inputs.light[`role-${role}-on`] ?? '', inputs.light[`role-${role}-fill`] ?? '')
+    expect([role, seen >= 4.4]).toEqual([role, true])
+  }
+
+  // The palest things he carries still show on paper.
+  for (const color of ['#e6edf3', '#c9d1d9', '#f2e36b', '#d8ff6b', '#ffffff', '#7ee787']) {
+    expect([color, contrast(deeper(color), '#f4ecdd') >= 1.9]).toEqual([color, true])
   }
 })

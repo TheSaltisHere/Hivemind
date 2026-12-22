@@ -65,6 +65,7 @@ import {
   noteTool,
   PALETTES,
   SVG_COLORS,
+  SVG_COLORS_LIGHT,
   parseConfig,
   prettyModel,
   promptLine,
@@ -79,6 +80,7 @@ import {
   stepLoop,
 } from './core'
 import type { Config, Panel } from './core'
+import { LOOKS, chooseLook } from '../../window/register'
 
 // The pane's id keeps its first name, so that the app still knows the pane.
 const PANE = 'flightdeck'
@@ -100,6 +102,9 @@ const receipt = atom({ plugin: 'hivemind', key: 'receipt' } as const, null)
 const view = atom({ plugin: 'hivemind', key: 'view' } as const, DEFAULT_VIEW)
 const roster = atom({ plugin: 'hivemind', key: 'roster' } as const, DEFAULT_ROSTER)
 /** Whether the dashboard was closed, by the person or by command: then a button offers it again. */
+const LOOK_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' }
+const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
+const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
 const deckClosed = atom({ plugin: 'hivemind', key: 'deckClosed' } as const, false)
 
 type ServerBlock = { type: string; id?: string; name?: string; tool_use_id?: string }
@@ -726,6 +731,8 @@ export const register: Register = (on, options) => {
     const hasClient = 'Client' in els
     const hasRail = hasClient && !faulted.has(faultKey(e.surface, 'rail.tsx'))
     const hasClock = hasClient && !faulted.has(faultKey(e.surface, 'elapsed.tsx'))
+    const look = await read($, lookAtom)
+    const mode = await read($, windowModeAtom)
     const [m, u, a, g, cards, lp, lines, t, r, v, now, mono] = await Promise.all([
       getMain($),
       getUsage($),
@@ -1307,6 +1314,7 @@ export const register: Register = (on, options) => {
       e.surface !== 'terminal' && cards.length > 0
         ? (() => {
             const { Svg } = $.ui.resolve(e)
+            const svg = mode === 'light' ? SVG_COLORS_LIGHT : SVG_COLORS
             const rowH = 18
             const pxW = 520
             const geo = lanes(cards.slice(-10), now, 100)
@@ -1316,9 +1324,9 @@ export const register: Register = (on, options) => {
                 const gm = geo[i]
                 const x = 150 + ((gm?.before ?? 0) / 100) * (pxW - 160)
                 const wpx = Math.max(3, ((gm?.bar ?? 1) / 100) * (pxW - 160))
-                const fill = c.status === 'running' ? SVG_COLORS.running : c.status === 'done' ? SVG_COLORS.done : c.status === 'failed' ? SVG_COLORS.failed : SVG_COLORS.other
+                const fill = c.status === 'running' ? svg.running : c.status === 'done' ? svg.done : c.status === 'failed' ? svg.failed : svg.other
                 const label = shorten(cardTitle(c), 22).replace(/[<&>]/g, '')
-                return `<text x="4" y="${i * rowH + 13}" font-size="11" fill="${SVG_COLORS.label}">${label}</text><rect x="${x}" y="${i * rowH + 4}" width="${wpx}" height="10" rx="3" fill="${fill}"/>`
+                return `<text x="4" y="${i * rowH + 13}" font-size="11" fill="${svg.label}">${label}</text><rect x="${x}" y="${i * rowH + 4}" width="${wpx}" height="10" rx="3" fill="${fill}"/>`
               })
               .join('')
             const svgH = Math.min(10, cards.length) * rowH + 4
@@ -1453,6 +1461,16 @@ export const register: Register = (on, options) => {
             </Box>
           ))}
         </Box>
+        {/* Only where the window takes the colors; a terminal has its own. */}
+        {mode !== null && (e.surface === 'desktop' || e.surface === 'mobile') ? (
+          <Box key="look" justifyContent="center" columnGap={1} marginBottom={1}>
+            {LOOKS.map(name => (
+              <Button key={`look-${name}`} variant={name === look ? 'primary' : 'secondary'} onPress={() => chooseLook($, name)}>
+                {LOOK_LABELS[name]}
+              </Button>
+            ))}
+          </Box>
+        ) : null}
         {body}
         {svgLanes}
       </Box>

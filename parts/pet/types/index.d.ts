@@ -24,4 +24,5 @@ export type PetProps = {
   won: Won
   helpers: number
   columns: number // of the stage he moves on
+  isLight: boolean // the window behind him
 }

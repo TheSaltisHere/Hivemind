@@ -1,5 +1,6 @@
 {
   "name": "hivemind-mods",
+  "description": "Hivemind: a pixel pet, an agent dashboard and a GitHub look, light or dark, for Claude Code",
   "owner": {
     "name": "TheSaltisHere"
   },
