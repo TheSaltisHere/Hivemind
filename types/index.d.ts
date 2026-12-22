@@ -234,7 +234,6 @@ export type Win = 'trophy' | 'rocket' | 'commit'
 /** The newest win of the main session: a count that moves with each one. */
 export type Won = { count: number; win: Win; isComeback?: boolean } // `isComeback`: tests that had failed again and again
 
-
 /** The newest tool call of the main session: a count that moves with each one. */
 export type Doing = { count: number; work: Work; isOver: boolean }
 
@@ -245,6 +244,7 @@ export type PetProps = {
   won: Won
   helpers: number
   columns: number // of the stage he moves on
+  isLight: boolean // the window behind him
 }
 
 declare module 'claude-code' {
@@ -294,7 +294,7 @@ declare module 'claude-code' {
       pinned: boolean
       settle: number
       lastReply: string
-    
+
       meta: { schemaVersion: number }
       main: Main
       deckUsage: Usage
@@ -308,7 +308,7 @@ declare module 'claude-code' {
       view: View
       roster: Roster
       deckClosed: boolean
-    
+
       ended: Ended
       doing: Doing
       won: Won

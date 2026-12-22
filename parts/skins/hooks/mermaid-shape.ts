@@ -194,7 +194,11 @@ export function parseRadar(body: readonly string[]): Radar | null {
           return null
         }
 
-        setting[1] === 'max' ? (max = Number(value)) : setting[1] === 'min' ? (min = Number(value)) : (ticks = Math.max(1, Math.min(10, Math.round(Number(value)))))
+        setting[1] === 'max'
+          ? (max = Number(value))
+          : setting[1] === 'min'
+            ? (min = Number(value))
+            : (ticks = Math.max(1, Math.min(10, Math.round(Number(value)))))
       }
     } else if (/^axis\s/.test(statement)) {
       const read = namedList(statement.slice(4))
@@ -345,7 +349,9 @@ export function parseSankey(body: readonly string[]): Sankey | null {
     }
   }
 
-  return links.length === 0 || links.length > MAX_LINKS || order(nodes, links) === null ? null : { kind: 'sankey', title: '', nodes: order(nodes, links) ?? nodes, links }
+  return links.length === 0 || links.length > MAX_LINKS || order(nodes, links) === null
+    ? null
+    : { kind: 'sankey', title: '', nodes: order(nodes, links) ?? nodes, links }
 }
 
 // The nodes upstream first, each ahead of every node it feeds; null for a cycle, which

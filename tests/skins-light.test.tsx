@@ -99,12 +99,16 @@ async function onLightWindow($: Engine, on: On, skin: string) {
 
 test('a non-github skin on a painted light window draws its code and tables on the paper band', async ($, on) => {
   await onLightWindow($, on, 'ayu')
-  const text = JSON.stringify(await $.ui.render({ ...SITE, component: 'AssistantMessage', requestId: 'm1', props: { text: REPLY, isStreaming: false } } as never))
+  const text = JSON.stringify(
+    await $.ui.render({ ...SITE, component: 'AssistantMessage', requestId: 'm1', props: { text: REPLY, isStreaming: false } } as never)
+  )
   expect(text).toContain('#e9dfcc')
 
   // The skin's own colours before the light reading, and not the one drawn: none may reach the window.
   const drawn = forTheme(ayu, true, true).palette
-  const raw = SLOTS.filter(slot => HEX.test(ayu.palette[slot]) && (ayu.light?.[slot] ?? ayu.palette[slot]) !== drawn[slot]).map(slot => (ayu.light?.[slot] ?? ayu.palette[slot]).toLowerCase())
+  const raw = SLOTS.filter(
+    slot => HEX.test(ayu.palette[slot]) && (ayu.light?.[slot] ?? ayu.palette[slot]) !== drawn[slot]
+  ).map(slot => (ayu.light?.[slot] ?? ayu.palette[slot]).toLowerCase())
   expect(raw.length > 0).toBe(true)
   expect(raw.filter(color => text.toLowerCase().includes(color))).toEqual([])
 })

@@ -40,7 +40,9 @@ function computer(on: On, { isLight, isPainted, setting, saved }: Setup) {
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('tool.register', () => ({ value: { tool: 'mcp__hivemind__design' } }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
-  on('process.run', () => ({ value: system.isLight ? { exitCode: 1, stdout: '', stderr: 'does not exist' } : { exitCode: 0, stdout: 'Dark\n', stderr: '' } }) as never)
+  on('process.run', () => ({
+    value: system.isLight ? { exitCode: 1, stdout: '', stderr: 'does not exist' } : { exitCode: 0, stdout: 'Dark\n', stderr: '' },
+  }) as never)
   on('theme.set', () => {
     if (!isPainted) {
       throw new Error('no theme')

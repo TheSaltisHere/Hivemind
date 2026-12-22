@@ -448,17 +448,30 @@ function accentBox(mark: Accent, bodyNode: MathNode, style: Style, colors: Color
         const from = isWide ? x : left - 0.06 * s
         const to = isWide ? x + body.w : right + 0.06 * s
 
-        return stroke(`M${round(from)} ${round(at - 0.08 * s)} L${round(to)} ${round(at - 0.08 * s)} M${round(to - 0.12 * s)} ${round(at - 0.17 * s)} L${round(to)} ${round(at - 0.08 * s)} L${round(to - 0.12 * s)} ${round(at + 0.01 * s)}`, thickness, colors.fg)
+        return stroke(
+          `M${round(from)} ${round(at - 0.08 * s)} L${round(to)} ${round(at - 0.08 * s)} M${round(to - 0.12 * s)} ${round(at - 0.17 * s)} L${round(to)} ${round(at - 0.08 * s)} L${round(to - 0.12 * s)} ${round(at + 0.01 * s)}`,
+          thickness,
+          colors.fg,
+        )
       }
       case 'tilde': {
         const quarter = span / 4
 
-        return stroke(`M${round(left)} ${round(at - 0.04 * s)} Q${round(left + quarter)} ${round(at - 0.16 * s)} ${round(centre)} ${round(at - 0.08 * s)} T${round(right)} ${round(at - 0.1 * s)}`, thickness, colors.fg)
+        return stroke(
+          `M${round(left)} ${round(at - 0.04 * s)} Q${round(left + quarter)} ${round(at - 0.16 * s)} ${round(centre)} ${round(at - 0.08 * s)} T${round(right)} ${round(at - 0.1 * s)}`,
+          thickness,
+          colors.fg,
+        )
       }
       case 'dot':
         return `<circle cx="${round(centre)}" cy="${round(at - 0.08 * s)}" r="${round(0.055 * s)}" fill="${colors.fg}"/>`
       case 'ddot':
-        return [-0.12, 0.12].map(dx => `<circle cx="${round(centre + dx * s)}" cy="${round(at - 0.08 * s)}" r="${round(0.05 * s)}" fill="${colors.fg}"/>`).join('')
+        return [-0.12, 0.12]
+          .map(
+            dx =>
+              `<circle cx="${round(centre + dx * s)}" cy="${round(at - 0.08 * s)}" r="${round(0.05 * s)}" fill="${colors.fg}"/>`,
+          )
+          .join('')
       case 'under':
         return stroke(`M${round(x)} ${round(y + body.d + 0.1 * s)} L${round(x + body.w)} ${round(y + body.d + 0.1 * s)}`, thickness, colors.fg)
     }
@@ -499,7 +512,12 @@ function layout(node: MathNode, style: Style, colors: Colors): Box {
 }
 
 // `hasControl` leaves the header's right corner free for a Copy button laid over it.
-export function mathSvg(tex: string, palette: Palette, width: number, hasControl = false): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+export function mathSvg(
+  tex: string,
+  palette: Palette,
+  width: number,
+  hasControl = false,
+): { source: string; width: number; height: number; alt: string; entranceMs: number } {
   const node = parseTex(tex)
   const colors: Colors = { fg: palette.fg, op: palette.user, word: palette.muted }
   const formula = layout(node, { s: SIZE, display: true, script: false }, colors)
@@ -513,7 +531,9 @@ export function mathSvg(tex: string, palette: Palette, width: number, hasControl
   const lines = node.kind === 'grid' ? node.rows.length : 1
   const header = [
     `<text x="16" y="${HEADER_MID + 4}" font-size="11" style="fill:${palette.muted};letter-spacing:.1em;font-weight:600">MATH</text>`,
-    lines > 1 ? `<text x="${cardW - 16 - (hasControl ? CONTROL_SLOT : 0)}" y="${HEADER_MID + 4}" text-anchor="end" font-size="11" style="fill:${palette.muted}">${lines} lines</text>` : '',
+    lines > 1
+      ? `<text x="${cardW - 16 - (hasControl ? CONTROL_SLOT : 0)}" y="${HEADER_MID + 4}" text-anchor="end" font-size="11" style="fill:${palette.muted}">${lines} lines</text>`
+      : '',
     `<line x1="0" y1="${HEADER_H - 0.5}" x2="${cardW}" y2="${HEADER_H - 0.5}" stroke="${palette.muted}" stroke-opacity=".3"/>`,
   ].join('')
   const body = `<g class="rise" style="animation-delay:80ms"><g font-family="${MATH_FONT}" transform="translate(${round(x)} ${round(y)}) scale(${round(scale)})">${formula.draw(0, 0)}</g></g>`

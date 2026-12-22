@@ -106,7 +106,9 @@ test('on screen: training, and a question that stays up', async ($, on) => {
   let answer: unknown = { result: 'ok' }
   on('clock.now', () => ({ value: 1 }) as never) // the dashboard asks for it once a call has failed
   on('tool.call', () => answer as never)
-  const busy = await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, floatColumns: 30, isWorking: true } } as never) // no room to run
+  const busy = await $.ui.mount({
+    plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, floatColumns: 30, isWorking: true },
+  } as never) // no room to run
   const now = async () => JSON.stringify(await (busy as unknown as Ui).findAll({ type: 'Box', in: 'pet' }))
 
   await $.tool.call({ tool: 'Bash', command: 'python train.py' } as never)

@@ -1,4 +1,4 @@
-import type { Prefs } from '../types'
+import type { Prefs } from '../../../types'
 import { parsePrefs } from './command'
 
 // Folders that keep their own look, by the session's directory. A folder not named

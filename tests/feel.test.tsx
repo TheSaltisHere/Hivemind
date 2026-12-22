@@ -59,7 +59,10 @@ test('there are thirty scenes, and idle he shows them all but the ones that woul
 })
 
 // A color that only one break shows, for telling the order.
-const MARKS: [string, string][] = [['coffee', '#1a7f45'], ['owl', '#94694a'], ['rocker', '#ff8ac4'], ['paper', '#f2e36b'], ['reader', '#1158c7'], ['surfer', '#db61a2'], ['captain', '#1b2a4a']]
+const MARKS: [string, string][] = [
+  ['coffee', '#1a7f45'], ['owl', '#94694a'], ['rocker', '#ff8ac4'], ['paper', '#f2e36b'], ['reader', '#1158c7'],
+  ['surfer', '#db61a2'], ['captain', '#1b2a4a'],
+]
 
 test('idle, the breaks come in another order each time, every one once, with calm between', async $ => {
   const orders = new Set<string>()

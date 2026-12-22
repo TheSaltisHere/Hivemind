@@ -1,11 +1,30 @@
-import type { PetProps } from '../parts/pet/types'
+import type { PetProps } from '../types'
 import { BREAKS, step } from '../parts/pet/hooks/pet'
 import type { State } from '../parts/pet/hooks/pet'
 import { expect, test } from 'claude-code/testing'
 
-const START: State = { pose: 'idle', tick: 0, seenEnd: 0, seenDoing: 0, seenWon: 0, quiet: 0, deck: [], break: -1, sincePoke: 99, pokesInRow: 0, pokes: 0, gaze: 0 }
-const props = (over: object = {}) =>
-  ({ isWorking: false, helpers: 0, ended: { count: 0, isGood: true }, doing: { count: 0, work: 'thinking', isOver: true }, won: { count: 0, win: 'trophy' }, ...over }) as PetProps
+const START: State = {
+  pose: 'idle',
+  tick: 0,
+  seenEnd: 0,
+  seenDoing: 0,
+  seenWon: 0,
+  quiet: 0,
+  deck: [],
+  break: -1,
+  sincePoke: 99,
+  pokesInRow: 0,
+  pokes: 0,
+  gaze: 0,
+}
+const props = (over: object = {}) => ({
+  isWorking: false,
+  helpers: 0,
+  ended: { count: 0, isGood: true },
+  doing: { count: 0, work: 'thinking', isOver: true },
+  won: { count: 0, win: 'trophy' },
+  ...over,
+}) as PetProps
 const run = (state: State, now: PetProps, ticks: number) => Array.from({ length: ticks }).reduce<State>(last => step(last, now), state)
 const HOP = 24 // ticks
 

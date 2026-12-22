@@ -91,7 +91,10 @@ function bodyOf(chart: Chart, palette: Palette, width: number): Body | null {
 
 const titled = (kind: string, title: string): string => `${kind}${title === '' ? '' : `: ${title}`}`
 
-const mindLines = (node: MindNode, depth: number): string[] => [`${'  '.repeat(depth)}${node.label}`, ...node.children.flatMap(child => mindLines(child, depth + 1))]
+const mindLines = (node: MindNode, depth: number): string[] => [
+  `${'  '.repeat(depth)}${node.label}`,
+  ...node.children.flatMap(child => mindLines(child, depth + 1)),
+]
 
 const treeLines = (node: TreeNode, depth: number): string[] => [
   `${'  '.repeat(depth)}${node.label}: ${formatValue(node.value)}`,
@@ -103,39 +106,79 @@ function altOf(chart: Chart): string {
 
   switch (chart.kind) {
     case 'flow':
-      return ['Flowchart:', ...chart.edges.map(edge => `${label(chart, edge.from)} → ${label(chart, edge.to)}${edge.label === '' ? '' : ` (${edge.label})`}`)].join('\n')
+      return [
+        'Flowchart:',
+        ...chart.edges.map(
+          edge => `${label(chart, edge.from)} → ${label(chart, edge.to)}${edge.label === '' ? '' : ` (${edge.label})`}`,
+        ),
+      ].join('\n')
     case 'xy':
       return [
         `Chart${chart.title === '' ? '' : `: ${chart.title}`}`,
-        ...chart.series.map(series => `${series.name || series.kind}: ${series.values.map((value, i) => `${chart.labels[i] ?? i + 1} ${formatValue(value)}`).join(', ')}`),
+        ...chart.series.map(
+          series =>
+            `${series.name || series.kind}: ${series.values.map((value, i) => `${chart.labels[i] ?? i + 1} ${formatValue(value)}`).join(', ')}`,
+        ),
       ].join('\n')
     case 'pie': {
       const total = chart.slices.reduce((sum, slice) => sum + slice.value, 0)
 
-      return [`Pie${chart.title === '' ? '' : `: ${chart.title}`}`, ...chart.slices.map(slice => `${slice.label}: ${formatValue(slice.value)} (${Math.round((slice.value / total) * 100)}%)`)].join('\n')
+      return [
+        `Pie${chart.title === '' ? '' : `: ${chart.title}`}`,
+        ...chart.slices.map(
+          slice => `${slice.label}: ${formatValue(slice.value)} (${Math.round((slice.value / total) * 100)}%)`,
+        ),
+      ].join('\n')
     }
     case 'gantt':
-      return [titled('Gantt', chart.title), ...chart.tasks.map(task => `${task.label}: ${new Date(task.start).toISOString().slice(0, 10)} to ${new Date(task.end).toISOString().slice(0, 10)}${task.done ? ' (done)' : task.active ? ' (active)' : ''}`)].join('\n')
+      return [
+        titled('Gantt', chart.title),
+        ...chart.tasks.map(
+          task =>
+            `${task.label}: ${new Date(task.start).toISOString().slice(0, 10)} to ${new Date(task.end).toISOString().slice(0, 10)}${task.done ? ' (done)' : task.active ? ' (active)' : ''}`,
+        ),
+      ].join('\n')
     case 'timeline':
       return [titled('Timeline', chart.title), ...chart.periods.map(period => `${period.label}: ${period.events.join(', ')}`)].join('\n')
     case 'journey':
       return [titled('Journey', chart.title), ...chart.steps.map(step => `${step.label}: ${step.score}/5`)].join('\n')
     case 'kanban':
-      return [titled('Kanban', chart.title), ...chart.columns.map(column => `${column.label}: ${column.cards.map(card => card.label).join(', ') || 'empty'}`)].join('\n')
+      return [
+        titled('Kanban', chart.title),
+        ...chart.columns.map(
+          column => `${column.label}: ${column.cards.map(card => card.label).join(', ') || 'empty'}`,
+        ),
+      ].join('\n')
     case 'mindmap':
       return [titled('Mindmap', chart.title), ...mindLines(chart.root, 0)].join('\n')
     case 'quadrant':
       return [titled('Quadrant chart', chart.title), ...chart.points.map(point => `${point.label}: ${point.x.toFixed(2)}, ${point.y.toFixed(2)}`)].join('\n')
     case 'radar':
-      return [titled('Radar', chart.title), ...chart.curves.map(curve => `${curve.label || curve.id}: ${chart.axes.map((axis, i) => `${axis.label} ${formatValue(curve.values[i] ?? 0)}`).join(', ')}`)].join('\n')
+      return [
+        titled('Radar', chart.title),
+        ...chart.curves.map(
+          curve =>
+            `${curve.label || curve.id}: ${chart.axes.map((axis, i) => `${axis.label} ${formatValue(curve.values[i] ?? 0)}`).join(', ')}`,
+        ),
+      ].join('\n')
     case 'sankey':
       return [titled('Sankey', chart.title), ...chart.links.map(link => `${link.from} → ${link.to}: ${formatValue(link.value)}`)].join('\n')
     case 'git':
-      return [titled('Git graph', chart.title), ...chart.commits.map(commit => `${commit.branch}: ${commit.shown || commit.id}${commit.tag === '' ? '' : ` [${commit.tag}]`}`)].join('\n')
+      return [
+        titled('Git graph', chart.title),
+        ...chart.commits.map(
+          commit => `${commit.branch}: ${commit.shown || commit.id}${commit.tag === '' ? '' : ` [${commit.tag}]`}`,
+        ),
+      ].join('\n')
     case 'treemap':
       return [titled('Treemap', chart.title), ...chart.roots.flatMap(root => treeLines(root, 0))].join('\n')
     case 'packet':
-      return [titled('Packet', chart.title), ...chart.fields.map(field => `${field.start === field.end ? field.start : `${field.start}-${field.end}`}: ${field.label}`)].join('\n')
+      return [
+        titled('Packet', chart.title),
+        ...chart.fields.map(
+          field => `${field.start === field.end ? field.start : `${field.start}-${field.end}`}: ${field.label}`,
+        ),
+      ].join('\n')
     case 'block':
       return systemAlt(chart, titled('Block diagram', chart.title))
     case 'architecture':
@@ -334,7 +377,9 @@ function xyBody(chart: XyChart, palette: Palette, width: number): Body {
   const parts: string[] = []
 
   if (chart.yLabel !== '') {
-    parts.push(`<text x="${PAD}" y="${HEADER_H + 24}" font-size="11" style="fill:${palette.muted}">${escape(fitText(chart.yLabel, x1 - PAD, false, 11))}</text>`)
+    parts.push(
+      `<text x="${PAD}" y="${HEADER_H + 24}" font-size="11" style="fill:${palette.muted}">${escape(fitText(chart.yLabel, x1 - PAD, false, 11))}</text>`,
+    )
   }
 
   for (const tick of ticks) {
@@ -376,7 +421,9 @@ function xyBody(chart: XyChart, palette: Palette, width: number): Body {
     const color = colorOf(series)
     const dots = series.values.map((value, i) => `<circle cx="${x0 + i * band + band / 2}" cy="${scale(value)}" r="3" fill="${color}"/>`)
 
-    parts.push(`<g class="rise" ${riseDelay(0, 0, 200)}><polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${dots.join('')}</g>`)
+    parts.push(
+      `<g class="rise" ${riseDelay(0, 0, 200)}><polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${dots.join('')}</g>`,
+    )
   }
 
   // Labels thin out to every second, third... when the bands are too narrow for each.
@@ -384,7 +431,9 @@ function xyBody(chart: XyChart, palette: Palette, width: number): Body {
 
   for (const [i, label] of chart.labels.entries()) {
     if (i % every === 0) {
-      parts.push(`<text x="${x0 + i * band + band / 2}" y="${y1 + 18}" text-anchor="middle" font-size="11" style="fill:${palette.muted}">${escape(fitText(label, band * every - 6, false, 11))}</text>`)
+      parts.push(
+        `<text x="${x0 + i * band + band / 2}" y="${y1 + 18}" text-anchor="middle" font-size="11" style="fill:${palette.muted}">${escape(fitText(label, band * every - 6, false, 11))}</text>`,
+      )
     }
   }
 
@@ -436,7 +485,9 @@ function pieBody(pie: Pie, palette: Palette, width: number): Body {
     const color = seriesColor(palette, i)
 
     if (share >= 0.9999) {
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="${(OUTER + INNER) / 2}" fill="none" stroke="${color}" stroke-opacity=".85" stroke-width="${OUTER - INNER}"/>`)
+      parts.push(
+        `<circle cx="${cx}" cy="${cy}" r="${(OUTER + INNER) / 2}" fill="none" stroke="${color}" stroke-opacity=".85" stroke-width="${OUTER - INNER}"/>`,
+      )
     } else if (share > 0) {
       const large = share > 0.5 ? 1 : 0
       const end = at + share

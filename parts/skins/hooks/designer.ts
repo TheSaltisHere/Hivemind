@@ -1,4 +1,4 @@
-import type { CustomSkin, Prefs } from '../types'
+import type { CustomSkin, Prefs } from '../../../types'
 import { DEFAULT_PREFS, tablesOr } from './command'
 import { buildCustom, resolveSkin, SLOT_HELP, skinNames } from './custom'
 import { SKINS } from './themes'
@@ -7,7 +7,7 @@ import { SKINS } from './themes'
 export const DESIGN_TOOL = {
   name: 'design',
   description: [
-    'Design, change and apply skins for the skins mod, which restyles this Claude Code transcript:',
+    'Design, change and apply chat skins for Hivemind, which restyles this Claude Code transcript:',
     'tool rows on a timeline rail, tables, the spinner, the turn footer. Changes show at once.',
     'Call {"action":"show"} first: it returns the current skin, every slot with what it paints, and the names in use.',
     '"save" makes or updates a skin: name (lowercase, hyphens), base (a built-in skin it starts from),',

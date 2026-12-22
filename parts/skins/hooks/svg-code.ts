@@ -37,7 +37,16 @@ export function tokenize(line: string, lang: string): Token[] {
     }
 
     const [text = ''] = match
-    const role = match[1] !== undefined ? 'comment' : match[2] !== undefined ? 'string' : match[3] !== undefined ? 'number' : KEYWORDS.has(text) ? 'keyword' : 'plain'
+    const role =
+      match[1] !== undefined
+        ? 'comment'
+        : match[2] !== undefined
+          ? 'string'
+          : match[3] !== undefined
+            ? 'number'
+            : KEYWORDS.has(text)
+              ? 'keyword'
+              : 'plain'
     tokens.push({ text, role })
     last = at + text.length
   }
@@ -71,7 +80,14 @@ function cutTokens(tokens: Token[], max: number): Token[] {
 
 // `hasControl` leaves the header's right corner free for a Copy button laid over it.
 // `maxLines` cuts the card short of its usual 80 lines, for a block folded under it.
-export function codeSvg(code: string, lang: string, palette: Palette, width: number, hasControl = false, maxLines = MAX_LINES): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+export function codeSvg(
+  code: string,
+  lang: string,
+  palette: Palette,
+  width: number,
+  hasControl = false,
+  maxLines = MAX_LINES,
+): { source: string; width: number; height: number; alt: string; entranceMs: number } {
   const all = code.replace(/\t/g, '  ').split('\n')
   const lines = all.slice(0, maxLines)
   const step = staggerStep(lines.length, 12)
@@ -88,14 +104,20 @@ export function codeSvg(code: string, lang: string, palette: Palette, width: num
   const rows = lines.map((line, i) => {
     const top = HEADER_H + 8 + i * LINE_H
     const spans = cutTokens(tokenize(line, lang), maxChars)
-      .map(token => `<tspan style="fill:${color[token.role]}${token.role === 'keyword' ? ';font-weight:600' : ''}${token.role === 'comment' ? ';font-style:italic' : ''}">${escape(token.text)}</tspan>`)
+      .map(
+        token =>
+          `<tspan style="fill:${color[token.role]}${token.role === 'keyword' ? ';font-weight:600' : ''}${token.role === 'comment' ? ';font-style:italic' : ''}">${escape(token.text)}</tspan>`,
+      )
       .join('')
 
     return `<g class="rise" ${riseDelay(i, step, 60)}><text x="${gutter - 12}" y="${top + 14}" text-anchor="end" font-family="${MONO}" font-size="11" style="fill:${palette.muted};fill-opacity:.7">${i + 1}</text><text x="${gutter}" y="${top + 14}" font-family="${MONO}" font-size="${CODE}" xml:space="preserve">${spans}</text></g>`
   })
 
   const hidden = all.length - lines.length
-  const footer = hidden > 0 ? `<text x="${gutter}" y="${HEADER_H + 8 + lines.length * LINE_H + 14}" font-size="11.5" style="fill:${palette.muted}">${hidden} more lines</text>` : ''
+  const footer =
+    hidden > 0
+      ? `<text x="${gutter}" y="${HEADER_H + 8 + lines.length * LINE_H + 14}" font-size="11.5" style="fill:${palette.muted}">${hidden} more lines</text>`
+      : ''
   const height = HEADER_H + 8 + lines.length * LINE_H + (hidden > 0 ? 28 : 10)
   const header = [
     `<text x="16" y="${HEADER_MID + 4}" font-size="11" style="fill:${palette.muted};letter-spacing:.1em;font-weight:600">${escape((lang || 'code').toUpperCase())}</text>`,

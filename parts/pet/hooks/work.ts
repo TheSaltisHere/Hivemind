@@ -1,5 +1,5 @@
 // What a tool call is about, so that he can act it out.
-import type { Win, Work } from '../types'
+import type { Win, Work } from '../../../types'
 
 // What may stand in front of the command itself, and says nothing about it.
 const OPTIONS = String.raw`(?:\s+-{1,2}[\w-]+(?:=\S+)?)*`
@@ -336,7 +336,9 @@ const CRASHED = /^Traceback \(most recent call last\)|^\w*(?:Error|Exception): /
 
 /** What it printed: a command that failed says it in `text` alone. */
 function outputOf({ result, text }: Ran): { text: string; isUnfinished: boolean } {
-  const { stdout, stderr, backgroundTaskId, interrupted } = (typeof result === 'object' && result !== null ? result : { stdout: result }) as Record<string, unknown>
+  const { stdout, stderr, backgroundTaskId, interrupted } = (typeof result === 'object' && result !== null
+    ? result
+    : { stdout: result }) as Record<string, unknown>
 
   return { text: `${String(stdout ?? '')}\n${String(stderr ?? '')}\n${text ?? ''}`, isUnfinished: backgroundTaskId !== undefined || interrupted === true }
 }

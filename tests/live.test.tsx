@@ -36,7 +36,11 @@ const input = (text: string, ref: number) => ({ kind: 'input', index: 1, json: t
 const RESULT = { turnId: 't', index: 0, answer: 'hi', toolUses: [], stopReason: 'tool_use', usage: null }
 
 test('he puts the beanie on while the code is being written, and passes every piece on', async ($, on) => {
-  const PIECES = [{ kind: 'text', index: 0, text: 'hi', ref: 1 }, tool('Write'), input('{"file_path":"/a/b.py",', 3), input('"content":"' + 'x'.repeat(9000), 4), input('"}', 5), { kind: 'stop', stopReason: 'tool_use', usage: null, ref: 6 }]
+  const PIECES = [
+    { kind: 'text', index: 0, text: 'hi', ref: 1 }, tool('Write'), input('{"file_path":"/a/b.py",', 3),
+    input('"content":"' + 'x'.repeat(9000), 4), input('"}', 5),
+    { kind: 'stop', stopReason: 'tool_use', usage: null, ref: 6 },
+  ]
   on('turn.step', async function* () {
     for (const piece of PIECES) yield piece as never
     return RESULT as never

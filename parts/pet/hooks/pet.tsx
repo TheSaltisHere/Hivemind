@@ -1,7 +1,7 @@
 import type { ClientSurface } from 'claude-code'
 
 import { onLight } from './daylight'
-import type { PetProps, Work } from '../types'
+import type { PetProps, Work } from '../../../types'
 import { FRAME_MS, STAGE_H, STAGE_ROWS, go, isOnHim, isOnTheMove, scene, setOut } from './moves'
 import type { Going } from './moves'
 import { PIXEL_H, PIXEL_W, TICK_MS } from './sprite'

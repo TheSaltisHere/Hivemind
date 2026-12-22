@@ -1,4 +1,4 @@
-import type { Touch } from '../types'
+import type { Touch } from '../../../types'
 import { shortenPath } from './format'
 
 // Links and touched files: which terminals draw OSC 8 hyperlinks, which URLs the engine's
@@ -6,7 +6,18 @@ import { shortenPath } from './format'
 
 // The environment variables the terminal check reads.
 export type HyperlinkEnv = Partial<
-  Record<'FORCE_HYPERLINK' | 'TERM_PROGRAM' | 'TERM_PROGRAM_VERSION' | 'TERM' | 'WT_SESSION' | 'VTE_VERSION' | 'KONSOLE_VERSION' | 'TMUX' | 'CI', string | undefined>
+  Record<
+    | 'FORCE_HYPERLINK'
+    | 'TERM_PROGRAM'
+    | 'TERM_PROGRAM_VERSION'
+    | 'TERM'
+    | 'WT_SESSION'
+    | 'VTE_VERSION'
+    | 'KONSOLE_VERSION'
+    | 'TMUX'
+    | 'CI',
+    string | undefined
+  >
 >
 
 const PROGRAMS = new Set(['iTerm.app', 'WezTerm', 'vscode', 'ghostty', 'Hyper', 'WarpTerminal', 'Tabby', 'rio'])

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Doing, PetProps, Won } from '../types'
+import type { Doing, PetProps, Won } from '../../../types'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './sprite'
 import { commandOf, draftOf, isBrokenAfter, winOf, workOf } from './work'
@@ -68,7 +68,9 @@ export const register: Register = on => {
         // Back to what still runs beside it, if anything does.
         const [newest, other] = [...running].at(-1) ?? [0, undefined]
         shown = newest
-        await update($, doing, last => (other === undefined ? { ...last, isOver: true } : { count: last.count + 1, work: other, isOver: false })).catch(() => undefined)
+        await update($, doing, last =>
+          other === undefined ? { ...last, isOver: true } : { count: last.count + 1, work: other, isOver: false },
+        ).catch(() => undefined)
       }
     }
   })

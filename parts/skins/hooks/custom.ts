@@ -1,4 +1,4 @@
-import type { CustomSkin, SkinSlot } from '../types'
+import type { CustomSkin, SkinSlot } from '../../../types'
 import type { Skin } from './skin'
 import { SKINS } from './themes'
 

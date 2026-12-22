@@ -1,5 +1,5 @@
 // The pet as plain rectangles on a small pixel grid, so one place decides how he looks.
-import type { Win, Work } from '../types'
+import type { Win, Work } from '../../../types'
 
 export type Trick = 'hop' | 'love' | 'wave' | 'dance' | 'backflip' | 'magic'
 export type Rest = 'idle' | 'coffee' | 'football' | 'guitar' | 'nightowl'
@@ -113,7 +113,11 @@ const fine = (cloth: Pixel[]): Pixel[] =>
 
     return w < 4 || h < 1.8
       ? [pixel]
-      : [pixel, { x, y, w, h: 0.5, color: toned(color, 1.2) }, { x: x + w - 0.5, y, w: 0.5, h, color: toned(color, 0.72) }, { x, y: y + h - 0.5, w, h: 0.5, color: toned(color, 0.72) }]
+      : [
+        pixel, { x, y, w, h: 0.5, color: toned(color, 1.2) },
+        { x: x + w - 0.5, y, w: 0.5, h, color: toned(color, 0.72) },
+        { x, y: y + h - 0.5, w, h: 0.5, color: toned(color, 0.72) },
+      ]
   })
 
 /** Keeps a rectangle inside the grid; what lies wholly outside is not drawn. */
@@ -141,9 +145,15 @@ function face(eyes: Eyes, x: number, y: number, at: At): Pixel[] {
         return [at(left, 5, 2, 3, DARK), at(left - 1.5, isLeft ? 2.5 : 3.8, 2.5, 1.3, DARK), at(left + 1, isLeft ? 3.8 : 2.5, 2.5, 1.3, DARK)]
       }
       case 'swirl':
-        return [at(left - 1.5, 3, 5, 1, DARK), at(left + 2.5, 3, 1, 5, DARK), at(left - 0.5, 7, 4, 1, DARK), at(left - 0.5, 5, 1, 3, DARK), at(left - 0.5, 5, 2, 1, DARK)]
+        return [
+          at(left - 1.5, 3, 5, 1, DARK), at(left + 2.5, 3, 1, 5, DARK), at(left - 0.5, 7, 4, 1, DARK),
+          at(left - 0.5, 5, 1, 3, DARK), at(left - 0.5, 5, 2, 1, DARK),
+        ]
       case 'swirlBack':
-        return [at(left - 1.5, 7, 5, 1, DARK), at(left - 1.5, 3, 1, 5, DARK), at(left - 1.5, 3, 4, 1, DARK), at(left + 1.5, 3, 1, 3, DARK), at(left + 0.5, 5, 2, 1, DARK)]
+        return [
+          at(left - 1.5, 7, 5, 1, DARK), at(left - 1.5, 3, 1, 5, DARK), at(left - 1.5, 3, 4, 1, DARK),
+          at(left + 1.5, 3, 1, 3, DARK), at(left + 0.5, 5, 2, 1, DARK),
+        ]
       case 'open':
         return [at(left + x, 4 + y, 2, 4, DARK), at(left + x, 4 + y, 0.8, 1, WHITE)]
     }
@@ -152,7 +162,10 @@ function face(eyes: Eyes, x: number, y: number, at: At): Pixel[] {
 
 /** Little ones for the helper agents at work: one at his side, one on his head. */
 function friends(count: number, tick: number, at: At, above: number): Pixel[] {
-  const spots = [maker(0, GRID_H - 9 - beat(tick, 3)), (x: number, y: number, w: number, h: number, color = CLAY) => at(11 + x, y - above + beat(tick + 2, 3), w, h, color)]
+  const spots = [
+    maker(0, GRID_H - 9 - beat(tick, 3)),
+    (x: number, y: number, w: number, h: number, color = CLAY) => at(11 + x, y - above + beat(tick + 2, 3), w, h, color),
+  ]
 
   return spots.slice(0, count).flatMap(little)
 }
@@ -244,7 +257,10 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       dx: 0,
       arms: [-1, 0],
       gaze: [sweep / 4 - 1, 0.5],
-      front: [at(x - 1, 1.5, 11, 10, GOLD), at(x + 0.5, 3, 8, 7, '#a5d6ff'), at(x + 3.2 + sweep / 8, 4.5, 3, 4.5, DARK), at(x + 1.5, 4, 1.5, 1.5, WHITE), at(x - 3, 11, 3, 3, GOLD), at(x - 5, 13, 3, 3, GOLD)],
+      front: [
+        at(x - 1, 1.5, 11, 10, GOLD), at(x + 0.5, 3, 8, 7, '#a5d6ff'), at(x + 3.2 + sweep / 8, 4.5, 3, 4.5, DARK),
+        at(x + 1.5, 4, 1.5, 1.5, WHITE), at(x - 3, 11, 3, 3, GOLD), at(x - 5, 13, 3, 3, GOLD),
+      ],
     }
   },
 
@@ -268,7 +284,10 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         ...[0, 1, 2].flatMap(i => {
           const up = 9 - ((tick / 2 + i * 7) % 21)
 
-          return [at(-9 - (i % 2) * 3, up, pick([6, 4, 5], i), 1.2, pick([BLUE, GREEN, '#d2a8ff'], i)), at(35 + (i % 2) * 2, up - 3, pick([4, 5, 3], i), 1.2, pick(['#d2a8ff', GOLD, BLUE], i))]
+          return [
+            at(-9 - (i % 2) * 3, up, pick([6, 4, 5], i), 1.2, pick([BLUE, GREEN, '#d2a8ff'], i)),
+            at(35 + (i % 2) * 2, up - 3, pick([4, 5, 3], i), 1.2, pick(['#d2a8ff', GOLD, BLUE], i)),
+          ]
         }),
       ],
     }
@@ -713,7 +732,9 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         at(33, -20, 6, 8, '#f2cc60'),
         at(32, -19, 8, 6, '#f2cc60'),
         at(31.5, -20, 5, 5, HOLE),
-        ...[[-10, -18], [-3, -12], [6, -21], [24, -19], [-11, -5], [38, -5]].map(([x = 0, y = 0], i) => at(x, y, beat(tick + i * 3, 6) === 0 ? 1.4 : 0.8, beat(tick + i * 3, 6) === 0 ? 1.4 : 0.8, WHITE)),
+        ...[[-10, -18], [-3, -12], [6, -21], [24, -19], [-11, -5], [38, -5]].map(([x = 0, y = 0], i) =>
+          at(x, y, beat(tick + i * 3, 6) === 0 ? 1.4 : 0.8, beat(tick + i * 3, 6) === 0 ? 1.4 : 0.8, WHITE)
+        ),
       ],
       front: [
         ...(isYawning ? [at(14, 9, 4, 3, DARK)] : []),
@@ -747,7 +768,14 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         ...[-4.5, -0.5, 3.5].map(y => at(-12, y, 19, 0.3, '#21262d')),
         at(-12, -7.5, 0.5, 14, GREY),
         at(-12, 6, 19, 0.5, GREY),
-        ...Array.from({ length: seen }, (_, i) => at(-11.3 + i * 0.64, -7 + 11.5 * (1 - Math.exp(-i / 7)) + pick([0, 0.9, -0.5, 0.4, -0.8], i) * Math.exp(-i / 14), 0.8, 1, i === seen - 1 ? WHITE : isDone ? GREEN : GOLD)),
+        ...Array.from(
+          { length: seen },
+          (_, i) => at(
+            -11.3 + i * 0.64,
+            -7 + 11.5 * (1 - Math.exp(-i / 7)) + pick([0, 0.9, -0.5, 0.4, -0.8], i) * Math.exp(-i / 14), 0.8, 1,
+            i === seen - 1 ? WHITE : isDone ? GREEN : GOLD,
+          ),
+        ),
         ...(isDone ? [at(0, -6.5, 1, 2, GREEN), at(1, -5, 1, 1.5, GREEN), at(2, -6.5, 1, 2, GREEN), at(3, -8, 1, 2, GREEN)] : []),
         ...layers.flatMap(({ x, ys }, layer) => {
           const isLit = isDone || Math.floor(pulse / 3) === layer
@@ -792,11 +820,20 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
             at(x, 19 - h, 6, h, color),
             at(x, 19 - h, 6, 0.5, WHITE),
             at(x + 5.4, 19 - h, 0.6, h, STEEL),
-            ...(h > 7 ? [at(x + 1.2, 21.5 - h, 1, 1.7, DARK), at(x + 3.4, 21.5 - h, 1, 1.7, DARK), ...(isOver && i === 2 ? [at(x + 1.7, 24.2 - h, 2.2, 0.6, DARK)] : [])] : []),
+            ...(h > 7
+              ? [
+                at(x + 1.2, 21.5 - h, 1, 1.7, DARK), at(x + 3.4, 21.5 - h, 1, 1.7, DARK),
+                ...(isOver && i === 2 ? [at(x + 1.7, 24.2 - h, 2.2, 0.6, DARK)] : []),
+              ]
+              : []),
           ]
         }),
         ...(isOver
-          ? [at(1.8, -11.5, 5.4, 2, GOLD), at(1.8, -13.5, 1, 2, GOLD), at(4, -14, 1, 2.5, GOLD), at(6.2, -13.5, 1, 2, GOLD), at(4, -11, 1, 1, RED), ...[0, 1, 2].map(i => at(-2 + i * 5.5, -17 - ((tick + i) % 3), 1, 1, pick(CONFETTI, i)))]
+          ? [
+            at(1.8, -11.5, 5.4, 2, GOLD), at(1.8, -13.5, 1, 2, GOLD), at(4, -14, 1, 2.5, GOLD),
+            at(6.2, -13.5, 1, 2, GOLD), at(4, -11, 1, 1, RED),
+            ...[0, 1, 2].map(i => at(-2 + i * 5.5, -17 - ((tick + i) % 3), 1, 1, pick(CONFETTI, i))),
+          ]
           : []),
       ],
     }
@@ -861,7 +898,10 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
           const row = Math.floor(i / 5)
           const starts = [0, 6, 11.5, 19, 24.5]
 
-          return at(-11 + pick(starts, i) + (row % 2) * 1.5, -16 + row * 4, pick([5, 4.5, 6.5, 4.5, 7], i), 1.8, i === words - 1 ? WHITE : pick([BLUE, '#d2a8ff', GREY, GREEN, GREY], i + row))
+          return at(
+            -11 + pick(starts, i) + (row % 2) * 1.5, -16 + row * 4, pick([5, 4.5, 6.5, 4.5, 7], i), 1.8,
+            i === words - 1 ? WHITE : pick([BLUE, '#d2a8ff', GREY, GREEN, GREY], i + row),
+          )
         }),
       ],
     }
@@ -948,12 +988,22 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
           const wide = pick([13, 9, 12, 15, 8, 14, 11], i)
 
           return [
-            ...(kind === 0 ? [] : [at(-14, y, 22, 2.8, kind === 1 ? '#5a1e1e' : '#17452a'), at(-13.2, y + 1.1, 1.6, 0.6, kind === 1 ? RED : GREEN), ...(kind === 2 ? [at(-12.7, y + 0.6, 0.6, 1.6, GREEN)] : [])]),
+            ...(kind === 0
+              ? []
+              : [
+                at(-14, y, 22, 2.8, kind === 1 ? '#5a1e1e' : '#17452a'),
+                at(-13.2, y + 1.1, 1.6, 0.6, kind === 1 ? RED : GREEN),
+                ...(kind === 2 ? [at(-12.7, y + 0.6, 0.6, 1.6, GREEN)] : []),
+              ]),
             at(-10.5, y + 1, wide, 0.8, kind === 0 ? GREY : kind === 1 ? '#ffa198' : GREEN),
           ]
         }),
         ...(isOk
-          ? [at(-9, -4, 13, 11, GREEN), at(-8, -3, 11, 9, '#0f5323'), at(-6.5, 1, 2, 2, WHITE), at(-5, 2.5, 2, 2, WHITE), at(-3.5, 1, 2, 2, WHITE), at(-2, -0.7, 2, 2, WHITE), at(-0.5, -2.2, 2, 2, WHITE)]
+          ? [
+            at(-9, -4, 13, 11, GREEN), at(-8, -3, 11, 9, '#0f5323'), at(-6.5, 1, 2, 2, WHITE),
+            at(-5, 2.5, 2, 2, WHITE), at(-3.5, 1, 2, 2, WHITE), at(-2, -0.7, 2, 2, WHITE),
+            at(-0.5, -2.2, 2, 2, WHITE),
+          ]
           : [at(-14, -11.7 + row * 3.2, 22, 0.4, GOLD), at(-14, -8.7 + row * 3.2, 22, 0.4, GOLD)]),
       ],
     }
@@ -974,13 +1024,25 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       front: [
         at(-14, -12, 23, 29, STEEL),
         at(-13.2, -11.2, 21.4, 27.4, '#010409'),
-        ...[0, 1, 2, 3, 4, 5].map(i => at(-12 + (i % 3) * 1.8, -9.5 + i * 2.4, pick([9, 13, 7, 11, 14, 6], i), 0.9, i === 3 ? RED : pick([BLUE, '#d2a8ff', GREEN, GREY], i))),
+        ...[0, 1, 2, 3, 4, 5].map(i =>
+          at(-12 + (i % 3) * 1.8, -9.5 + i * 2.4, pick([9, 13, 7, 11, 14, 6], i), 0.9, i === 3 ? RED : pick([BLUE, '#d2a8ff', GREEN, GREY], i))
+        ),
         at(-13.2, 13.4, 21.4, 2.8, '#21262d'),
         ...(isHit
           ? [
               at(-1.5, 12, 7, 1.5, '#7ee787'),
-              ...[0, 1, 2, 3].map(i => at(1.5 + pick([-6, 5, -4, 3], i) * Math.min(1, (round - 21) / 3), 9 - pick([2, 3, 6, 7], i) * Math.min(1, (round - 21) / 3), 1.2, 1.2, i % 2 === 0 ? GREEN : GOLD)),
-              ...(round < 26 ? [at(4, 8.6, 9, 1.6, WOOD), at(-1, 5.4, 6, 6.6, RED), at(-1, 5.4, 6, 0.8, '#ff9b94'), at(-1, 7.6, 6, 0.6, WHITE), at(-1, 9.6, 6, 0.6, WHITE)] : [at(11, -1, 1.6, 11, WOOD), at(8.8, -6, 6, 6, RED), at(8.8, -6, 6, 0.8, '#ff9b94')]),
+              ...[0, 1, 2, 3].map(i =>
+                at(
+                  1.5 + pick([-6, 5, -4, 3], i) * Math.min(1, (round - 21) / 3),
+                  9 - pick([2, 3, 6, 7], i) * Math.min(1, (round - 21) / 3), 1.2, 1.2, i % 2 === 0 ? GREEN : GOLD,
+                )
+              ),
+              ...(round < 26
+                ? [
+                  at(4, 8.6, 9, 1.6, WOOD), at(-1, 5.4, 6, 6.6, RED), at(-1, 5.4, 6, 0.8, '#ff9b94'),
+                  at(-1, 7.6, 6, 0.6, WHITE), at(-1, 9.6, 6, 0.6, WHITE),
+                ]
+                : [at(11, -1, 1.6, 11, WOOD), at(8.8, -6, 6, 6, RED), at(8.8, -6, 6, 0.8, '#ff9b94')]),
             ]
           : [
               at(bugX, 9.2, 6, 4, '#2ea043'),
@@ -1054,7 +1116,10 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
           ]
         }),
         ...(out > 0
-          ? [at(-7 + out, -6 + shelf * 9.5, 13, 3.2, WHITE), at(-7 + out, -6 + shelf * 9.5, 13, 0.5, SNOW), ...[0, 1, 2].map(i => at(-6 + out + i * 4, -4.9 + shelf * 9.5, 3, 1, pick([BLUE, GREEN, GOLD], i + shelf)))]
+          ? [
+            at(-7 + out, -6 + shelf * 9.5, 13, 3.2, WHITE), at(-7 + out, -6 + shelf * 9.5, 13, 0.5, SNOW),
+            ...[0, 1, 2].map(i => at(-6 + out + i * 4, -4.9 + shelf * 9.5, 3, 1, pick([BLUE, GREEN, GOLD], i + shelf))),
+          ]
           : []),
       ],
     }
@@ -1080,7 +1145,10 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
           const y = -20.2 + i * 4.9
           const x = i < card ? 24.4 : i > card ? -5 : -5 + way * 29.4
 
-          return [...note1(x, y, color), ...(i < card || (i === card && way === 1) ? [at(x + 8, y + 1.6, 1, 1, '#0f5323'), at(x + 9, y + 0.8, 1, 1.4, '#0f5323')] : [])]
+          return [
+            ...note1(x, y, color),
+            ...(i < card || (i === card && way === 1) ? [at(x + 8, y + 1.6, 1, 1, '#0f5323'), at(x + 9, y + 0.8, 1, 1.4, '#0f5323')] : []),
+          ]
         }),
       ],
     }
@@ -1101,7 +1169,10 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         at(19, y + 18.6, 3, 1.4, WHITE),
         at(18, y + 20, 1.6, 1.2, WHITE),
         // ?
-        ...[[26, 2.6, 6, 2.2], [24.4, 3.8, 2.4, 2.6], [31.2, 3.8, 2.4, 3.6], [29.6, 6.8, 2.8, 1.8], [28, 8, 2.4, 2.6], [28, 12.2, 2.4, 2.4]].map(([x = 0, up = 0, w = 0, h = 0]) => at(x, y + up, w, h, '#1f6feb')),
+        ...[
+          [26, 2.6, 6, 2.2], [24.4, 3.8, 2.4, 2.6], [31.2, 3.8, 2.4, 3.6], [29.6, 6.8, 2.8, 1.8], [28, 8, 2.4, 2.6],
+          [28, 12.2, 2.4, 2.4],
+        ].map(([x = 0, up = 0, w = 0, h = 0]) => at(x, y + up, w, h, '#1f6feb')),
       ],
     }
   },
@@ -1127,8 +1198,15 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         at(3, y, 26, 10.5, '#7f5539'),
         at(3, y, 26, 1.4, isShut ? GOLD : '#2d1a0b'),
         ...[13, 16].map(row => at(3, row, 26, 0.4, '#582f0e')),
-        ...[5, 25].flatMap(x => [at(x, isShut ? y - 4.6 : y, 2, isShut ? 15 : 10.5, GOLD), at(x + 0.5, 12, 0.8, 0.8, '#bb8009'), at(x + 0.5, 17, 0.8, 0.8, '#bb8009')]),
-        ...(isShut ? [at(13.5, y - 0.5, 5, 5, GOLD), at(13.5, y - 0.5, 5, 0.6, '#f2cc60'), at(15.5, y + 1, 1, 2, '#582f0e'), ...(tick < 17 ? burst(at, 16, y + 1.5, tick - 11, GOLD) : [])] : []),
+        ...[5, 25].flatMap(x =>
+          [at(x, isShut ? y - 4.6 : y, 2, isShut ? 15 : 10.5, GOLD), at(x + 0.5, 12, 0.8, 0.8, '#bb8009'), at(x + 0.5, 17, 0.8, 0.8, '#bb8009')]
+        ),
+        ...(isShut
+          ? [
+            at(13.5, y - 0.5, 5, 5, GOLD), at(13.5, y - 0.5, 5, 0.6, '#f2cc60'), at(15.5, y + 1, 1, 2, '#582f0e'),
+            ...(tick < 17 ? burst(at, 16, y + 1.5, tick - 11, GOLD) : []),
+          ]
+          : []),
         ...(isShut ? [-8, 0, 32, 38].flatMap((x, i) => ((tick + i * 2) % 6 < 3 ? star(at, x, -8 - (i % 2) * 7, GOLD) : [])) : []),
       ],
     }
@@ -1202,7 +1280,9 @@ const garment = (at: At, [left, right]: [number, number], color: string, light: 
 /** Dark glasses, stepped as pixels are, with a glint that wanders over them. */
 const shades = (at: At, tick: number, color = BLACK): Pixel[] => [
   at(4, 3.5, 24, 1.3, color),
-  ...[6, 19.5].flatMap(x => [at(x, 3.5, 6.5, 3.5, color), at(x + 0.8, 7, 5, 1, color), at(x + 1 + ((tick / 4) % 3), 4.6, 1, 1, WHITE), at(x + 2 + ((tick / 4) % 3), 5.6, 1, 1, ASH)]),
+  ...[6, 19.5].flatMap(x =>
+    [at(x, 3.5, 6.5, 3.5, color), at(x + 0.8, 7, 5, 1, color), at(x + 1 + ((tick / 4) % 3), 4.6, 1, 1, WHITE), at(x + 2 + ((tick / 4) % 3), 5.6, 1, 1, ASH)]
+  ),
 ]
 
 const BEHIND: Partial<Record<Pose, Dress>> = {
@@ -1217,7 +1297,10 @@ const BEHIND: Partial<Record<Pose, Dress>> = {
 function cape(at: At, tick: number, color: string, dark: string): Pixel[] {
   const sway = beat(tick, 2) * 1.5
 
-  return [at(2, 1, 28, 14, color), at(0 - sway, 12, 32 + sway * 2, 5.5, color), at(-1 - sway, 16.5, 34 + sway * 2, 1.5, dark), at(9, 12, 1, 6, dark), at(22, 12, 1, 6, dark)]
+  return [
+    at(2, 1, 28, 14, color), at(0 - sway, 12, 32 + sway * 2, 5.5, color),
+    at(-1 - sway, 16.5, 34 + sway * 2, 1.5, dark), at(9, 12, 1, 6, dark), at(22, 12, 1, 6, dark),
+  ]
 }
 
 const COSTUMES: Partial<Record<Pose, Dress>> = {
@@ -1258,7 +1341,9 @@ const COSTUMES: Partial<Record<Pose, Dress>> = {
   /** Out on a wave: dark glasses and a flowered shirt. */
   browsing: (at, tick, arms) => [
     ...garment(at, arms, '#db61a2', '#ff9bce', '#9e3670'),
-    ...[[6, 12.4], [12, 13.4], [18, 12.3], [24, 13.3]].flatMap(([x = 0, y = 0]) => [at(x, y + 0.7, 2.4, 0.8, GOLD), at(x + 0.8, y, 0.8, 2.2, GOLD), at(x + 0.8, y + 0.7, 0.8, 0.8, WHITE)]),
+    ...[[6, 12.4], [12, 13.4], [18, 12.3], [24, 13.3]].flatMap(([x = 0, y = 0]) =>
+      [at(x, y + 0.7, 2.4, 0.8, GOLD), at(x + 0.8, y, 0.8, 2.2, GOLD), at(x + 0.8, y + 0.7, 0.8, 0.8, WHITE)]
+    ),
     ...shades(at, tick),
   ],
 
@@ -1337,7 +1422,12 @@ const COSTUMES: Partial<Record<Pose, Dress>> = {
   guitar: (at, tick, arms) => [
     ...garment(at, arms, BLACK, ASH, '#05070a'),
     ...[6, 10, 21, 25].map(x => at(x, 12.8, 1, 1, SNOW)),
-    ...[0, 1, 2, 3, 4].map(i => at(8.5 + i * 3, -5 - pick([0, 2, 3.4, 2, 0], i) - (beat(tick, 2) === i % 2 ? 0.8 : 0), 3, 6.5 + pick([0, 2, 3.4, 2, 0], i), i % 2 === 0 ? '#ff4fa3' : '#ff8ac4')),
+    ...[0, 1, 2, 3, 4].map(i =>
+      at(
+        8.5 + i * 3, -5 - pick([0, 2, 3.4, 2, 0], i) - (beat(tick, 2) === i % 2 ? 0.8 : 0), 3,
+        6.5 + pick([0, 2, 3.4, 2, 0], i), i % 2 === 0 ? '#ff4fa3' : '#ff8ac4',
+      )
+    ),
     ...shades(at, tick),
   ],
 
@@ -1358,13 +1448,20 @@ const COSTUMES: Partial<Record<Pose, Dress>> = {
     at(6, -8, 20, 3.4, '#5b3417'),
     at(9, -9.6, 14, 2, '#5b3417'),
     ...[[6, -5], [12, -8], [19, -7], [24, -4], [15, -4], [9, -2.4], [21, -2]].map(([x = 0, y = 0]) => at(x, y, 1.6, 1.2, '#7d4a24')),
-    ...[7, 20.5].flatMap(x => [at(x + 1.6, 2.4, 1.6, 6.6, '#ff4fa3'), at(x - 0.6, 4, 6, 2, '#ff4fa3'), at(x + 0.4, 6, 4, 2, '#ff4fa3'), at(x + 1.2, 4.4, 1, 1, WHITE)]),
+    ...[7, 20.5].flatMap(x =>
+      [at(x + 1.6, 2.4, 1.6, 6.6, '#ff4fa3'), at(x - 0.6, 4, 6, 2, '#ff4fa3'), at(x + 0.4, 6, 4, 2, '#ff4fa3'), at(x + 1.2, 4.4, 1, 1, WHITE)]
+    ),
     at(12, 5, 8, 0.8, '#ff4fa3'),
-    ...[8, 11, 14, 17, 20, 23].map((x, i) => at(x, 12 + (i === 2 || i === 3 ? 1.4 : i === 1 || i === 4 ? 0.8 : 0), 1.8, 1.4, (tick + i) % 4 === 0 ? WHITE : GOLD)),
+    ...[8, 11, 14, 17, 20, 23].map((x, i) =>
+      at(x, 12 + (i === 2 || i === 3 ? 1.4 : i === 1 || i === 4 ? 0.8 : 0), 1.8, 1.4, (tick + i) % 4 === 0 ? WHITE : GOLD)
+    ),
   ],
 
   /** Cupid. */
-  love: (at, tick) => [at(8, -5 - beat(tick, 4) * 0.6, 16, 1.3, GOLD), at(6.6, -4.2 - beat(tick, 4) * 0.6, 1.6, 1.4, GOLD), at(23.8, -4.2 - beat(tick, 4) * 0.6, 1.6, 1.4, GOLD), at(8, -3.2 - beat(tick, 4) * 0.6, 16, 0.9, '#bb8009')],
+  love: (at, tick) => [
+    at(8, -5 - beat(tick, 4) * 0.6, 16, 1.3, GOLD), at(6.6, -4.2 - beat(tick, 4) * 0.6, 1.6, 1.4, GOLD),
+    at(23.8, -4.2 - beat(tick, 4) * 0.6, 1.6, 1.4, GOLD), at(8, -3.2 - beat(tick, 4) * 0.6, 16, 0.9, '#bb8009'),
+  ],
 
   /** Rabbit ears, which follow half a beat behind. */
   hop: (at, tick) => {

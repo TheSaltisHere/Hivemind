@@ -101,19 +101,19 @@ const JS = base({
     'abstract as async await break case catch class const continue debugger declare default delete do else enum export extends finally for from function get if implements import in infer instanceof interface is keyof let namespace new of override private protected public readonly return satisfies set static super switch this throw try type typeof var void while with yield',
   ),
   literals: words('true false null undefined NaN Infinity'),
-  types: words('string number boolean bigint symbol object unknown never any void Promise Array Record Map Set Readonly Partial'),
+  types: words(
+    'string number boolean bigint symbol object unknown never any void Promise Array Record Map Set Readonly Partial',
+  ),
   at: true,
 })
 
 const PYTHON = base({
   line: ['#'],
   block: [],
-  strings: [
-    { open: '"""', close: '"""', multi: true },
-    { open: "'''", close: "'''", multi: true },
-    ...QUOTES,
-  ],
-  keywords: words('and as assert async await break class continue def del elif else except finally for from global if import in is lambda match case nonlocal not or pass raise return try while with yield self cls'),
+  strings: [{ open: '"""', close: '"""', multi: true }, { open: "'''", close: "'''", multi: true }, ...QUOTES],
+  keywords: words(
+    'and as assert async await break class continue def del elif else except finally for from global if import in is lambda match case nonlocal not or pass raise return try while with yield self cls',
+  ),
   literals: words('True False None'),
   types: words('int float str bool bytes list dict set tuple object type'),
   at: true,
@@ -122,15 +122,23 @@ const PYTHON = base({
 // Only `"` quotes: a `'` opens a lifetime as often as a char.
 const RUST = base({
   strings: [{ open: '"', close: '"', multi: true }],
-  keywords: words('as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type unsafe use where while macro_rules'),
-  types: words('i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char str String Vec Option Result Box'),
+  keywords: words(
+    'as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type unsafe use where while macro_rules',
+  ),
+  types: words(
+    'i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char str String Vec Option Result Box',
+  ),
   literals: words('true false None Some Ok Err'),
 })
 
 const GO = base({
   strings: [{ open: '`', close: '`', multi: true }, ...QUOTES],
-  keywords: words('break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var'),
-  types: words('bool byte complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr any'),
+  keywords: words(
+    'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var',
+  ),
+  types: words(
+    'bool byte complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr any',
+  ),
   literals: words('true false nil iota'),
 })
 
@@ -138,7 +146,9 @@ const C = base({
   keywords: words(
     'auto break case catch class const constexpr continue default delete do else enum explicit extern for friend goto if inline namespace new noexcept operator private protected public register return sizeof static struct switch template this throw try typedef typename union using virtual volatile while #include #define #ifdef #ifndef #endif #pragma #if #else',
   ),
-  types: words('void char short int long float double signed unsigned bool size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t std string vector'),
+  types: words(
+    'void char short int long float double signed unsigned bool size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t std string vector',
+  ),
   literals: words('true false NULL nullptr'),
 })
 
@@ -147,7 +157,9 @@ const CSHARP = base({
   keywords: words(
     'abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach get goto if implicit in init interface internal is lock namespace new operator out override params partial private protected public readonly record ref return sealed set sizeof static struct switch this throw try typeof unchecked unsafe using var virtual void volatile when where while yield',
   ),
-  types: words('bool byte char decimal double float int long object sbyte short string uint ulong ushort dynamic Task List'),
+  types: words(
+    'bool byte char decimal double float int long object sbyte short string uint ulong ushort dynamic Task List',
+  ),
   literals: words('true false null'),
   at: false,
 })
@@ -169,7 +181,9 @@ const FSHARP = base({
     'abstract and as assert async base begin class default delegate do done downcast downto elif else end exception extern for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not of open or override private public rec return select sig static struct task then to try type upcast use val when while with yield',
   ),
   literals: words('true false null None Some Ok Error'),
-  types: words('bool byte sbyte char decimal double float float32 int int16 int32 int64 uint uint16 uint32 uint64 nativeint bigint string unit obj exn list array seq option voption Result Async Task Map Set'),
+  types: words(
+    'bool byte sbyte char decimal double float float32 int int16 int32 int64 uint uint16 uint32 uint64 nativeint bigint string unit obj exn list array seq option voption Result Async Task Map Set',
+  ),
 })
 
 const JAVA = base({
@@ -185,7 +199,9 @@ const SHELL = base({
   line: ['#'],
   block: [],
   strings: QUOTES,
-  keywords: words('if then else elif fi for while until do done case esac in function return local export readonly declare set unset source alias exit break continue select time'),
+  keywords: words(
+    'if then else elif fi for while until do done case esac in function return local export readonly declare set unset source alias exit break continue select time',
+  ),
   literals: words('true false'),
   types: NONE,
   capitalTypes: false,
@@ -196,7 +212,9 @@ const POWERSHELL = base({
   line: ['#'],
   block: [['<#', '#>']],
   strings: [{ open: '@"', close: '"@', multi: true }, { open: "@'", close: "'@", multi: true }, ...QUOTES],
-  keywords: words('begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while workflow'),
+  keywords: words(
+    'begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while workflow',
+  ),
   literals: words('$true $false $null'),
   capitalTypes: false,
   dollar: true,
@@ -209,7 +227,9 @@ const SQL = base({
   keywords: words(
     'add all alter and as asc between by case check column constraint create cross database default delete desc distinct drop else end exists foreign from full group having if in index inner insert into is join key left like limit not on or order outer primary references returning right select set table then union unique update values view when where with',
   ),
-  types: words('int integer bigint smallint decimal numeric float real double text varchar char boolean date time timestamp json jsonb uuid serial'),
+  types: words(
+    'int integer bigint smallint decimal numeric float real double text varchar char boolean date time timestamp json jsonb uuid serial',
+  ),
   literals: words('true false null'),
   capitalTypes: false,
   caseless: true,
@@ -751,7 +771,19 @@ export function outputTokens(line: string): Token[] {
   for (const match of line.matchAll(pattern)) {
     const at = match.index ?? 0
     push(tokens, line.slice(last, at), 'plain')
-    push(tokens, match[0], match[1] !== undefined ? 'del' : match[2] !== undefined ? 'warn' : match[3] !== undefined ? 'add' : match[4] !== undefined ? 'property' : 'number')
+    push(
+      tokens,
+      match[0],
+      match[1] !== undefined
+        ? 'del'
+        : match[2] !== undefined
+          ? 'warn'
+          : match[3] !== undefined
+            ? 'add'
+            : match[4] !== undefined
+              ? 'property'
+              : 'number',
+    )
     last = at + match[0].length
   }
 

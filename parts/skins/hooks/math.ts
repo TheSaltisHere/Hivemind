@@ -1040,7 +1040,12 @@ function art(node: MathNode, compact: boolean): Art {
         return { lines: [...body.lines, '‾'.repeat(body.width)], base: body.base, width: body.width }
       }
 
-      const over = node.mark === 'bar' ? '_'.repeat(body.width) : node.mark === 'vec' ? `${'─'.repeat(Math.max(0, body.width - 1))}→` : fill(OVER[node.mark], body.width, 'center')
+      const over =
+        node.mark === 'bar'
+          ? '_'.repeat(body.width)
+          : node.mark === 'vec'
+            ? `${'─'.repeat(Math.max(0, body.width - 1))}→`
+            : fill(OVER[node.mark], body.width, 'center')
 
       return { lines: [over, ...body.lines], base: body.base + 1, width: body.width }
     }
@@ -1146,15 +1151,24 @@ export function inlineMath(markdown: string): string {
         return line
       }
 
-      return line.replace(INLINE, (whole: string, ticks: string | undefined, paren: string | undefined, display: string | undefined, dollar: string | undefined) => {
-        const tex = paren ?? display ?? dollar
+      return line.replace(
+        INLINE,
+        (
+          whole: string,
+          ticks: string | undefined,
+          paren: string | undefined,
+          display: string | undefined,
+          dollar: string | undefined,
+        ) => {
+          const tex = paren ?? display ?? dollar
 
-        if (ticks !== undefined || tex === undefined || (dollar !== undefined && !looksLikeMath(dollar))) {
-          return whole
-        }
+          if (ticks !== undefined || tex === undefined || (dollar !== undefined && !looksLikeMath(dollar))) {
+            return whole
+          }
 
-        return markdownSafe(linear(parseTex(tex)))
-      })
+          return markdownSafe(linear(parseTex(tex)))
+        },
+      )
     })
     .join('\n')
 }

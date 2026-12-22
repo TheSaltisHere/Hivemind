@@ -1,4 +1,4 @@
-import type { SkinSlot } from '../types'
+import type { SkinSlot } from '../../../types'
 
 // Shapes shared by the skins and the row builders.
 

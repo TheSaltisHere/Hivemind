@@ -93,12 +93,20 @@ function shapeSvg(shape: BoxShape, x: number, y: number, w: number, h: number, c
     case 'cylinder': {
       const ry = Math.min(7, h / 6)
 
-      return path(`M${x} ${y + ry}A${w / 2} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${w / 2} ${ry} 0 0 1 ${x} ${y + h - ry}Z`) + line(`M${x} ${y + ry}A${w / 2} ${ry} 0 0 0 ${x + w} ${y + ry}`)
+      return (
+        path(
+          `M${x} ${y + ry}A${w / 2} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${w / 2} ${ry} 0 0 1 ${x} ${y + h - ry}Z`,
+        ) + line(`M${x} ${y + ry}A${w / 2} ${ry} 0 0 0 ${x + w} ${y + ry}`)
+      )
     }
     case 'queue': {
       const rx = Math.min(9, w / 8)
 
-      return path(`M${x + rx} ${y}H${x + w - rx}A${rx} ${h / 2} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${h / 2} 0 0 1 ${x + rx} ${y}Z`) + line(`M${x + w - rx} ${y}A${rx} ${h / 2} 0 0 0 ${x + w - rx} ${y + h}`)
+      return (
+        path(
+          `M${x + rx} ${y}H${x + w - rx}A${rx} ${h / 2} 0 0 1 ${x + w - rx} ${y + h}H${x + rx}A${rx} ${h / 2} 0 0 1 ${x + rx} ${y}Z`,
+        ) + line(`M${x + w - rx} ${y}A${rx} ${h / 2} 0 0 0 ${x + w - rx} ${y + h}`)
+      )
     }
     case 'diamond':
       return path(`M${x + w / 2} ${y}L${x + w} ${mid}L${x + w / 2} ${y + h}L${x} ${mid}Z`)
@@ -116,7 +124,9 @@ function shapeSvg(shape: BoxShape, x: number, y: number, w: number, h: number, c
     case 'arrow-left':
       return path(`M${x + w} ${y + h * 0.22}H${x + head}V${y}L${x} ${mid}L${x + head} ${y + h}V${y + h * 0.78}H${x + w}Z`)
     case 'arrow-x':
-      return path(`M${x} ${mid}L${x + head} ${y}V${y + h * 0.22}H${x + w - head}V${y}L${x + w} ${mid}L${x + w - head} ${y + h}V${y + h * 0.78}H${x + head}V${y + h}Z`)
+      return path(
+        `M${x} ${mid}L${x + head} ${y}V${y + h * 0.22}H${x + w - head}V${y}L${x + w} ${mid}L${x + w - head} ${y + h}V${y + h * 0.78}H${x + head}V${y + h}Z`,
+      )
     case 'arrow-up':
       return path(`M${x} ${y + h}V${y + tip}L${x + w / 2} ${y}L${x + w} ${y + tip}V${y + h}Z`)
     case 'arrow-down':
@@ -126,7 +136,10 @@ function shapeSvg(shape: BoxShape, x: number, y: number, w: number, h: number, c
     case 'person': {
       const cx = x + w / 2
 
-      return rect(10) + `<g fill="none" stroke="${color}" stroke-opacity=".8" stroke-width="1.4"><circle cx="${cx}" cy="${y + 13}" r="4.5"/><path d="M${cx - 8} ${y + 27}a8 7 0 0 1 16 0"/></g>`
+      return (
+        rect(10) +
+        `<g fill="none" stroke="${color}" stroke-opacity=".8" stroke-width="1.4"><circle cx="${cx}" cy="${y + 13}" r="4.5"/><path d="M${cx - 8} ${y + 27}a8 7 0 0 1 16 0"/></g>`
+      )
     }
     default:
       return rect(7)
@@ -250,7 +263,12 @@ function laneSvg(link: Link, from: Placed, to: Placed, lane: number, palette: Pa
   const label =
     link.label === '' || span < 40
       ? ''
-      : text(at.x, at.y, fitText(link.label, span - 12, false, 11), `font-size="11" style="fill:${palette.muted}" text-anchor="middle" transform="rotate(-90 ${at.x} ${at.y})"`)
+      : text(
+          at.x,
+          at.y,
+          fitText(link.label, span - 12, false, 11),
+          `font-size="11" style="fill:${palette.muted}" text-anchor="middle" transform="rotate(-90 ${at.x} ${at.y})"`,
+        )
 
   return `<path d="M${start.x} ${start.y}H${lane}V${end.y}H${end.x}" ${strokeOf(link.line, palette)}${arrows}/>${label}`
 }
@@ -474,14 +492,29 @@ export function architectureBody(chart: Architecture, palette: Palette, width: n
 
     const points = routeOf(sideOf(from, edge.fromSide), edge.fromSide, sideOf(to, edge.toSide), edge.toSide)
     const segments = points.slice(1).map((point, j) => [points[j] as Point, point] as const)
-    const [a, b] = segments.reduce((best, segment) => (Math.hypot(segment[1].x - segment[0].x, segment[1].y - segment[0].y) > Math.hypot(best[1].x - best[0].x, best[1].y - best[0].y) ? segment : best))
+    const [a, b] = segments.reduce((best, segment) =>
+      Math.hypot(segment[1].x - segment[0].x, segment[1].y - segment[0].y) >
+      Math.hypot(best[1].x - best[0].x, best[1].y - best[0].y)
+        ? segment
+        : best,
+    )
     const isFlat = Math.abs(b.x - a.x) > Math.abs(b.y - a.y)
     const label =
       edge.label === ''
         ? ''
         : isFlat
-          ? text((a.x + b.x) / 2, a.y - 6, fitText(edge.label, Math.max(60, Math.abs(b.x - a.x)), false, 11), `font-size="11" text-anchor="middle" style="fill:${palette.muted}"`)
-          : text(a.x + 6, (a.y + b.y) / 2 + 4, fitText(edge.label, 120, false, 11), `font-size="11" style="fill:${palette.muted}"`)
+          ? text(
+              (a.x + b.x) / 2,
+              a.y - 6,
+              fitText(edge.label, Math.max(60, Math.abs(b.x - a.x)), false, 11),
+              `font-size="11" text-anchor="middle" style="fill:${palette.muted}"`,
+            )
+          : text(
+              a.x + 6,
+              (a.y + b.y) / 2 + 4,
+              fitText(edge.label, 120, false, 11),
+              `font-size="11" style="fill:${palette.muted}"`,
+            )
     const arrows = `${edge.arrow === 'from' || edge.arrow === 'both' ? ` marker-start="url(#${marker})"` : ''}${edge.arrow === 'to' || edge.arrow === 'both' ? ` marker-end="url(#${marker})"` : ''}`
 
     return `<g class="rise" ${riseDelay(i, 30, 200)}><path d="M${points.map(point => `${point.x} ${point.y}`).join('L')}" ${strokeOf('solid', palette)} stroke-linejoin="round"${arrows}/>${label}</g>`
@@ -499,7 +532,9 @@ export function architectureBody(chart: Architecture, palette: Palette, width: n
       `<g class="rise" ${riseDelay(i, 30, 80)}>`,
       `<rect x="${cx - TILE / 2 + 0.5}" y="${y + 0.5}" width="${TILE - 1}" height="${TILE - 1}" rx="10" fill="${color}" fill-opacity=".12" stroke="${color}" stroke-opacity=".6"><title>${escape(service.label)}</title></rect>`,
       strokeIcon(ICONS[service.icon], cx - 11, y + 11, 22, color),
-      ...labelsOf(service).map((line, j) => text(cx, y + TILE + 16 + j * 14, line, 'font-size="11.5" text-anchor="middle"')),
+      ...labelsOf(service).map((line, j) =>
+        text(cx, y + TILE + 16 + j * 14, line, 'font-size="11.5" text-anchor="middle"'),
+      ),
       '</g>',
     ].join('')
   })
@@ -524,8 +559,18 @@ export function systemAlt(chart: Block | C4 | Architecture, heading: string): st
 
     return [
       heading,
-      ...chart.groups.map(group => `${group.label}: ${chart.services.filter(service => service.group === group.id && !service.isJunction).map(service => service.label).join(', ') || 'empty'}`),
-      ...chart.edges.map(edge => `${names.get(edge.from)} → ${names.get(edge.to)}${edge.label === '' ? '' : ` (${edge.label})`}`),
+      ...chart.groups.map(
+        group =>
+          `${group.label}: ${
+            chart.services
+              .filter(service => service.group === group.id && !service.isJunction)
+              .map(service => service.label)
+              .join(', ') || 'empty'
+          }`,
+      ),
+      ...chart.edges.map(
+        edge => `${names.get(edge.from)} → ${names.get(edge.to)}${edge.label === '' ? '' : ` (${edge.label})`}`,
+      ),
     ].join('\n')
   }
 

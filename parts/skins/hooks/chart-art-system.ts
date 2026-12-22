@@ -74,7 +74,18 @@ function connect(grid: Grid, a: Cells, b: Cells, heads: Heads, line: Link['line'
     const [back, ahead] = ascii ? ['<', '>'] : ['←', '→']
 
     // Inside the boxes' borders, middle row first.
-    return outward(top, bottom).some(y => run(grid, Array.from({ length: to - from }, (_, i) => ({ x: from + i, y })), ascii ? flatAscii : flat, aFirst ? back : ahead, aFirst ? ahead : back, aFirst, heads, isOpen))
+    return outward(top, bottom).some(y =>
+      run(
+        grid,
+        Array.from({ length: to - from }, (_, i) => ({ x: from + i, y })),
+        ascii ? flatAscii : flat,
+        aFirst ? back : ahead,
+        aFirst ? ahead : back,
+        aFirst,
+        heads,
+        isOpen,
+      ),
+    )
   }
 
   if (left <= right && (a.y + a.h <= b.y || b.y + b.h <= a.y)) {
@@ -82,7 +93,18 @@ function connect(grid: Grid, a: Cells, b: Cells, heads: Heads, line: Link['line'
     const [from, to] = aFirst ? [a.y + a.h, b.y] : [b.y + b.h, a.y]
     const [up, down] = ascii ? ['^', 'v'] : ['↑', '↓']
 
-    return outward(left, right).some(x => run(grid, Array.from({ length: to - from }, (_, i) => ({ x, y: from + i })), ascii ? tallAscii : tall, aFirst ? up : down, aFirst ? down : up, aFirst, heads, isOpen))
+    return outward(left, right).some(x =>
+      run(
+        grid,
+        Array.from({ length: to - from }, (_, i) => ({ x, y: from + i })),
+        ascii ? tallAscii : tall,
+        aFirst ? up : down,
+        aFirst ? down : up,
+        aFirst,
+        heads,
+        isOpen,
+      ),
+    )
   }
 
   return elbow(grid, a, b, heads, line, ascii, isOpen)
@@ -122,9 +144,21 @@ function elbow(grid: Grid, a: Cells, b: Cells, heads: Heads, line: Link['line'],
   const rightward = bm.x > am.x
   const tries: [Spot, Dir, Spot, Dir, Spot][] = [
     // Out of a's top or bottom, along b's middle row, into b's side.
-    [{ x: am.x, y: below ? a.y + a.h : a.y - 1 }, below ? 'down' : 'up', { x: am.x, y: bm.y }, rightward ? 'right' : 'left', { x: rightward ? b.x - 1 : b.x + b.w, y: bm.y }],
+    [
+      { x: am.x, y: below ? a.y + a.h : a.y - 1 },
+      below ? 'down' : 'up',
+      { x: am.x, y: bm.y },
+      rightward ? 'right' : 'left',
+      { x: rightward ? b.x - 1 : b.x + b.w, y: bm.y },
+    ],
     // Out of a's side, along b's middle column, into b's top or bottom.
-    [{ x: rightward ? a.x + a.w : a.x - 1, y: am.y }, rightward ? 'right' : 'left', { x: bm.x, y: am.y }, below ? 'down' : 'up', { x: bm.x, y: below ? b.y - 1 : b.y + b.h }],
+    [
+      { x: rightward ? a.x + a.w : a.x - 1, y: am.y },
+      rightward ? 'right' : 'left',
+      { x: bm.x, y: am.y },
+      below ? 'down' : 'up',
+      { x: bm.x, y: below ? b.y - 1 : b.y + b.h },
+    ],
   ]
   const [flat, tall, flatAscii, tallAscii] = LINES[line]
   const bodyOf = (dir: Dir): string => (dir === 'up' || dir === 'down' ? (ascii ? tallAscii : tall) : ascii ? flatAscii : flat)
@@ -142,7 +176,12 @@ function elbow(grid: Grid, a: Cells, b: Cells, heads: Heads, line: Link['line'],
     const ends = [cells[0], turn, cells[cells.length - 1]].filter((cell): cell is Spot => cell !== undefined)
 
     // A frame's edge may be crossed, one cell at a time, but not followed.
-    const crosses = cells.every((cell, i) => isBlank(grid, cell.x, cell.y) || (isOpen(cell.x, cell.y) && [cells[i - 1], cells[i + 1]].every(next => next === undefined || isBlank(grid, next.x, next.y))))
+    const crosses = cells.every(
+      (cell, i) =>
+        isBlank(grid, cell.x, cell.y) ||
+        (isOpen(cell.x, cell.y) &&
+          [cells[i - 1], cells[i + 1]].every(next => next === undefined || isBlank(grid, next.x, next.y))),
+    )
 
     if (!crosses || !ends.every(cell => isBlank(grid, cell.x, cell.y))) {
       continue
@@ -205,9 +244,22 @@ function listed(from: string, fromTone: Tone, to: string, toTone: Tone, label: s
   const names = widthOf(from) + widthOf(to)
   const said = cutCell(label, Math.max(Math.min(widthOf(label), 10), room - fixed - names))
   const each = Math.max(4, Math.floor((room - fixed - widthOf(said)) / 2))
-  const [fromRoom, toRoom] = names + fixed + widthOf(said) <= room ? [widthOf(from), widthOf(to)] : widthOf(from) < each ? [widthOf(from), room - fixed - widthOf(said) - widthOf(from)] : widthOf(to) < each ? [room - fixed - widthOf(said) - widthOf(to), widthOf(to)] : [each, each]
+  const [fromRoom, toRoom] =
+    names + fixed + widthOf(said) <= room
+      ? [widthOf(from), widthOf(to)]
+      : widthOf(from) < each
+        ? [widthOf(from), room - fixed - widthOf(said) - widthOf(from)]
+        : widthOf(to) < each
+          ? [room - fixed - widthOf(said) - widthOf(to), widthOf(to)]
+          : [each, each]
 
-  return [seg(cutCell(from, Math.max(4, fromRoom)), fromTone), seg(arrow, 'muted'), seg(said, 'fg'), seg(tail, 'muted'), seg(cutCell(to, Math.max(4, toRoom)), toTone)]
+  return [
+    seg(cutCell(from, Math.max(4, fromRoom)), fromTone),
+    seg(arrow, 'muted'),
+    seg(said, 'fg'),
+    seg(tail, 'muted'),
+    seg(cutCell(to, Math.max(4, toRoom)), toTone),
+  ]
 }
 
 // --- Block and C4 -------------------------------------------------------------------
@@ -273,9 +325,16 @@ function edgeCells(at: Cells): string[] {
   return [...across, ...down].flat()
 }
 
-const boxesOf = (placed: readonly Placed[]): (Placed & { part: BoxPart })[] => placed.filter((item): item is Placed & { part: BoxPart } => item.part.type === 'box')
+const boxesOf = (placed: readonly Placed[]): (Placed & { part: BoxPart })[] =>
+  placed.filter((item): item is Placed & { part: BoxPart } => item.part.type === 'box')
 
-function systemArt(chart: Block | C4, room: number, ascii: boolean, sizes: { most: number; least: number; widest: number }, toneOf: (box: BoxPart) => Tone): Run[][] | null {
+function systemArt(
+  chart: Block | C4,
+  room: number,
+  ascii: boolean,
+  sizes: { most: number; least: number; widest: number },
+  toneOf: (box: BoxPart) => Tone,
+): Run[][] | null {
   const width = Math.min(room, sizes.widest)
   const metrics: Metrics = {
     gap: 4,
@@ -296,7 +355,9 @@ function systemArt(chart: Block | C4, room: number, ascii: boolean, sizes: { mos
 
   const grid = gridOf(width, layout.height)
   const byId = new Map(layout.placed.map(placed => [placed.part.id, placed]))
-  const names = new Map(boxesOf(layout.placed).map(placed => [placed.part.id, { label: placed.part.label, tone: toneOf(placed.part) }]))
+  const names = new Map(
+    boxesOf(layout.placed).map(placed => [placed.part.id, { label: placed.part.label, tone: toneOf(placed.part) }]),
+  )
 
   const frames = layout.placed.filter(placed => placed.part.type === 'frame')
   const edges = new Set(frames.flatMap(placed => edgeCells(cellsOf(placed))))
@@ -308,7 +369,9 @@ function systemArt(chart: Block | C4, room: number, ascii: boolean, sizes: { mos
       return isBlank(grid, x, y)
     }
 
-    const along = FRAME_ACROSS.has(charAt(x, y)) ? [charAt(x - 1, y), charAt(x + 1, y)] : [charAt(x, y - 1), charAt(x, y + 1)]
+    const along = FRAME_ACROSS.has(charAt(x, y))
+      ? [charAt(x - 1, y), charAt(x + 1, y)]
+      : [charAt(x, y - 1), charAt(x, y + 1)]
 
     return FRAME_LINE.has(charAt(x, y)) && along.every(char => FRAME_LINE.has(char) || FRAME_CORNER.has(char))
   }
@@ -320,7 +383,10 @@ function systemArt(chart: Block | C4, room: number, ascii: boolean, sizes: { mos
     const from = byId.get(link.from)
     const to = byId.get(link.to)
     const heads = { start: link.arrow === 'both', end: link.arrow !== 'none' }
-    const isDrawn = from !== undefined && to !== undefined && connect(grid, cellsOf(from), cellsOf(to), heads, link.line, ascii, isOpen)
+    const isDrawn =
+      from !== undefined &&
+      to !== undefined &&
+      connect(grid, cellsOf(from), cellsOf(to), heads, link.line, ascii, isOpen)
 
     if (isDrawn && link.label === '') {
       return []
@@ -374,7 +440,12 @@ export function architectureArt(chart: Architecture, room: number, ascii: boolea
       const lines = labels.get(service.id) ?? []
       const w = Math.min(cell, Math.max(8, ...lines.map(line => widthOf(line) + 4), widthOf(ICON_TAG[service.icon]) + 4))
 
-      return [service.id, service.isJunction ? { x: left + Math.floor(cell / 2), y: top + Math.floor(rowH / 2), w: 1, h: 1 } : { x: left + Math.floor((cell - w) / 2), y: top, w, h: rowH }]
+      return [
+        service.id,
+        service.isJunction
+          ? { x: left + Math.floor(cell / 2), y: top + Math.floor(rowH / 2), w: 1, h: 1 }
+          : { x: left + Math.floor((cell - w) / 2), y: top, w, h: rowH },
+      ]
     }),
   )
 
@@ -400,7 +471,15 @@ export function architectureArt(chart: Architecture, room: number, ascii: boolea
       write(grid, cells.x + 2, cells.y, tag, 'muted')
     }
 
-    lines.forEach((line, i) => write(grid, cells.x + Math.floor((cells.w - widthOf(line)) / 2), cells.y + 1 + Math.floor((rowH - 2 - lines.length) / 2) + i, line, 'fg'))
+    lines.forEach((line, i) =>
+      write(
+        grid,
+        cells.x + Math.floor((cells.w - widthOf(line)) / 2),
+        cells.y + 1 + Math.floor((rowH - 2 - lines.length) / 2) + i,
+        line,
+        'fg',
+      ),
+    )
   }
 
   const named = new Map(chart.services.map(service => [service.id, service]))
@@ -418,11 +497,25 @@ export function architectureArt(chart: Architecture, room: number, ascii: boolea
     const b = named.get(edge.to)
     const nameOf = (service: typeof a, id: string) => (service === undefined ? id : service.isJunction ? (ascii ? '*' : '●') : service.label)
 
-    return [listed(nameOf(a, edge.from), toneOf(a?.group ?? null), nameOf(b, edge.to), toneOf(b?.group ?? null), edge.label, heads, ascii, grid[0]?.length ?? room)]
+    return [
+      listed(
+        nameOf(a, edge.from),
+        toneOf(a?.group ?? null),
+        nameOf(b, edge.to),
+        toneOf(b?.group ?? null),
+        edge.label,
+        heads,
+        ascii,
+        grid[0]?.length ?? room,
+      ),
+    ]
   })
 
   // The groups in their colours, a nested one after the group it sits in.
-  const pathOf = (group: ArchGroup): string => (group.parent === null ? group.label : `${pathOf(groupOf.get(group.parent) ?? group)}${ascii ? ' > ' : ' › '}${group.label}`)
+  const pathOf = (group: ArchGroup): string =>
+    group.parent === null
+      ? group.label
+      : `${pathOf(groupOf.get(group.parent) ?? group)}${ascii ? ' > ' : ' › '}${group.label}`
   const legend = chart.groups.map(group => [seg(ascii ? '#' : '■', toneOf(group.id)), seg(` ${cutCell(pathOf(group), (grid[0]?.length ?? room) - 2)}`, 'fg')])
 
   return [...runsOf(grid), ...(legend.length > 0 ? [[], ...runsOfLines(legend)] : []), ...(notes.length > 0 ? [[], ...runsOfLines(notes)] : [])]

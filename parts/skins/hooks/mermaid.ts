@@ -44,7 +44,24 @@ export type Slice = { label: string; value: number }
 
 export type Pie = { kind: 'pie'; title: string; slices: Slice[] }
 
-export type Chart = Flow | XyChart | Pie | Gantt | Timeline | Journey | Kanban | Mindmap | Quadrant | Radar | Sankey | GitGraph | Treemap | Packet | Block | Architecture | C4
+export type Chart =
+  | Flow
+  | XyChart
+  | Pie
+  | Gantt
+  | Timeline
+  | Journey
+  | Kanban
+  | Mindmap
+  | Quadrant
+  | Radar
+  | Sankey
+  | GitGraph
+  | Treemap
+  | Packet
+  | Block
+  | Architecture
+  | C4
 
 // Past these a picture stops being easier to read than the source.
 export const MAX_NODES = 40

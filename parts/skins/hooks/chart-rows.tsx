@@ -223,7 +223,16 @@ function xyRows(look: Look, chart: XyChart, maxWidth: number) {
     <Box flexDirection="column">
       {chart.yLabel === '' ? '' : <Text color={look.skin.palette.muted}>{chart.yLabel}</Text>}
       {barRows(look, rows, maxWidth)}
-      {many ? legend(look, chart.series.map((series, j) => ({ name: seriesName(chart, j), color: seriesColor(look, j), mark: series.kind === 'line' ? '─●' : '■' }))) : ''}
+      {many
+        ? legend(
+            look,
+            chart.series.map((series, j) => ({
+              name: seriesName(chart, j),
+              color: seriesColor(look, j),
+              mark: series.kind === 'line' ? '─●' : '■',
+            })),
+          )
+        : ''}
     </Box>
   )
 }

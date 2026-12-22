@@ -63,7 +63,14 @@ export function ganttBody(chart: Gantt, palette: Palette, width: number): Body |
 
   rows.forEach((row, i) => {
     if (row.section !== undefined) {
-      parts.push(text(PAD, row.y + 16, row.section.toUpperCase(), `font-size="10.5" style="fill:${seriesColor(palette, sectionOf(row.section))};letter-spacing:.08em;font-weight:600"`))
+      parts.push(
+        text(
+          PAD,
+          row.y + 16,
+          row.section.toUpperCase(),
+          `font-size="10.5" style="fill:${seriesColor(palette, sectionOf(row.section))};letter-spacing:.08em;font-weight:600"`,
+        ),
+      )
       return
     }
 
@@ -132,7 +139,14 @@ export function timelineBody(chart: Timeline, palette: Palette, width: number): 
   periods.forEach((period, i) => {
     if (grouped && period.section !== section) {
       section = period.section
-      parts.push(text(PAD, y + 12, section.toUpperCase(), `font-size="10.5" style="fill:${seriesColor(palette, sectionOf(section))};letter-spacing:.08em;font-weight:600"`))
+      parts.push(
+        text(
+          PAD,
+          y + 12,
+          section.toUpperCase(),
+          `font-size="10.5" style="fill:${seriesColor(palette, sectionOf(section))};letter-spacing:.08em;font-weight:600"`,
+        ),
+      )
       y += 26
     }
 
@@ -226,7 +240,12 @@ export function journeyBody(chart: Journey, palette: Palette, width: number): Bo
       const w = band * (i + 1 - start) - 4
       parts.push(
         `<rect x="${left}" y="${HEADER_H + PAD - 4}" width="${w}" height="22" rx="6" fill="${color}" fill-opacity=".14"/>`,
-        text(left + w / 2, HEADER_H + PAD + 11, fitText(step.section, w - 12, false, 11.5), `text-anchor="middle" font-size="11.5" style="fill:${color};font-weight:600"`),
+        text(
+          left + w / 2,
+          HEADER_H + PAD + 11,
+          fitText(step.section, w - 12, false, 11.5),
+          `text-anchor="middle" font-size="11.5" style="fill:${color};font-weight:600"`,
+        ),
       )
       start = i + 1
     })
@@ -246,7 +265,9 @@ export function journeyBody(chart: Journey, palette: Palette, width: number): Bo
 
     return [`M${x1 + dx} ${y1 + dy}L${x2 - dx} ${y2 - dy}`]
   })
-  parts.push(`<path class="rise" ${riseDelay(0, 0, 160)} d="${segments.join('')}" fill="none" stroke="${palette.fg}" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>`)
+  parts.push(
+    `<path class="rise" ${riseDelay(0, 0, 160)} d="${segments.join('')}" fill="none" stroke="${palette.fg}" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>`,
+  )
 
   const labels = steps.map(step => wrapText(step.label, band - 8, 11.5, 2))
   const labelRows = Math.max(1, ...labels.map(lines => lines.length))
@@ -331,7 +352,14 @@ export function kanbanBody(chart: Kanban, palette: Palette, width: number): Body
             inner.push(text(x + 8 + CARD_PAD + 6, metaY, card.priority, `font-size="10.5" style="fill:${priorityColor};font-weight:600"`))
           }
 
-          inner.push(text(x + 8 + CARD_PAD + 6 + priorityW, metaY, fitText(meta, textW - priorityW, false, 10.5), `font-size="10.5" style="fill:${palette.muted}"`))
+          inner.push(
+            text(
+              x + 8 + CARD_PAD + 6 + priorityW,
+              metaY,
+              fitText(meta, textW - priorityW, false, 10.5),
+              `font-size="10.5" style="fill:${palette.muted}"`,
+            ),
+          )
         }
 
         y += h + 8
@@ -355,9 +383,19 @@ export function kanbanBody(chart: Kanban, palette: Palette, width: number): Body
         `<g class="rise" ${riseDelay(panel.i, 60, 80)}>`,
         `<rect x="${panel.x}" y="${rowTop}" width="${panelW}" height="${bottom - rowTop}" rx="10" fill="${palette.fg}" fill-opacity=".035" stroke="${palette.fg}" stroke-opacity=".08"/>`,
         `<circle cx="${panel.x + 16}" cy="${rowTop + 20}" r="4" fill="${panel.color}"/>`,
-        text(panel.x + 28, rowTop + 24.5, fitText(panel.column.label, panelW - 44 - countW, false, 13), 'font-size="13" style="font-weight:600"'),
+        text(
+          panel.x + 28,
+          rowTop + 24.5,
+          fitText(panel.column.label, panelW - 44 - countW, false, 13),
+          'font-size="13" style="font-weight:600"',
+        ),
         `<rect x="${panel.x + panelW - 10 - countW}" y="${rowTop + 11}" width="${countW}" height="18" rx="9" fill="${panel.color}" fill-opacity=".16"/>`,
-        text(panel.x + panelW - 10 - countW / 2, rowTop + 24, count, `text-anchor="middle" font-size="11" style="fill:${panel.color};font-weight:600"`),
+        text(
+          panel.x + panelW - 10 - countW / 2,
+          rowTop + 24,
+          count,
+          `text-anchor="middle" font-size="11" style="fill:${panel.color};font-weight:600"`,
+        ),
         ...panel.inner,
         `</g>`,
       )

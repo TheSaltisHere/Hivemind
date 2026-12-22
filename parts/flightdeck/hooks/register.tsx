@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import { refreshUsage as refreshSkinUsage } from '../../skins/hooks/register'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { AgentCard, Architect, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Roster, Turn, Usage, View } from '../types'
+import type { AgentCard, Architect, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Roster, Turn, Usage, View } from '../../../types'
 import {
   DEFAULT_ARCHITECT,
   addCard,
@@ -817,7 +817,11 @@ export const register: Register = (on, options) => {
     // left out from the end; or a piece marked `fill` (one span) truncates to what the others leave.
     type Span = { text: string; color?: string; dim?: boolean; bold?: boolean }
     type Piece = { spans: Span[]; lead?: number; fill?: boolean }
-    const styleOf = (s: Span) => ({ ...(s.color ? { color: s.color } : {}), ...(s.dim ? (s.color ? { dimColor: true } : { color: C.dim }) : {}), ...(s.bold ? { bold: true } : {}) })
+    const styleOf = (s: Span) => ({
+      ...(s.color ? { color: s.color } : {}),
+      ...(s.dim ? (s.color ? { dimColor: true } : { color: C.dim }) : {}),
+      ...(s.bold ? { bold: true } : {}),
+    })
     const widthOf = (p: Piece) => p.spans.reduce((n, s) => n + cellWidth(s.text), 0)
     const line = (pieces: (Piece | null)[], room: number, gap = 1, justify?: 'center') => {
       const all = pieces.filter((p): p is Piece => p !== null)
@@ -835,7 +839,11 @@ export const register: Register = (on, options) => {
             }
             return (
               <Box flexShrink={0} {...lead}>
-                {p.spans.length === 1 && p.spans[0] ? <Text {...styleOf(p.spans[0])}>{p.spans[0].text}</Text> : <Text>{p.spans.map(s => <Text {...styleOf(s)}>{s.text}</Text>)}</Text>}
+                {p.spans.length === 1 && p.spans[0] ? (
+                  <Text {...styleOf(p.spans[0])}>{p.spans[0].text}</Text>
+                ) : (
+                  <Text>{p.spans.map(s => <Text {...styleOf(s)}>{s.text}</Text>)}</Text>
+                )}
               </Box>
             )
           })}
@@ -1005,7 +1013,14 @@ export const register: Register = (on, options) => {
             </Box>
           </Box>
           {strip.length === 0 ? <Text color={C.faint}>no checks yet</Text> : markRow(strip.map(checkMark))}
-          {line([...totals, !isShort && w >= 80 && g.recent.some(c => c.inSubagent) ? { spans: [{ text: 'dim: in subagents', color: C.faint }] } : null], w - 4, 2)}
+          {line(
+            [
+              ...totals,
+              !isShort && w >= 80 && g.recent.some(c => c.inSubagent) ? { spans: [{ text: 'dim: in subagents', color: C.faint }] } : null,
+            ],
+            w - 4,
+            2,
+          )}
           {/* Below about 44 columns the three rows' buttons take two lines rather than run past the box. */}
           <Box columnGap={2} flexWrap="wrap">
             {(['file', 'shell', 'other'] as const).map((b: Bucket) => {
@@ -1033,7 +1048,9 @@ export const register: Register = (on, options) => {
                     <Box width={12} flexShrink={0}>
                       <Text>
                         <Text color={verdictColor(c)}>{c.verdict === 'deny' ? '✗ ' : '■ '}</Text>
-                        <Text color={C.dim}>{c.verdict === 'rule' ? 'allowed' : c.verdict === 'cleared' ? decider : c.verdict === 'ask' ? 'pending' : 'denied'}</Text>
+                        <Text color={C.dim}>
+                          {c.verdict === 'rule' ? 'allowed' : c.verdict === 'cleared' ? decider : c.verdict === 'ask' ? 'pending' : 'denied'}
+                        </Text>
                       </Text>
                     </Box>
                     <Text {...(c.inSubagent ? { color: C.dim } : {})} wrap="truncate">
@@ -1133,7 +1150,13 @@ export const register: Register = (on, options) => {
                   width={cardW}
                   paddingX={1}
                 >
-                  <Button key={`card-${c.id}`} plain hotkey={String(i + 1)} label={titleLines(cardTitle(c), cardW - 7, cardW - 4)[0]} onPress={expandOnPress(c.id)} />
+                  <Button
+                    key={`card-${c.id}`}
+                    plain
+                    hotkey={String(i + 1)}
+                    label={titleLines(cardTitle(c), cardW - 7, cardW - 4)[0]}
+                    onPress={expandOnPress(c.id)}
+                  />
                   <Text bold wrap="truncate">
                     {titleLines(cardTitle(c), cardW - 7, cardW - 4)[1]}
                   </Text>
@@ -1165,7 +1188,9 @@ export const register: Register = (on, options) => {
           <Text bold wrap="wrap">
             {expandedCard.description || expandedCard.type}
           </Text>
-          <Text color={C.dim} wrap="truncate">{`${expandedCard.type} · ${prettyModel(expandedCard.model)} · ${expandedCard.status} · ${expandedCard.steps} steps`}</Text>
+          <Text color={C.dim} wrap="truncate">
+            {`${expandedCard.type} · ${prettyModel(expandedCard.model)} · ${expandedCard.status} · ${expandedCard.steps} steps`}
+          </Text>
           {expandedCard.tools.length === 0 ? <Text color={C.faint}>no tool calls yet</Text> : null}
           {expandedCard.tools.map(n => (
             <Text color={n.isError ? C.warn : C.text} wrap="truncate">
@@ -1216,7 +1241,11 @@ export const register: Register = (on, options) => {
               [
                 { spans: [{ text: r.reason === 'answer' ? '✓' : '✗', color: r.reason === 'answer' ? C.gate : C.warn }] },
                 {
-                  spans: [{ text: `last turn ${fmtDuration(r.durationMs)} · ${plural(r.agents, 'agent')} · ${plural(r.edits, 'edit')} · ${plural(r.errors, 'error')}` }],
+                  spans: [
+                    {
+                      text: `last turn ${fmtDuration(r.durationMs)} · ${plural(r.agents, 'agent')} · ${plural(r.edits, 'edit')} · ${plural(r.errors, 'error')}`,
+                    },
+                  ],
                   fill: true,
                 },
                 r.costDelta !== null ? { spans: [{ text: `· +${fmtUsd(r.costDelta)}`, color: C.main }] } : null,
@@ -1237,7 +1266,8 @@ export const register: Register = (on, options) => {
 
     // ---- log: whatever rows the other panels leave, 4 to 8
     // The main box's speed line, the legend's gap and the gap above the log are a row each.
-    const used = 2 + legendGap + 5 + (m.speed ? 1 : 0) + 1 + (showArchitect ? 6 : 0) + 6 + (v.gateOpen ? 5 : 0) + (cards.length > cfg.maxCards ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3
+    const used = 2 + legendGap + 5 + (m.speed ? 1 : 0) + 1 + (showArchitect ? 6 : 0) + 6 + (v.gateOpen ? 5 : 0) +
+      (cards.length > cfg.maxCards ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3
     const bodyRows = e.props.scroll?.bodyRows ?? e.viewport?.rows ?? 40
     const nLog = logRows(bodyRows, used)
     const shownLines = (viewed ? lines.filter(l => l.agentId === viewed) : lines).slice(-nLog)
@@ -1399,7 +1429,9 @@ export const register: Register = (on, options) => {
           {cards.length > live.length ? (
             <Text color={C.faint} wrap="truncate">{`+${cards.length - live.length} more agents · /hivemind layout compact for all`}</Text>
           ) : null}
-          {lp.length > 0 ? <Text color={C.dim} wrap="truncate">{`other loops ${lp.length} · ${lp.filter(l => isLoopActive(l, now)).length} active`}</Text> : null}
+          {lp.length > 0 ? (
+            <Text color={C.dim} wrap="truncate">{`other loops ${lp.length} · ${lp.filter(l => isLoopActive(l, now)).length} active`}</Text>
+          ) : null}
           {!m.isRunning && r ? (
             <Text color={C.dim} wrap="truncate">
               {`last turn ${fmtDuration(r.durationMs)} · ${plural(r.agents, 'agent')} · ${plural(r.edits, 'edit')} · ${plural(r.errors, 'error')}${r.costDelta !== null ? ` · +${fmtUsd(r.costDelta)}` : ''}`}

@@ -53,7 +53,14 @@ export function outputLines(output: ShellOutput): Line[] {
 
 // `hasControl` leaves the header's right corner free for a Copy button laid over it.
 // `colour` picks out paths, numbers and verdicts in stdout with the skin's colours.
-export function terminalSvg(output: ShellOutput, isErrored: boolean, palette: Palette, width: number, hasControl = false, colour = false): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+export function terminalSvg(
+  output: ShellOutput,
+  isErrored: boolean,
+  palette: Palette,
+  width: number,
+  hasControl = false,
+  colour = false,
+): { source: string; width: number; height: number; alt: string; entranceMs: number } {
   const lines = outputLines(output)
   const step = staggerStep(Math.max(1, lines.length), 22)
   const status = output.interrupted

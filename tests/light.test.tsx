@@ -29,7 +29,9 @@ function computer(on: On, { isLight, isPainted, setting, saved }: Setup) {
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('tool.register', () => ({ value: { tool: 'mcp__hivemind__design' } }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
-  on('process.run', () => ({ value: system.isLight ? { exitCode: 1, stdout: '', stderr: 'does not exist' } : { exitCode: 0, stdout: 'Dark\n', stderr: '' } }) as never)
+  on('process.run', () => ({
+    value: system.isLight ? { exitCode: 1, stdout: '', stderr: 'does not exist' } : { exitCode: 0, stdout: 'Dark\n', stderr: '' },
+  }) as never)
   on('theme.set', (_$, e) => {
     if (!isPainted) {
       throw new Error('no theme')
@@ -99,7 +101,9 @@ test('the buttons in the dashboard switch window, chat and pet, and the choice i
     const all = await Promise.all(['auto', 'light', 'dark'].map(async name => [name, (await ui.find({ key: `look-${name}` }))?.props?.variant] as const))
     return all.filter(([, variant]) => variant === 'primary').map(([name]) => name)
   }
-  const pet = async () => JSON.stringify(await $.ui.render({ ...SITE, component: 'BesidePrompt', requestId: 'b', props: { isWorking: false, floatColumns: 100, maxColumns: 4 } } as never))
+  const pet = async () => JSON.stringify(
+    await $.ui.render({ ...SITE, component: 'BesidePrompt', requestId: 'b', props: { isWorking: false, floatColumns: 100, maxColumns: 4 } } as never)
+  )
 
   expect(await chosen()).toEqual(['auto'])
 

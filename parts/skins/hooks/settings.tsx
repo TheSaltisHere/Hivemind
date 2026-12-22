@@ -1,6 +1,6 @@
 import type { ElementTable } from 'claude-code'
 
-import type { SkinSlot } from '../types'
+import type { SkinSlot } from '../../../types'
 import type { ToggleWord } from './command'
 import { SLOTS } from './custom'
 import type { Table } from './markdown'

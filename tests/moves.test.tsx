@@ -1,13 +1,20 @@
 import { MOVING, STAGE_H, clearOf, go, isOnHim, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
 import type { Going } from '../parts/pet/hooks/moves'
 import type { Pose } from '../parts/pet/hooks/sprite'
-import type { PetProps } from '../parts/pet/types'
+import type { PetProps } from '../types'
 import { expect, test } from 'claude-code/testing'
 
 const WIDTH = 380
 const HOME = WIDTH - 42
-const props = (over: object = {}) =>
-  ({ isWorking: true, helpers: 0, columns: 95, ended: { count: 0, isGood: true }, doing: { count: 0, work: 'thinking', isOver: false }, won: { count: 0, win: 'trophy' }, ...over }) as PetProps
+const props = (over: object = {}) => ({
+  isWorking: true,
+  helpers: 0,
+  columns: 95,
+  ended: { count: 0, isGood: true },
+  doing: { count: 0, work: 'thinking', isOver: false },
+  won: { count: 0, win: 'trophy' },
+  ...over,
+}) as PetProps
 const line = (x: number, columns: number, y = 6) => ({ x, y, columns, rows: 1, kind: 'conversation' as const })
 type More = { width?: number; beneath?: ReturnType<typeof line>[]; isStill?: boolean; hand?: { x: number; y: number }; props?: PetProps }
 const now = (pose: Pose, more: More = {}) => ({ pose, props: props(), width: WIDTH, beneath: [], isStill: false, ...more })
@@ -23,7 +30,8 @@ const span = (all: Going[]) => Math.max(...all.map(({ x }) => x)) - Math.min(...
 
 test('each kind of work that has a way takes him along the box, and the rest is done where he stands', () => {
   for (const work of MOVING) expect([work, span(run(setOut(WIDTH), work, 900)) > 90]).toEqual([work, true])
-  for (const work of ['planning', 'reviewing', 'querying', 'evaluating', 'asking'] as const) expect([work, span(run(setOut(WIDTH), work, 300))]).toEqual([work, 0])
+  for (const work of ['planning', 'reviewing', 'querying', 'evaluating', 'asking'] as const)
+    expect([work, span(run(setOut(WIDTH), work, 300))]).toEqual([work, 0])
 })
 
 test('how much he moves goes by the work: busy work goes far in five seconds, quiet work little', () => {
@@ -41,7 +49,9 @@ test('every way, from anywhere, at any width: drawn within the stage, and light'
         for (const [i, going] of run(start, work, 420, { width, props: comeback }).entries()) {
           if (i % 12 !== 0) continue
           const pixels = scene(going, { pose: work, tick: i >> 1, helpers: 4, gaze: 0 })
-          const isGood = pixels.length < 330 && pixels.every(p => p.x >= 0 && p.y >= 0 && p.x + p.w <= width + 0.01 && p.y + p.h <= STAGE_H + 0.01 && p.w > 0 && p.h > 0)
+          const isGood = pixels.length < 330 && pixels.every(p =>
+            p.x >= 0 && p.y >= 0 && p.x + p.w <= width + 0.01 && p.y + p.h <= STAGE_H + 0.01 && p.w > 0 && p.h > 0
+          )
           if (!isGood) expect([width, from, work, i, pixels.length]).toEqual('a drawing within bounds')
         }
       }
@@ -50,7 +60,10 @@ test('every way, from anywhere, at any width: drawn within the stage, and light'
 })
 
 test('he never leaps from one place to another, but behind the box', () => {
-  const ORDER: Pose[] = ['typing', 'testing', 'searching', 'building', 'thinking', 'installing', 'running', 'training', 'deploying', 'delegating', 'reading', 'debugging', 'planning', 'browsing']
+  const ORDER: Pose[] = [
+    'typing', 'testing', 'searching', 'building', 'thinking', 'installing', 'running', 'training', 'deploying',
+    'delegating', 'reading', 'debugging', 'planning', 'browsing',
+  ]
   let going = setOut(WIDTH)
   for (let round = 0; round < 40; round += 1) {
     for (const pose of ORDER) {
