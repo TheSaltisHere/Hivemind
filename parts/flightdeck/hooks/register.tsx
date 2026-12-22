@@ -47,6 +47,7 @@ import {
   gauge,
   isAdvising,
   isLoopActive,
+  colorsFor,
   kTokens,
   lanes,
   cardsFit,
@@ -63,7 +64,6 @@ import {
   normalizeGate,
   normalizeLog,
   noteTool,
-  PALETTES,
   SVG_COLORS,
   SVG_COLORS_LIGHT,
   parseConfig,
@@ -266,7 +266,6 @@ async function noteMode($: EngineInterface, mode: string | undefined) {
 
 export const register: Register = (on, options) => {
   const cfg = parseConfig(options)
-  const C = PALETTES[cfg.palette]
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
 
@@ -733,6 +732,8 @@ export const register: Register = (on, options) => {
     const hasClock = hasClient && !faulted.has(faultKey(e.surface, 'elapsed.tsx'))
     const look = await read($, lookAtom)
     const mode = await read($, windowModeAtom)
+    // On a window the mod painted, the panel takes the window's own colours.
+    const C = colorsFor(cfg.palette, e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
     const [m, u, a, g, cards, lp, lines, t, r, v, now, mono] = await Promise.all([
       getMain($),
       getUsage($),
@@ -779,10 +780,10 @@ export const register: Register = (on, options) => {
           module="./rail.tsx"
           width={width}
           height={1}
-          props={{ active, width, color, dim: C.faint, marks, isMerge, mono }}
+          props={{ active, width, color, dim: C.line, marks, isMerge, mono }}
         />
       ) : (
-        <Text color={C.faint} {...(mono ? { mono: true } : {})}>
+        <Text color={C.line} {...(mono ? { mono: true } : {})}>
           {'─'.repeat(Math.max(1, width))}
         </Text>
       )
@@ -816,7 +817,7 @@ export const register: Register = (on, options) => {
     // left out from the end; or a piece marked `fill` (one span) truncates to what the others leave.
     type Span = { text: string; color?: string; dim?: boolean; bold?: boolean }
     type Piece = { spans: Span[]; lead?: number; fill?: boolean }
-    const styleOf = (s: Span) => ({ ...(s.color ? { color: s.color } : {}), ...(s.dim ? { dimColor: true } : {}), ...(s.bold ? { bold: true } : {}) })
+    const styleOf = (s: Span) => ({ ...(s.color ? { color: s.color } : {}), ...(s.dim ? (s.color ? { dimColor: true } : { color: C.dim }) : {}), ...(s.bold ? { bold: true } : {}) })
     const widthOf = (p: Piece) => p.spans.reduce((n, s) => n + cellWidth(s.text), 0)
     const line = (pieces: (Piece | null)[], room: number, gap = 1, justify?: 'center') => {
       const all = pieces.filter((p): p is Piece => p !== null)
@@ -913,7 +914,7 @@ export const register: Register = (on, options) => {
               w - 4,
             )
           : null}
-        {m.speed ? <Text dimColor wrap="truncate">{`last req  ${fmtSpeed(m.speed)}`}</Text> : null}
+        {m.speed ? <Text color={C.dim} wrap="truncate">{`last req  ${fmtSpeed(m.speed)}`}</Text> : null}
       </Box>
     )
 
@@ -930,7 +931,7 @@ export const register: Register = (on, options) => {
             </Text>
             <Box flexShrink={0}>
               <Text>
-                <Text dimColor>consults </Text>
+                <Text color={C.dim}>consults </Text>
                 <Text color={C.arch} bold>
                   {a.consults.length}
                 </Text>
@@ -941,13 +942,13 @@ export const register: Register = (on, options) => {
             {tl}
           </Text>
           {lastConsult ? (
-            <Text dimColor wrap="truncate">
+            <Text color={C.dim} wrap="truncate">
               {advising
                 ? `consulting since ${fmtClock(lastConsult.at)}`
                 : `last ${fmtDuration(now - (lastConsult.endAt ?? lastConsult.at))} ago · took ${fmtDuration((lastConsult.endAt ?? now) - lastConsult.at)}`}
             </Text>
           ) : (
-            <Text dimColor>not consulted yet</Text>
+            <Text color={C.dim}>not consulted yet</Text>
           )}
           {cfg.moments ? (
             <Box flexWrap="wrap" columnGap={2}>
@@ -1000,7 +1001,7 @@ export const register: Register = (on, options) => {
               {cfg.gateLabel} · permissions
             </Text>
             <Box flexShrink={0}>
-              <Text dimColor>{`${s.total} checks`}</Text>
+              <Text color={C.dim}>{`${s.total} checks`}</Text>
             </Box>
           </Box>
           {strip.length === 0 ? <Text color={C.faint}>no checks yet</Text> : markRow(strip.map(checkMark))}
@@ -1035,7 +1036,7 @@ export const register: Register = (on, options) => {
                         <Text color={C.dim}>{c.verdict === 'rule' ? 'allowed' : c.verdict === 'cleared' ? decider : c.verdict === 'ask' ? 'pending' : 'denied'}</Text>
                       </Text>
                     </Box>
-                    <Text dimColor={c.inSubagent} wrap="truncate">
+                    <Text {...(c.inSubagent ? { color: C.dim } : {})} wrap="truncate">
                       {shorten(c.detail, Math.max(10, w - 18))}
                     </Text>
                   </Box>
@@ -1100,9 +1101,9 @@ export const register: Register = (on, options) => {
                   </Box>
                   <Box flexShrink={0}>
                     <Text>
-                      <Text color={C.faint}>{'·'.repeat(gm?.before ?? 0)}</Text>
+                      <Text color={C.line}>{'·'.repeat(gm?.before ?? 0)}</Text>
                       <Text color={statusColor(c)}>{'━'.repeat(gm?.bar ?? 1)}</Text>
-                      <Text color={C.faint}>{'·'.repeat(gm?.after ?? 0)}</Text>
+                      <Text color={C.line}>{'·'.repeat(gm?.after ?? 0)}</Text>
                     </Text>
                   </Box>
                   {clock(`lane-clock-${c.id}`, c.spawnedAt, c.endedAt, C.dim)}
@@ -1139,7 +1140,7 @@ export const register: Register = (on, options) => {
                   <Text color={C.dim} wrap="truncate">
                     {sameModel ? c.type : `${c.type} · ${prettyModel(c.model)}`}
                   </Text>
-                  <Text dimColor wrap="truncate">
+                  <Text color={C.dim} wrap="truncate">
                     {c.steps > 0 ? `ctx ${kTokens(c.ctx)} · out ${kTokens(c.out)} · ${c.steps} st` : 'starting…'}
                   </Text>
                   <Box columnGap={1}>
@@ -1164,7 +1165,7 @@ export const register: Register = (on, options) => {
           <Text bold wrap="wrap">
             {expandedCard.description || expandedCard.type}
           </Text>
-          <Text dimColor wrap="truncate">{`${expandedCard.type} · ${prettyModel(expandedCard.model)} · ${expandedCard.status} · ${expandedCard.steps} steps`}</Text>
+          <Text color={C.dim} wrap="truncate">{`${expandedCard.type} · ${prettyModel(expandedCard.model)} · ${expandedCard.status} · ${expandedCard.steps} steps`}</Text>
           {expandedCard.tools.length === 0 ? <Text color={C.faint}>no tool calls yet</Text> : null}
           {expandedCard.tools.map(n => (
             <Text color={n.isError ? C.warn : C.text} wrap="truncate">
@@ -1172,7 +1173,7 @@ export const register: Register = (on, options) => {
             </Text>
           ))}
           {expandedCard.answer ? (
-            <Text dimColor wrap="wrap">
+            <Text color={C.dim} wrap="wrap">
               {`» ${shorten(expandedCard.answer, 240)}`}
             </Text>
           ) : null}
@@ -1188,7 +1189,7 @@ export const register: Register = (on, options) => {
       return (
         <Box width={w} columnGap={1}>
           <Text bold>{isNarrow ? 'loops' : 'other loops'}</Text>
-          <Text dimColor>{isNarrow ? `${lp.length} · ${active} active` : `${lp.length} seen · ${active} active`}</Text>
+          <Text color={C.dim}>{isNarrow ? `${lp.length} · ${active} active` : `${lp.length} seen · ${active} active`}</Text>
           {markRow(
             dots.map(l => (
               <Text color={isLoopActive(l, now) ? C.agent : l.isDone ? C.dim : C.faint}>{isLoopActive(l, now) ? '●' : l.isDone ? '✓' : '○'}</Text>
@@ -1208,7 +1209,7 @@ export const register: Register = (on, options) => {
             <Box width={w - 4} columnGap={1} overflow="hidden">
               <Text color={C.main} wrap="truncate">{`◐ back to ${modelName.toLowerCase()} · turn`}</Text>
               <Box flexShrink={0}>{clock('turn-clock', t.startedAt, null, C.main)}</Box>
-              {w >= 60 ? <Text dimColor wrap="truncate">{`· ${plural(t.edits, 'edit')} · ${plural(t.errors, 'error')}`}</Text> : null}
+              {w >= 60 ? <Text color={C.dim} wrap="truncate">{`· ${plural(t.edits, 'edit')} · ${plural(t.errors, 'error')}`}</Text> : null}
             </Box>
           ) : r ? (
             line(
@@ -1244,8 +1245,8 @@ export const register: Register = (on, options) => {
       l.kind === 'error' ? C.warn : l.kind === 'consult' ? C.arch : l.who === 'main' ? C.main : l.who === 'gate' ? C.gate : l.who === 'you' ? C.text : C.agent
     // Below 40 columns a line keeps its minute, not its second, and a shorter name.
     const logPanel = (w: number) => (
-      <Box flexDirection="column" borderStyle="round" borderColor={C.faint} paddingX={1} marginTop={1} width={w}>
-        <Text dimColor wrap="truncate">
+      <Box flexDirection="column" borderStyle="round" borderColor={C.line} paddingX={1} marginTop={1} width={w}>
+        <Text color={C.dim} wrap="truncate">
           {viewed ? 'session log · this agent' : 'session log'}
         </Text>
         {shownLines.length === 0 ? <Text color={C.faint}>nothing yet</Text> : null}
@@ -1378,7 +1379,7 @@ export const register: Register = (on, options) => {
           )}
           {strip.length > 0 ? (
             <Box columnGap={1}>
-              <Text dimColor>{cfg.gateLabel.toLowerCase()}</Text>
+              <Text color={C.dim}>{cfg.gateLabel.toLowerCase()}</Text>
               {markRow(strip.map(checkMark))}
               <Text color={s.deny > 0 ? C.warn : s.ask > 0 ? C.amber : C.dim} wrap="truncate">
                 {counts}
@@ -1391,16 +1392,16 @@ export const register: Register = (on, options) => {
               <Box width={Math.max(6, W - 30)} flexShrink={0}>
                 <Text wrap="truncate">{cardTitle(c)}</Text>
               </Box>
-              {c.steps > 0 ? <Text dimColor>{`ctx ${kTokens(c.ctx)}`}</Text> : null}
+              {c.steps > 0 ? <Text color={C.dim}>{`ctx ${kTokens(c.ctx)}`}</Text> : null}
               {clock(`mini-clock-${c.id}`, c.spawnedAt, c.endedAt, C.dim)}
             </Box>
           ))}
           {cards.length > live.length ? (
             <Text color={C.faint} wrap="truncate">{`+${cards.length - live.length} more agents · /hivemind layout compact for all`}</Text>
           ) : null}
-          {lp.length > 0 ? <Text dimColor wrap="truncate">{`other loops ${lp.length} · ${lp.filter(l => isLoopActive(l, now)).length} active`}</Text> : null}
+          {lp.length > 0 ? <Text color={C.dim} wrap="truncate">{`other loops ${lp.length} · ${lp.filter(l => isLoopActive(l, now)).length} active`}</Text> : null}
           {!m.isRunning && r ? (
-            <Text dimColor wrap="truncate">
+            <Text color={C.dim} wrap="truncate">
               {`last turn ${fmtDuration(r.durationMs)} · ${plural(r.agents, 'agent')} · ${plural(r.edits, 'edit')} · ${plural(r.errors, 'error')}${r.costDelta !== null ? ` · +${fmtUsd(r.costDelta)}` : ''}`}
             </Text>
           ) : null}
@@ -1456,7 +1457,7 @@ export const register: Register = (on, options) => {
             <Box flexShrink={0}>
               <Text>
                 <Text color={l.color}>■</Text>
-                <Text dimColor>{` ${l.label}`}</Text>
+                <Text color={C.dim}>{` ${l.label}`}</Text>
               </Text>
             </Box>
           ))}
@@ -1475,13 +1476,15 @@ export const register: Register = (on, options) => {
         {svgLanes}
       </Box>
     )
-  }).catch(($, e, next) => {
+  }).catch(async ($, e, next) => {
     // Without this a failed draw leaves the engine's empty pane.
     const { Box, Text } = $.ui.resolve(e)
+    const mode = e.surface === 'desktop' || e.surface === 'mobile' ? await read($, windowModeAtom).catch(() => null) : null
+    const { warn } = colorsFor(cfg.palette, mode)
     return (
       <Box flexDirection="column" width={Math.max(20, e.props.bodyColumns)}>
         <Text bold>HIVEMIND</Text>
-        <Text color={C.warn} wrap="wrap">{`draw failed (${next.error.kind}): ${next.error.message ?? 'no message'}`}</Text>
+        <Text color={warn} wrap="wrap">{`draw failed (${next.error.kind}): ${next.error.message ?? 'no message'}`}</Text>
       </Box>
     )
   })

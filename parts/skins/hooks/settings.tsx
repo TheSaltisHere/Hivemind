@@ -5,6 +5,7 @@ import type { ToggleWord } from './command'
 import { SLOTS } from './custom'
 import type { Table } from './markdown'
 import { colourOf } from './skin'
+import type { Palette } from './skin'
 import { footerRow, groupRow, promptRow, tableRows, toolRow } from './rows'
 import type { Look } from './rows'
 
@@ -14,6 +15,8 @@ export type SettingsModel = {
   names: readonly string[]
   editing: SkinSlot
   width: number
+  // The skin's own colours, as stored: the swatches and the hex label show these, not the light variant.
+  stored: Palette
 }
 
 export type SettingsActions = {
@@ -141,7 +144,7 @@ export function settingsPane(look: Look, ui: PaneUi, model: SettingsModel, actio
         <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
           {SLOTS.map(slot => (
             <Text>
-              <Text backgroundColor={colourOf(palette, slot)}>{'  '}</Text>
+              <Text backgroundColor={colourOf(model.stored, slot)}>{'  '}</Text>
               <Text color={slot === model.editing ? palette.fg : palette.muted} bold={slot === model.editing}>
                 {` ${slot}`}
               </Text>
@@ -158,7 +161,7 @@ export function settingsPane(look: Look, ui: PaneUi, model: SettingsModel, actio
           />
           <Input
             key="hex"
-            label={colourOf(palette, model.editing)}
+            label={colourOf(model.stored, model.editing)}
             placeholder="#rrggbb"
             value=""
             submitLabel="paint"

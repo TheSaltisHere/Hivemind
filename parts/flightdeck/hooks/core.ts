@@ -156,10 +156,11 @@ export const parseConfig = (o: Readonly<Record<string, unknown>>): Config => {
 // ---------------------------------------------------------------- palette
 
 export type Palette = 'theme' | 'pastel'
-export type Colors = Record<'main' | 'agent' | 'gate' | 'cleared' | 'arch' | 'amber' | 'warn' | 'dim' | 'faint' | 'text', string>
+export type Colors = Record<'main' | 'agent' | 'gate' | 'cleared' | 'arch' | 'amber' | 'warn' | 'dim' | 'faint' | 'line' | 'text', string>
 
 /**
- * `theme` names the person's own theme colours (they follow light, dark and colour-blind themes);
+ * `theme` names the person's own theme colours (they follow light, dark and colour-blind themes), and is used
+ * where the mod has not painted the window; WINDOW_COLORS is used where it has.
  * `pastel` is fixed hex tuned for dark terminals.
  */
 export const PALETTES: Record<Palette, Colors> = {
@@ -173,6 +174,7 @@ export const PALETTES: Record<Palette, Colors> = {
     warn: 'error',
     dim: 'inactive',
     faint: 'subtle',
+    line: 'subtle',
     text: 'text',
   },
   pastel: {
@@ -185,9 +187,23 @@ export const PALETTES: Record<Palette, Colors> = {
     warn: '#fca5a5',
     dim: '#6b7280',
     faint: '#3f4654',
+    line: '#3f4654',
     text: '#e5e7eb',
   },
 }
+
+/**
+ * The chat's own GitHub colours, for a window the mod has painted (its look is `theme`): the panel then
+ * matches the chat instead of the app's named colours. `line` is for dividers and quiet borders.
+ */
+export const WINDOW_COLORS: Record<'light' | 'dark', Colors> = {
+  dark: { main: '#d97757', agent: '#58a6ff', gate: '#3fb950', cleared: '#58a6ff', arch: '#d2a8ff', amber: '#d29922', warn: '#f85149', dim: '#8d96a0', faint: '#8d96a0', line: '#30363d', text: '#e6edf3' },
+  light: { main: '#a34c2b', agent: '#0550ae', gate: '#187231', cleared: '#0550ae', arch: '#7343c8', amber: '#855900', warn: '#bf1f2a', dim: '#5b636b', faint: '#5b636b', line: '#cfc0a4', text: '#2d3138' },
+}
+
+/** The colours a panel is drawn in: the window's own when the mod painted it, otherwise the chosen palette. */
+export const colorsFor = (palette: Palette, mode: 'light' | 'dark' | null): Colors =>
+  palette === 'theme' && mode !== null ? WINDOW_COLORS[mode] : PALETTES[palette]
 
 /** SVG cannot name theme keys: GitHub's own colours, as in the rest of the window. */
 export const SVG_COLORS = { running: '#58a6ff', done: '#3fb950', failed: '#f85149', other: '#d2a8ff', label: '#8d96a0' }

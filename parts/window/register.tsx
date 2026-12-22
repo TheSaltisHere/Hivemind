@@ -19,11 +19,13 @@ export const { theme, problems } = makeColors({
   },
   light: {
     roles: {
-      accent: '#085ec3',
-      danger: '#bf1f2a',
-      success: '#187231',
-      warning: '#855900',
-      pro: '#7343c8',
+      // Stop 600 is what the app draws text with in light mode, and fillShade makes buttons use it too, so their text is light.
+      // warning has no fillShade: it is left out because its fill stays yellow with dark text.
+      accent: { seed: '#085ec3', stops: { 600: '#085ec3' }, fillShade: 600 },
+      danger: { seed: '#bf1f2a', stops: { 600: '#bf1f2a' }, fillShade: 600 },
+      success: { seed: '#187231', stops: { 600: '#187231' }, fillShade: 600 },
+      warning: { seed: '#855900', stops: { 600: '#855900' } },
+      pro: { seed: '#7343c8', stops: { 600: '#7343c8' }, fillShade: 600 },
     },
     gray: {
       anchors: {

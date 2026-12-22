@@ -53,17 +53,87 @@ export function toLight(palette: Palette): Palette {
   }
 }
 
+// The bands on the mod's paper window.
+export const PAPER = { surface: '#e9dfcc', zebra: '#eee5d4' } as const
+
+// WCAG relative luminance of a #rrggbb colour.
+const luminance = (hex: string): number => {
+  const [r, g, b] = channels(hex).map(value => {
+    const c = value / 255
+
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }) as [number, number, number]
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+const contrast = (a: string, b: string): number => {
+  const [x, y] = [luminance(a), luminance(b)]
+
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+// Every drawn row asks for the same colours again, so each answer is remembered.
+const onPaperCache = new Map<string, string>()
+
+// `hex` deepened, a step at a time, until it reads at 4.5:1 on the paper's band. A colour that
+// already reads is returned as it was.
+const readOnPaper = (hex: string): string => {
+  const cached = onPaperCache.get(hex)
+
+  if (cached !== undefined) {
+    return cached
+  }
+
+  let rgb: number[] = channels(hex)
+  let out = hex
+
+  while (contrast(out, PAPER.surface) < 4.5) {
+    rgb = rgb.map(value => value * 0.97)
+    out = toHex(rgb)
+  }
+
+  onPaperCache.set(hex, out)
+
+  return out
+}
+
+// A light palette for the paper window: its bands are PAPER's, and each text colour reads on them.
+export function onPaper(palette: Palette): Palette {
+  const deep = (value: string) => (/^#[0-9a-f]{6}$/i.test(value) ? readOnPaper(value) : value)
+
+  return {
+    read: deep(palette.read),
+    write: deep(palette.write),
+    run: deep(palette.run),
+    search: deep(palette.search),
+    web: deep(palette.web),
+    mcp: deep(palette.mcp),
+    other: deep(palette.other),
+    user: deep(palette.user),
+    fg: deep(palette.fg),
+    muted: deep(palette.muted),
+    surface: PAPER.surface,
+    zebra: PAPER.zebra,
+    ...(palette.border === undefined ? {} : { border: palette.border }),
+    ok: deep(palette.ok),
+    err: deep(palette.err),
+    warn: deep(palette.warn),
+  }
+}
+
 const lightAnsi = (ansi: Palette, light: Palette): Palette =>
   Object.fromEntries(
     Object.entries(ansi).map(([slot, value]) => [slot, value.startsWith('#') ? light[slot as keyof Palette] : value]),
   ) as Palette
 
-export function forTheme(skin: Skin, isLight: boolean): Skin {
+export function forTheme(skin: Skin, isLight: boolean, isPaper = false): Skin {
   if (!isLight) {
     return skin
   }
 
-  const palette = skin.light ?? toLight(skin.palette)
+  const chosen = skin.light ?? toLight(skin.palette)
+  const palette = isPaper ? onPaper(chosen) : chosen
 
   return { ...skin, palette, ...(skin.ansi === undefined ? {} : { ansi: lightAnsi(skin.ansi, palette) }) }
 }
