@@ -85,6 +85,9 @@ const isLook = (value: unknown): value is Look => LOOKS.some(look => look === va
 
 // What the system said last. Dark until it says otherwise.
 let isSystemDark = true
+// What this load of the mod painted. A reload drops the mod's theme but keeps `$.state`, so the state alone cannot say
+// whether the window is painted: this starts over with the mod.
+let painted: 'light' | 'dark' | undefined
 
 async function paint($: EngineInterface, look: Look): Promise<void> {
   const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
@@ -93,8 +96,9 @@ async function paint($: EngineInterface, look: Look): Promise<void> {
     await update($, lookAtom, () => look)
   }
 
-  // Asked every few seconds: a window that is right already is left alone.
-  if ((await read($, windowMode)) === mode) {
+  // Asked every few seconds: a window is left alone only when this load painted it in this mode and the state says so too.
+  // Both have to agree: a reload starts `painted` over, and /clear starts the state over.
+  if (painted === mode && (await read($, windowMode)) === mode) {
     return
   }
 
@@ -113,6 +117,7 @@ async function paint($: EngineInterface, look: Look): Promise<void> {
     $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
   }
 
+  painted = isPainted ? mode : undefined
   await update($, windowMode, () => (isPainted ? mode : null))
 }
 
@@ -132,11 +137,15 @@ export async function followSystem($: EngineInterface, dark: boolean | undefined
 /** The person's own choice, from the dashboard. */
 export async function chooseLook($: EngineInterface, look: Look): Promise<void> {
   await $.store.set('look', look)
+  // A press paints whatever stands there, so the buttons also bring the colors back if something else replaced them.
+  painted = undefined
   await paint($, look)
 }
 
 export const register: Register = on => {
   on('session.start', { cwd: /$/ }, async ($, e, next) => {
+    // A start is also what follows a reload, so the window is painted again whatever the state says.
+    painted = undefined
     await followSystem($, await systemDark($)).catch((error: unknown) => {
       $.ui.log(`look: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
     })
