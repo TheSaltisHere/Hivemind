@@ -52,7 +52,14 @@ export function treemapBody(chart: Treemap, palette: Palette, width: number): Bo
     tiles.push(
       `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${color}" fill-opacity="${depth === 0 ? '.06' : '.04'}" stroke="${color}" stroke-opacity="${depth === 0 ? '.6' : '.35'}">${tip}</rect>`,
       name === '' ? '' : text(x + 8, y + 15, name, `font-size="${depth === 0 ? 12.5 : 11.5}" font-weight="600"`),
-      name === '' || w <= 120 ? '' : text(x + w - 8, y + 15, formatValue(node.value), `font-size="11" text-anchor="end" style="fill:${palette.muted}"`),
+      name === '' || w <= 120
+        ? ''
+        : text(
+            x + w - 8,
+            y + 15,
+            formatValue(node.value),
+            `font-size="11" text-anchor="end" style="fill:${palette.muted}"`,
+          ),
     )
 
     const inner = { x: x + 2, y: y + strip, w: w - 4, h: h - strip - 2 }
@@ -116,7 +123,16 @@ export function packetBody(chart: Packet, palette: Palette, width: number): Body
       const letters = [...piece.label.trim()]
       const stacked = fitted !== piece.label && letters.length <= STACK_MAX && w >= 12
       const label = stacked
-        ? letters.map((letter, i) => text(x + w / 2, y + NUMBER_H + (BOX_H - letters.length * STACK_LINE) / 2 + (i + 1) * STACK_LINE - 2, letter, 'font-size="10" text-anchor="middle"')).join('')
+        ? letters
+            .map((letter, i) =>
+              text(
+                x + w / 2,
+                y + NUMBER_H + (BOX_H - letters.length * STACK_LINE) / 2 + (i + 1) * STACK_LINE - 2,
+                letter,
+                'font-size="10" text-anchor="middle"',
+              ),
+            )
+            .join('')
         : fitted === ''
           ? ''
           : text(x + w / 2, y + NUMBER_H + BOX_H / 2 + 4, fitted, 'font-size="12" text-anchor="middle"')

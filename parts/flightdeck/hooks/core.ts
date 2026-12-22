@@ -19,7 +19,7 @@ import type {
   Turn,
   Usage,
   View,
-} from '../types'
+} from '../../../types'
 
 export const SCHEMA_VERSION = 2
 
@@ -197,8 +197,32 @@ export const PALETTES: Record<Palette, Colors> = {
  * matches the chat instead of the app's named colours. `line` is for dividers and quiet borders.
  */
 export const WINDOW_COLORS: Record<'light' | 'dark', Colors> = {
-  dark: { main: '#d97757', agent: '#58a6ff', gate: '#3fb950', cleared: '#58a6ff', arch: '#d2a8ff', amber: '#d29922', warn: '#f85149', dim: '#8d96a0', faint: '#8d96a0', line: '#30363d', text: '#e6edf3' },
-  light: { main: '#a34c2b', agent: '#0550ae', gate: '#187231', cleared: '#0550ae', arch: '#7343c8', amber: '#855900', warn: '#bf1f2a', dim: '#5b636b', faint: '#5b636b', line: '#cfc0a4', text: '#2d3138' },
+  dark: {
+    main: '#d97757',
+    agent: '#58a6ff',
+    gate: '#3fb950',
+    cleared: '#58a6ff',
+    arch: '#d2a8ff',
+    amber: '#d29922',
+    warn: '#f85149',
+    dim: '#8d96a0',
+    faint: '#8d96a0',
+    line: '#30363d',
+    text: '#e6edf3',
+  },
+  light: {
+    main: '#a34c2b',
+    agent: '#0550ae',
+    gate: '#187231',
+    cleared: '#0550ae',
+    arch: '#7343c8',
+    amber: '#855900',
+    warn: '#bf1f2a',
+    dim: '#5b636b',
+    faint: '#5b636b',
+    line: '#cfc0a4',
+    text: '#2d3138',
+  },
 }
 
 /** The colours a panel is drawn in: the window's own when the mod painted it, otherwise the chosen palette. */
@@ -278,7 +302,10 @@ export const stepSpeed = (sentAt: number, firstAt: number | null) => (firstAt ==
 /** `ttft 0.8s`. */
 export const fmtSpeed = (s: { ttftMs: number }) => `ttft ${(s.ttftMs / 1000).toFixed(1)}s`
 
-/** The compaction window a context breakdown reports: its `rawMaxTokens` when auto-compaction is on and that is smaller than the model's `window`; else null. */
+/**
+ * The compaction window a context breakdown reports: its `rawMaxTokens` when auto-compaction is on and that is
+ * smaller than the model's `window`; else null.
+ */
 export const compactWindowOf = (b: { rawMaxTokens: number; isAutoCompactEnabled: boolean } | null | undefined, window: number): number | null =>
   b && b.isAutoCompactEnabled && b.rawMaxTokens > 0 && b.rawMaxTokens < window ? b.rawMaxTokens : null
 
@@ -612,7 +639,10 @@ export const lanes = (cards: AgentCard[], now: number, width: number) => {
 
 // ---------------------------------------------------------------- layout
 
-/** How many agent cards sit side by side in `width` cells, 20 each and a gap between: at least one, at most `maxCards`. More agents than that draw as swimlanes. */
+/**
+ * How many agent cards sit side by side in `width` cells, 20 each and a gap between: at least one, at most
+ * `maxCards`. More agents than that draw as swimlanes.
+ */
 export const cardsFit = (width: number, maxCards: number) => Math.max(1, Math.min(maxCards, Math.floor((width + 1) / 21)))
 
 /** How many log lines fit: what the other panels leave, never fewer than 4 nor more than 8. */

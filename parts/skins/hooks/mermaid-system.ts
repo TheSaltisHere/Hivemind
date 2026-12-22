@@ -59,7 +59,15 @@ export type ArchGroup = { id: string; label: string; icon: ArchIcon; parent: str
 
 export type ArchEdge = { from: string; fromSide: Side; to: string; toSide: Side; label: string; arrow: 'to' | 'from' | 'both' | 'none' }
 
-export type Architecture = { kind: 'architecture'; title: string; groups: ArchGroup[]; services: ArchService[]; edges: ArchEdge[]; columns: number; rows: number }
+export type Architecture = {
+  kind: 'architecture'
+  title: string
+  groups: ArchGroup[]
+  services: ArchService[]
+  edges: ArchEdge[]
+  columns: number
+  rows: number
+}
 
 const MAX_BOXES = 40
 const MAX_DEPTH = 4
@@ -162,7 +170,16 @@ export function parseBlock(body: readonly string[]): Block | null {
     if (!ids.has(node.id)) {
       ids.add(node.id)
       boxes++
-      into.parts.push({ type: 'box', id: node.id, label: node.label ?? node.id, notes: [], shape: node.shape, tone: SHAPE_TONE[node.shape], isExternal: false, span: node.span })
+      into.parts.push({
+        type: 'box',
+        id: node.id,
+        label: node.label ?? node.id,
+        notes: [],
+        shape: node.shape,
+        tone: SHAPE_TONE[node.shape],
+        isExternal: false,
+        span: node.span,
+      })
     }
   }
 
@@ -520,7 +537,15 @@ export function parseC4(head: string, body: readonly string[]): C4 | null {
         return null
       }
 
-      const frame: FramePart = { type: 'frame', id, label: `${args.at(1) || id}${type === '' ? '' : ` · ${type}`}`, tone: stack.length - 1, span: 1, columns: 'fit', parts: [] }
+      const frame: FramePart = {
+        type: 'frame',
+        id,
+        label: `${args.at(1) || id}${type === '' ? '' : ` · ${type}`}`,
+        tone: stack.length - 1,
+        span: 1,
+        columns: 'fit',
+        parts: [],
+      }
       ids.add(id)
       top.parts.push(frame)
       stack.push(frame)
@@ -583,7 +608,15 @@ const columnsFor = (parts: readonly Part[], columns: Columns, width: number, met
 // The parts left to right across `columns`, wrapping to a new row when the next one's
 // span runs past the end. Frames come before what they hold, so a drawing taken in order
 // paints them underneath. Null when a column would come out narrower than `least`.
-export function placeParts(parts: readonly Part[], columns: Columns, x: number, y: number, width: number, metrics: Metrics, depth = 0): { height: number; placed: Placed[] } | null {
+export function placeParts(
+  parts: readonly Part[],
+  columns: Columns,
+  x: number,
+  y: number,
+  width: number,
+  metrics: Metrics,
+  depth = 0,
+): { height: number; placed: Placed[] } | null {
   const count = columnsFor(parts, columns, width, metrics)
   const column = (width - metrics.gap * (count - 1)) / count
   const placed: Placed[] = []
@@ -622,7 +655,15 @@ export function placeParts(parts: readonly Part[], columns: Columns, x: number, 
         boxes.push({ part, x: left, w, h })
         tallest = Math.max(tallest, h)
       } else if (part.type === 'frame') {
-        const inner = placeParts(part.parts, part.columns, left + metrics.side, top + metrics.head, w - metrics.side * 2, metrics, depth + 1)
+        const inner = placeParts(
+          part.parts,
+          part.columns,
+          left + metrics.side,
+          top + metrics.head,
+          w - metrics.side * 2,
+          metrics,
+          depth + 1,
+        )
 
         if (inner === null) {
           return null

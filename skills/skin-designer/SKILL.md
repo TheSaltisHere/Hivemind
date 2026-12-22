@@ -1,11 +1,11 @@
 ---
 name: skin-designer
-description: Design or change the person's Claude Code transcript skin with the skins mod. Use when they ask to restyle, recolour or theme Claude Code, make a skin from a mood, a brand, a wallpaper or another theme, change the spinner or footer words, or switch the rail, tables or shimmer on or off.
+description: Design or change the person's Claude Code transcript skin with Hivemind. Use when they ask to restyle, recolour or theme Claude Code, make a skin from a mood, a brand, a wallpaper or another theme, change the spinner or footer words, or switch the rail, tables or shimmer on or off.
 ---
 
 # Designing a skin
 
-The skins mod redraws this transcript: tool calls on a timeline rail, tables with a header band and
+Hivemind redraws this transcript: tool calls on a timeline rail, tables with a header band and
 zebra rows, a shimmering spinner and a turn footer. It gives you one tool, `mcp__hivemind__design`, and
 every change shows on screen the moment the call returns.
 

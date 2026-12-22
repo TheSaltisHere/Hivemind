@@ -45,7 +45,12 @@ const BAND = {
   requestId: 'band',
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 3 }, view: {} },
 } as never
-const PET = { ...SITE, component: 'BesidePrompt', requestId: 'pet', props: { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {}, isWorking: false } } as never
+const PET = {
+  ...SITE,
+  component: 'BesidePrompt',
+  requestId: 'pet',
+  props: { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {}, isWorking: false },
+} as never
 const ROW = {
   ...SITE,
   component: 'ToolUse',

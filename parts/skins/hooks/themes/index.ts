@@ -16,7 +16,8 @@ import terminal from './terminal'
 import tokyoNight from './tokyo-night'
 import type { Skin } from '../skin'
 
-// A new built-in skin is one file beside these and one line here. The first is the default.
+// A new built-in skin is one file beside these and one line here. The default is
+// DEFAULT_PREFS.skin in ../command.
 export const SKINS: readonly Skin[] = [
   noir,
   tokyoNight,

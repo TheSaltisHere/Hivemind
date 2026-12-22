@@ -130,7 +130,9 @@ function gitReads(words: readonly string[]): boolean {
   const rest = words.slice(i + 1)
 
   if (sub === 'branch' || sub === 'tag' || sub === 'stash') {
-    return sub === 'stash' ? rest[0] === 'list' || rest[0] === 'show' : rest.every(word => /^(-a|-r|-v|-vv|--list|-l|--show-current|--all|--remotes)$/.test(word))
+    return sub === 'stash'
+      ? rest[0] === 'list' || rest[0] === 'show'
+      : rest.every(word => /^(-a|-r|-v|-vv|--list|-l|--show-current|--all|--remotes)$/.test(word))
   }
 
   if (sub === 'remote') {

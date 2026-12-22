@@ -92,7 +92,9 @@ export function mindmapBody(chart: Mindmap, palette: Palette, width: number): Bo
       const mid = (fromX + x) / 2
       const label = labelOf(p)
 
-      edges.push(`<path d="M${fromX} ${fromY}C${mid} ${fromY} ${mid} ${p.y} ${x} ${p.y}" fill="none" stroke="${color}" stroke-opacity="${p.depth === 1 ? 0.6 : 0.4}" stroke-width="${p.depth === 1 ? 2 : 1.5}"/>`)
+      edges.push(
+        `<path d="M${fromX} ${fromY}C${mid} ${fromY} ${mid} ${p.y} ${x} ${p.y}" fill="none" stroke="${color}" stroke-opacity="${p.depth === 1 ? 0.6 : 0.4}" stroke-width="${p.depth === 1 ? 2 : 1.5}"/>`,
+      )
 
       if (p.depth === 1) {
         const w = widthOf(p)
@@ -161,7 +163,12 @@ export function quadrantBody(chart: Quadrant, palette: Palette, width: number): 
   cells.forEach((cell, i) => {
     parts.push(
       `<rect x="${cell.x}" y="${cell.y}" width="${half}" height="${half}" fill="${seriesColor(palette, i)}" fill-opacity=".08"/>`,
-      text(cell.x + half / 2, cell.y + 22, fitText(chart.quadrants[i] ?? '', half - 16, false, 12.5), `text-anchor="middle" font-size="12.5" style="fill:${seriesColor(palette, i)};font-weight:600"`),
+      text(
+        cell.x + half / 2,
+        cell.y + 22,
+        fitText(chart.quadrants[i] ?? '', half - 16, false, 12.5),
+        `text-anchor="middle" font-size="12.5" style="fill:${seriesColor(palette, i)};font-weight:600"`,
+      ),
     )
   })
 
@@ -175,10 +182,18 @@ export function quadrantBody(chart: Quadrant, palette: Palette, width: number): 
   const [xLo, xHi] = chart.x
   const [yLo, yHi] = chart.y
   parts.push(
-    xLo === '' ? '' : text(x0 + half / 2, y0 + size + 18, fitText(xLo, half - 8, false, 11), `text-anchor="middle" ${axis}`),
-    xHi === '' ? '' : text(x0 + half * 1.5, y0 + size + 18, fitText(xHi, half - 8, false, 11), `text-anchor="middle" ${axis}`),
-    yLo === '' ? '' : `<text transform="translate(${x0 - 10} ${y0 + half * 1.5}) rotate(-90)" text-anchor="middle" ${axis}>${escape(fitText(yLo, half - 8, false, 11))}</text>`,
-    yHi === '' ? '' : `<text transform="translate(${x0 - 10} ${y0 + half / 2}) rotate(-90)" text-anchor="middle" ${axis}>${escape(fitText(yHi, half - 8, false, 11))}</text>`,
+    xLo === ''
+      ? ''
+      : text(x0 + half / 2, y0 + size + 18, fitText(xLo, half - 8, false, 11), `text-anchor="middle" ${axis}`),
+    xHi === ''
+      ? ''
+      : text(x0 + half * 1.5, y0 + size + 18, fitText(xHi, half - 8, false, 11), `text-anchor="middle" ${axis}`),
+    yLo === ''
+      ? ''
+      : `<text transform="translate(${x0 - 10} ${y0 + half * 1.5}) rotate(-90)" text-anchor="middle" ${axis}>${escape(fitText(yLo, half - 8, false, 11))}</text>`,
+    yHi === ''
+      ? ''
+      : `<text transform="translate(${x0 - 10} ${y0 + half / 2}) rotate(-90)" text-anchor="middle" ${axis}>${escape(fitText(yHi, half - 8, false, 11))}</text>`,
   )
 
   // Each label takes the first side of its dot that hits no other dot, label or the plot edge.
@@ -337,7 +352,16 @@ export function sankeyBody(chart: Sankey, palette: Palette, width: number): Body
   const byColumn = Array.from({ length: columns }, (_, c) => chart.nodes.filter(node => layer.get(node) === c))
   const crowd = Math.max(...byColumn.map(column => column.length))
   const plotH = Math.max(SANKEY_MIN_H, crowd * 40)
-  const scale = Math.min(...byColumn.map(column => (plotH - NODE_GAP * (column.length - 1)) / Math.max(1, column.reduce((sum, node) => sum + valueOf(node), 0))))
+  const scale = Math.min(
+    ...byColumn.map(
+      column =>
+        (plotH - NODE_GAP * (column.length - 1)) /
+        Math.max(
+          1,
+          column.reduce((sum, node) => sum + valueOf(node), 0),
+        ),
+    ),
+  )
   const x0 = PAD
   const gapX = (width - PAD * 2 - NODE_W) / Math.max(1, columns - 1)
 
@@ -485,7 +509,9 @@ export function gitBody(chart: GitGraph, palette: Palette, width: number): Body 
       const color = seriesColor(palette, laneOf(ty > fy ? commit.branch : source.branch))
       const bend = Math.max(0, tx - fx)
 
-      parts.push(`<path d="M${fx} ${fy}C${fx + bend * 0.6} ${fy} ${tx - bend * 0.6} ${ty} ${tx} ${ty}" fill="none" stroke="${color}" stroke-width="2.5" stroke-opacity=".7"/>`)
+      parts.push(
+        `<path d="M${fx} ${fy}C${fx + bend * 0.6} ${fy} ${tx - bend * 0.6} ${ty} ${tx} ${ty}" fill="none" stroke="${color}" stroke-width="2.5" stroke-opacity=".7"/>`,
+      )
     }
   })
 

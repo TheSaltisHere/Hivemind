@@ -67,7 +67,12 @@ export function hunksOf(output: unknown): DiffInput | null {
   return null
 }
 
-export function diffSvg(input: DiffInput, shownPath: string, palette: Palette, width: number): { source: string; height: number; alt: string; entranceMs: number } {
+export function diffSvg(
+  input: DiffInput,
+  shownPath: string,
+  palette: Palette,
+  width: number,
+): { source: string; height: number; alt: string; entranceMs: number } {
   const all = diffLines(input.hunks)
   const shown = all.slice(0, MAX_LINES)
   const step = staggerStep(shown.length, 18)
@@ -91,14 +96,22 @@ export function diffSvg(input: DiffInput, shownPath: string, palette: Palette, w
 
     const tint = line.kind === 'add' ? palette.ok : line.kind === 'del' ? palette.err : undefined
     const sign = line.kind === 'add' ? '+' : line.kind === 'del' ? '−' : ''
-    const band = tint === undefined ? '' : `<rect y="${top}" width="${width}" height="${LINE_H}" fill="${tint}" fill-opacity=".1"/><rect y="${top}" width="2" height="${LINE_H}" fill="${tint}"/>`
+    const band =
+      tint === undefined
+        ? ''
+        : `<rect y="${top}" width="${width}" height="${LINE_H}" fill="${tint}" fill-opacity=".1"/><rect y="${top}" width="2" height="${LINE_H}" fill="${tint}"/>`
     const number = (value: number | undefined, x: number) =>
-      value === undefined ? '' : `<text x="${x}" y="${top + 15}" text-anchor="end" font-family="${MONO}" font-size="11" style="fill:${palette.muted}">${value}</text>`
+      value === undefined
+        ? ''
+        : `<text x="${x}" y="${top + 15}" text-anchor="end" font-family="${MONO}" font-size="11" style="fill:${palette.muted}">${value}</text>`
 
     return `<g ${riseDelay(i, step)} class="rise">${band}${number(line.old, 44)}${number(line.new, 80)}<text x="96" y="${top + 15}" font-family="${MONO}" font-size="${CODE}" style="fill:${tint ?? palette.muted}">${sign}</text><text x="${codeX}" y="${top + 15}" font-family="${MONO}" font-size="${CODE}" style="fill:${line.kind === 'ctx' ? palette.muted : palette.fg}" xml:space="preserve">${escape(fitText(line.text, codeWidth, true, CODE))}</text></g>`
   })
 
-  const footer = hidden > 0 ? `<text x="${codeX}" y="${y + 18}" font-size="11.5" style="fill:${palette.muted}">${hidden} more line${hidden === 1 ? '' : 's'}</text>` : ''
+  const footer =
+    hidden > 0
+      ? `<text x="${codeX}" y="${y + 18}" font-size="11.5" style="fill:${palette.muted}">${hidden} more line${hidden === 1 ? '' : 's'}</text>`
+      : ''
   const height = y + (hidden > 0 ? 30 : 8)
   const tag = input.isNewFile ? pill(width - 16, 12, 'new file', palette.user, palette) : ''
   const counts = `<text x="${width - (input.isNewFile ? 100 : 16)}" y="27" text-anchor="end" font-family="${MONO}" font-size="12.5"><tspan style="fill:${palette.ok}">+${added}</tspan><tspan style="fill:${palette.muted}">  </tspan><tspan style="fill:${palette.err}">−${removed}</tspan></text>`

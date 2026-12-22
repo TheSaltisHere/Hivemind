@@ -1,7 +1,16 @@
 import { atom, memberOf, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderElement, RenderSurface, SessionContextUsage, Timer } from 'claude-code'
 
-import type { CustomSkin, Disclosure, Prefs, SkinSlot, SkinsMarkdownArgs, Touch, TurnStats, UsageSnap } from '../types'
+import type {
+  CustomSkin,
+  Disclosure,
+  Prefs,
+  SkinSlot,
+  SkinsMarkdownArgs,
+  Touch,
+  TurnStats,
+  UsageSnap,
+} from '../../../types'
 import { DEFAULT_PREFS, listing, nextTables, parsePrefs, runSkinCommand, TOGGLES, withCalm } from './command'
 import { buildCustom, resolveSkin, skinNames, withSlot } from './custom'
 import { forTheme, resolveLight } from './light'
@@ -16,7 +25,20 @@ import { disclosedRow, openedRows } from './detail-rows'
 import { copyOf } from './markdown'
 import { CHART_HINT } from './mermaid'
 import { commandSegments } from './command-output'
-import { askBand, desktopSpinnerRow, diffCard, footerRow, terminalCard, usageBand, groupRow, promptRow, quietResult, replyRows, spinnerRow, toolRow } from './rows'
+import {
+  askBand,
+  desktopSpinnerRow,
+  diffCard,
+  footerRow,
+  terminalCard,
+  usageBand,
+  groupRow,
+  promptRow,
+  quietResult,
+  replyRows,
+  spinnerRow,
+  toolRow,
+} from './rows'
 import type { Look, SvgElement, Ui } from './rows'
 import { galleryPane } from './gallery'
 import { keepsOwnRow, SHELLS, shellResultOf } from './shell'
@@ -330,7 +352,11 @@ const drawnBy = (drawing: string, drawnAt: number) => (key: string, entranceMs: 
 }
 
 // Calm draws every card settled, its first draw included.
-async function firstDraws($: EngineInterface, e: { surface: RenderSurface; requestId: string }, prefs: Prefs): Promise<(key: string, entranceMs: number) => boolean> {
+async function firstDraws(
+  $: EngineInterface,
+  e: { surface: RenderSurface; requestId: string },
+  prefs: Prefs,
+): Promise<(key: string, entranceMs: number) => boolean> {
   const drawing = drawingOf(e)
   settling.delete(drawing)
 
@@ -636,7 +662,8 @@ export const register: Register = on => {
       await $.command.register({
         name: 'skin',
         description: 'Open the skin settings, or /skin <name | list | help | off>',
-        argumentHint: '[help | gallery | copy | copy code | name | list | off | calm | pin | unpin | share | rail | tables | shimmer | band | countdown | clip | markdown | quiet | charts | math | commands | shell | highlight | hints | links | fold | expand | compact | icons | prompt | words]',
+        argumentHint:
+          '[help | gallery | copy | copy code | name | list | off | calm | pin | unpin | share | rail | tables | shimmer | band | countdown | clip | markdown | quiet | charts | math | commands | shell | highlight | hints | links | fold | expand | compact | icons | prompt | words]',
         immediate: true,
       })
       const designTool = $.tool
@@ -935,7 +962,14 @@ export const register: Register = on => {
 
     const look = lookOf(ui, active, e.surface)
 
-    return withSettle($, e, galleryPane({ ...look, ...(look.svg === undefined ? {} : { isFirstDraw: await firstDraws($, e, active.prefs) }) }, e.props.bodyColumns))
+    return withSettle(
+      $,
+      e,
+      galleryPane(
+        { ...look, ...(look.svg === undefined ? {} : { isFirstDraw: await firstDraws($, e, active.prefs) }) },
+        e.props.bodyColumns,
+      ),
+    )
   })
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {

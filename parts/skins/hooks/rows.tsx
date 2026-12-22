@@ -1,6 +1,6 @@
 import type { ElementTable, RenderSurface } from 'claude-code'
 
-import type { Prefs, Touch, TurnStats } from '../types'
+import type { Prefs, Touch, TurnStats } from '../../../types'
 import { formatDuration, formatMs } from './format'
 import { columnWidths, hardBreaks, isShell, tableArt, widthOf, wrapLines } from './markdown'
 import { diffFenceTag, diffRows, fenceDiff, newOnly } from './diff-fence'
@@ -873,7 +873,20 @@ export function codeCard(look: Look, lang: string, code: string, Svg: SvgElement
   const { Box } = look.ui
   const count = code.split('\n').length
   const shown = shownCount(look, foldKey, count, FOLD_CODE)
-  const card = cardWithCopy(look, Svg, codeSvg(code, lang, look.skin.palette, cardWidth(columns), look.copy !== undefined, shown === count ? undefined : shown), key, code)
+  const card = cardWithCopy(
+    look,
+    Svg,
+    codeSvg(
+      code,
+      lang,
+      look.skin.palette,
+      cardWidth(columns),
+      look.copy !== undefined,
+      shown === count ? undefined : shown,
+    ),
+    key,
+    code,
+  )
 
   return look.folds === undefined || count <= FOLD_CODE ? (
     card
@@ -900,7 +913,20 @@ export function terminalCard(look: Look, Svg: SvgElement, output: ShellOutput, i
   const text = [output.stdout, output.stderr].filter(part => part.trim() !== '').join('\n')
   const withCopy = text === '' ? { ...look, copy: undefined } : look
 
-  return cardWithCopy(withCopy, Svg, terminalSvg(output, isErrored, look.skin.palette, cardWidth(columns), withCopy.copy !== undefined, look.prefs.highlight), key, text)
+  return cardWithCopy(
+    withCopy,
+    Svg,
+    terminalSvg(
+      output,
+      isErrored,
+      look.skin.palette,
+      cardWidth(columns),
+      withCopy.copy !== undefined,
+      look.prefs.highlight,
+    ),
+    key,
+    text,
+  )
 }
 
 // From this full, the band suggests compacting and makes it the main action.

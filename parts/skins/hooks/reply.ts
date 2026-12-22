@@ -1,6 +1,6 @@
 import type { RenderSurface } from 'claude-code'
 
-import type { Prefs } from '../types'
+import type { Prefs } from '../../../types'
 import { drawsBlocks, hasBlocks } from './blocks'
 import { hardBreaks, isShell, splitReply } from './markdown'
 import type { Segment } from './markdown'

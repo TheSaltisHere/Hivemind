@@ -63,7 +63,11 @@ test('the light half is GitHub Light on paper, and reads well', () => {
   expect(problems.filter(line => line.includes('Desktop won'))).toEqual([])
   expect(inputs.light['text-git-added']).toBe(pale.ok)
 
-  for (const color of [...Object.values(SVG_COLORS_LIGHT), ...['read', 'write', 'run', 'search', 'web', 'mcp', 'other', 'user', 'fg', 'muted', 'ok', 'err', 'warn'].map(key => (pale as unknown as Record<string, string>)[key] ?? '')]) {
+  for (const color of [
+    ...Object.values(SVG_COLORS_LIGHT),
+    ...['read', 'write', 'run', 'search', 'web', 'mcp', 'other', 'user', 'fg', 'muted', 'ok', 'err', 'warn']
+      .map(key => (pale as unknown as Record<string, string>)[key] ?? ''),
+  ]) {
     for (const ground of ['#f4ecdd', '#faf5ea', pale.surface, pale.zebra]) {
       expect([color, ground, contrast(color, ground) >= 4.5]).toEqual([color, ground, true])
     }

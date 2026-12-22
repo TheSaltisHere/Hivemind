@@ -249,7 +249,9 @@ test('every scene keeps him in it, stays inside his corner and is light to draw'
     for (let tick = 0; tick < 110; tick += 1) {
       const pixels = sprite({ pose: pose as never, tick, helpers: 2, gaze: 0 })
       expect(pixels.length < 260).toBe(true)
-      expect(pixels.every(p => p.x >= 0 && p.y >= 0 && p.x + p.w <= GRID_W + 0.001 && p.y + p.h <= GRID_H + 0.001 && Number.isFinite(p.x + p.y + p.w + p.h))).toBe(true)
+      expect(
+        pixels.every(p => p.x >= 0 && p.y >= 0 && p.x + p.w <= GRID_W + 0.001 && p.y + p.h <= GRID_H + 0.001 && Number.isFinite(p.x + p.y + p.w + p.h))
+      ).toBe(true)
     }
     expect(sprite({ pose: pose as never, tick: 1, helpers: 0, gaze: 0 }).some(p => p.color === '#d97757')).toBe(true)
   }

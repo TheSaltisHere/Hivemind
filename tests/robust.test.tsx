@@ -2,8 +2,10 @@ import { expect, test } from 'claude-code/testing'
 
 import { commandOf, workOf } from '../parts/pet/hooks/work'
 
-const beside = (isWorking: boolean) =>
-  ({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {}, isWorking } }) as never
+const beside = (isWorking: boolean) => ({
+  plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt',
+  props: { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {}, isWorking },
+}) as never
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
 const drawn = async (ui: Ui) => JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
 const BOOK = '#1158c7'

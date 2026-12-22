@@ -1,8 +1,11 @@
 // How he gets about on the message box: each kind of work has its own way of going along it.
 import type { Beneath } from 'claude-code'
 
-import type { PetProps, Work } from '../types'
-import { BLUE, BRICK, CLAY, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD, beat, little, maker, pick, sprite } from './sprite'
+import type { PetProps, Work } from '../../../types'
+import {
+  BLUE, BRICK, CLAY, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD,
+  beat, little, maker, pick, sprite,
+} from './sprite'
 import type { Body, Pixel, Pose } from './sprite'
 
 export const FRAME_MS = 62.5 // two to a tick: on the move he is drawn twice as often
@@ -17,7 +20,9 @@ const FASTEST = 7 // pixels a frame, when he has to make way
 const TIRED_AFTER = 2880 // frames of one turn: three minutes
 
 type Gait = 'walk' | 'jog' | 'jump' | 'ride' | 'push' | 'drive' | 'net' | 'bookwalk' | 'sweaty' | 'held' | 'dazed'
-type Way = 'typing' | 'reading' | 'searching' | 'running' | 'testing' | 'debugging' | 'installing' | 'building' | 'browsing' | 'deploying' | 'training' | 'delegating' | 'thinking' | 'long' | 'goal' | 'home'
+type Way =
+  | 'typing' | 'reading' | 'searching' | 'running' | 'testing' | 'debugging' | 'installing' | 'building' | 'browsing'
+  | 'deploying' | 'training' | 'delegating' | 'thinking' | 'long' | 'goal' | 'home'
 
 /** Where he is, and how he goes. */
 export type Going = {
@@ -68,7 +73,13 @@ const GAITS: Record<Gait, (tick: number) => Body> = {
     front: [at0(30, -8, 1.4, 16, WOOD), at0(30, -10, 11, 1.4, GREY), at0(31, -8.6, 9, 7, STEEL), at0(33, -7, 0.6, 5, GREY), at0(36, -7, 0.6, 5, GREY)],
   }),
   bookwalk: tick => ({ legs: legs(tick) }), // the book comes from the scene
-  sweaty: tick => ({ legs: legs(tick >> 1), arms: [-2, -2], eyes: beat(tick, 6) === 1 ? 'shut' : 'open', gaze: [1, 1.5], front: [at0(28, 1 + (tick % 8) * 0.8, 1.6, 2.4, BLUE)] }),
+  sweaty: tick => ({
+    legs: legs(tick >> 1),
+    arms: [-2, -2],
+    eyes: beat(tick, 6) === 1 ? 'shut' : 'open',
+    gaze: [1, 1.5],
+    front: [at0(28, 1 + (tick % 8) * 0.8, 1.6, 2.4, BLUE)],
+  }),
   held: tick => ({ arms: beat(tick, 1) === 1 ? [6, 3] : [3, 6], legs: beat(tick, 1) === 1 ? [2, 0] : [0, 2], eyes: 'wide' }),
   dazed: tick => ({ arms: [-1, -1], eyes: beat(tick, 2) === 1 ? 'swirl' : 'swirlBack' }),
 }
@@ -91,11 +102,17 @@ function byTurns(frame: number, stand: number, go: number, speed: number) {
   return { gone: (Math.floor(frame / (stand + go)) * go + Math.max(0, now - stand)) * speed, isStanding: now < stand }
 }
 
-const crate = (x: number, up = 0) => [box(x, -15 - up, 15, 15, WOOD), box(x, -15 - up, 15, 1.5, '#d4ab84'), box(x, -1.5 - up, 15, 1.5, '#582f0e'), box(x + 6.5, -15 - up, 2, 15, GOLD)]
+const crate = (x: number, up = 0) => [
+  box(x, -15 - up, 15, 15, WOOD), box(x, -15 - up, 15, 1.5, '#d4ab84'), box(x, -1.5 - up, 15, 1.5, '#582f0e'),
+  box(x + 6.5, -15 - up, 2, 15, GOLD),
+]
 
 const tickMark = (x: number, y: number) => [[0, 1.3], [1.3, 2.6], [2.6, 1.3], [3.9, 0]].map(([dx = 0, dy = 0]) => box(x + dx, y + dy, 1.5, 1.5, GREEN))
 
-const confetti = (x: number, frame: number) => Array.from({ length: 14 }, (_, i) => box(x + ((i * 17) % 60) - 14, -52 + ((frame * (0.5 + (i % 3) * 0.2) + i * 5) % 50), 1.6, 1.6, pick(CONFETTI, i)))
+const confetti = (x: number, frame: number) => Array.from(
+  { length: 14 },
+  (_, i) => box(x + ((i * 17) % 60) - 14, -52 + ((frame * (0.5 + (i % 3) * 0.2) + i * 5) % 50), 1.6, 1.6, pick(CONFETTI, i)),
+)
 
 /** Each way at a frame. `end` is the far right of it, `from` where he began; 0 is as far left as he may go. */
 const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: number) => Moment> = {
@@ -124,7 +141,14 @@ const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: numb
   reading: (frame, end, from) => {
     const { gone, isStanding } = byTurns(frame, 40, 110, 0.8)
 
-    return isStanding ? { x: trip(gone, end, from).x, pose: 'reading' } : { ...trip(gone, end, from), pose: 'reading', gait: 'bookwalk', y: arc((gone % 60) / 8, 5) }
+    return isStanding
+      ? { x: trip(gone, end, from).x, pose: 'reading' }
+      : {
+        ...trip(gone, end, from),
+        pose: 'reading',
+        gait: 'bookwalk',
+        y: arc((gone % 60) / 8, 5),
+      }
   },
 
   /** Ducks behind the box and comes up somewhere else. */
@@ -164,7 +188,11 @@ const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: numb
       const past = (where.x + HIM / 2 - hurdle) * where.dir
       const color = past > 0 ? GREEN : EDGE
       y = Math.max(y, arc((past + 30) / 60, 19))
-      things.push(box(hurdle - 5, -10, 1.4, 10, color), box(hurdle + 4, -10, 1.4, 10, color), box(hurdle - 6, -11, 12.5, 2, color), box(hurdle - 6, -7, 12.5, 1, color), ...(past > 0 ? tickMark(hurdle - 3, -18) : []))
+      things.push(
+        box(hurdle - 5, -10, 1.4, 10, color), box(hurdle + 4, -10, 1.4, 10, color),
+        box(hurdle - 6, -11, 12.5, 2, color), box(hurdle - 6, -7, 12.5, 1, color),
+        ...(past > 0 ? tickMark(hurdle - 3, -18) : []),
+      )
     }
 
     return { ...where, gait: y > 1 ? 'jump' : 'jog', dress: 'testing', y, things }
@@ -182,7 +210,10 @@ const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: numb
     return {
       ...me,
       gait: 'net',
-      things: [box(x, -6 - up, 9, 4.5, RED), box(x + (bug.dir > 0 ? 8 : -2), -5.4 - up, 3, 3, '#8e1519'), ...[1, 4, 7].map((leg, i) => box(x + leg, -1.6 - up, 1, (i + beat(frame, 2)) % 2 === 1 ? 1.6 : 1, RED))],
+      things: [
+        box(x, -6 - up, 9, 4.5, RED), box(x + (bug.dir > 0 ? 8 : -2), -5.4 - up, 3, 3, '#8e1519'),
+        ...[1, 4, 7].map((leg, i) => box(x + leg, -1.6 - up, 1, (i + beat(frame, 2)) % 2 === 1 ? 1.6 : 1, RED)),
+      ],
     }
   },
 
@@ -253,7 +284,14 @@ const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: numb
 
     const on = Math.max(0, (now - 11) / 11)
 
-    return { x: from + side * STEP * (laid + on), dir: side, y: RISE * (laid + on) + arc(on, 4), ...(on > 0 ? { gait: 'walk' as const } : { pose: 'idle' as const }), dress: 'building', things: [...things, ...column(laid, Math.max(0, 10 - now) * 1.5)] }
+    return {
+      x: from + side * STEP * (laid + on),
+      dir: side,
+      y: RISE * (laid + on) + arc(on, 4),
+      ...(on > 0 ? { gait: 'walk' as const } : { pose: 'idle' as const }),
+      dress: 'building',
+      things: [...things, ...column(laid, Math.max(0, 10 - now) * 1.5)],
+    }
   },
 
   browsing: (frame, end, from) => ({ ...trip(frame * 2, end, from), pose: 'browsing', y: Math.sin(frame / 9) - 1.5 }),
@@ -299,7 +337,13 @@ const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: numb
       loss.push(box(start + HIM - gone, y, 3, 1.8, pick([RED, GOLD, GREEN], Math.min(2, Math.floor(part * 3)))))
     }
 
-    return { x, dir: -1, ...(x > 0 ? { gait: 'jog' as const, dress: 'training' as const } : { pose: 'training' as const }), things: loss, isOver: frame - back > start / 2 + 32 }
+    return {
+      x,
+      dir: -1,
+      ...(x > 0 ? { gait: 'jog' as const, dress: 'training' as const } : { pose: 'training' as const }),
+      things: loss,
+      isOver: frame - back > start / 2 + 32,
+    }
   },
 
   /** The little ones follow in a line. */
@@ -419,7 +463,16 @@ export function go(last: Going, now: Now): Going {
     const vx = going.hand ? (going.air?.vx ?? 0) * 0.4 + (x - going.x) * 0.6 : 0
     const vy = going.hand ? (going.air?.vy ?? 0) * 0.4 + (y - going.y) * 0.6 : 0
 
-    return { ...going, x: Math.max(0, Math.min(now.width - HIM, x)), y, worked, frame: going.frame + 1, way: undefined, hand: now.hand, air: { vx, vy, rest: 0 } }
+    return {
+      ...going,
+      x: Math.max(0, Math.min(now.width - HIM, x)),
+      y,
+      worked,
+      frame: going.frame + 1,
+      way: undefined,
+      hand: now.hand,
+      air: { vx, vy, rest: 0 },
+    }
   }
 
   if (going.air !== undefined) {
@@ -438,7 +491,17 @@ export function go(last: Going, now: Now): Going {
     const isMoving = x !== going.x || y !== going.y
     const next: Way | undefined = isMoving && x !== going.x ? 'home' : undefined
 
-    return !isMoving && going.way === undefined && worked === going.worked && going === last ? last : { ...going, x, y, worked, way: next, frame: isMoving ? going.frame + 1 : 0, low }
+    return !isMoving && going.way === undefined && worked === going.worked && going === last
+      ? last
+      : {
+        ...going,
+        x,
+        y,
+        worked,
+        way: next,
+        frame: isMoving ? going.frame + 1 : 0,
+        low,
+      }
   }
 
   // A new way begins where he is; so does the same one when text comes closer, or makes much more room.
@@ -471,7 +534,14 @@ function fall(going: Going, { vx, vy, rest }: { vx: number; vy: number; rest: nu
   const isAtWall = x < 0 || x > right
   const kept = { ...going, x: Math.max(0, Math.min(right, x)), y: Math.max(0, y) }
 
-  return y > 0 ? { ...kept, air: { vx: isAtWall ? -speed * 0.7 : speed, vy: down, rest: 0 } } : { ...kept, air: Math.abs(down) < 2.4 ? { vx: 0, vy: 0, rest: 1 } : { vx: (isAtWall ? -speed : speed) * 0.7, vy: Math.abs(down) * 0.5 + 0.9, rest: 0 } }
+  return y > 0
+    ? { ...kept, air: { vx: isAtWall ? -speed * 0.7 : speed, vy: down, rest: 0 } }
+    : {
+      ...kept,
+      air: Math.abs(down) < 2.4
+        ? { vx: 0, vy: 0, rest: 1 }
+        : { vx: (isAtWall ? -speed : speed) * 0.7, vy: Math.abs(down) * 0.5 + 0.9, rest: 0 },
+    }
 }
 
 /** Whether there is anything to draw between two ticks. */
@@ -497,7 +567,14 @@ export function scene(going: Going, look: { pose: Pose; tick: number; helpers: n
   const steps = going.frame >> 1
   const body = gait === undefined ? undefined : GAITS[gait](steps)
   const isParade = going.way === 'delegating'
-  const himself = sprite({ ...look, pose, tick: moment.pose === undefined || moment.pose === look.pose ? look.tick : steps, helpers: isParade ? 0 : look.helpers, body, dress: gait === undefined ? moment.dress : (moment.dress ?? (gait === 'bookwalk' ? 'reading' : 'idle')) })
+  const himself = sprite({
+    ...look,
+    pose,
+    tick: moment.pose === undefined || moment.pose === look.pose ? look.tick : steps,
+    helpers: isParade ? 0 : look.helpers,
+    body,
+    dress: gait === undefined ? moment.dress : (moment.dress ?? (gait === 'bookwalk' ? 'reading' : 'idle')),
+  })
   // Facing left he is drawn mirrored, about his own middle.
   const facing = (pixel: Pixel, across: number) => (dir === -1 ? { ...pixel, x: across - pixel.x - pixel.w } : pixel)
 

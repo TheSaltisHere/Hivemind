@@ -178,7 +178,11 @@ export function parseGantt(body: readonly string[]): Gantt | null {
     const iso = date.toISOString().slice(0, 10)
 
     return excludes.some(item =>
-      item === 'weekends' ? weekday === 'saturday' || weekday === 'sunday' : item === weekday || readDate(item) === Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) || item === iso,
+      item === 'weekends'
+        ? weekday === 'saturday' || weekday === 'sunday'
+        : item === weekday ||
+          readDate(item) === Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) ||
+          item === iso,
     )
   }
 
@@ -329,7 +333,14 @@ export function parseTimeline(body: readonly string[]): Timeline | null {
     }
   }
 
-  return periods.length === 0 || periods.length > MAX_PERIODS ? null : { kind: 'timeline', title, sections: sections.filter(name => periods.some(period => period.section === name)), periods }
+  return periods.length === 0 || periods.length > MAX_PERIODS
+    ? null
+    : {
+        kind: 'timeline',
+        title,
+        sections: sections.filter(name => periods.some(period => period.section === name)),
+        periods,
+      }
 }
 
 const eventsOf = (text: string): string[] => text.split(':').map(unquote).filter(event => event !== '')

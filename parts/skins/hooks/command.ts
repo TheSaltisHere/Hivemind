@@ -1,4 +1,4 @@
-import type { CalmSnapshot, Prefs } from '../types'
+import type { CalmSnapshot, Prefs } from '../../../types'
 import { SKINS } from './themes'
 
 export const DEFAULT_PREFS: Prefs = {
@@ -209,7 +209,7 @@ export function listing(current: Prefs, names: readonly string[], extra: readonl
 // /skin help: every argument, laid out as skin-code lays out its help.
 export const helpText = (): string =>
   [
-    'skins commands',
+    'Skin commands',
     '',
     markdownTable(
       ['Command', 'What it does'],

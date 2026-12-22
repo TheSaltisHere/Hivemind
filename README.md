@@ -11,8 +11,13 @@ GitHub look, light or dark, for the window and the chat.
   database work each get their own scene. In 13 kinds of work he also moves along the box: he jumps hurdles for
   tests, chases bugs with a net, drives a truck for deploys. Click him for a trick, or pick him up and throw him.
 - **The dashboard** shows your session and its agents. It opens when a session starts; `/hivemind` opens it again.
-- **The look**: GitHub Light on warm paper, or GitHub Dark, for the window, and a GitHub style for the chat. The buttons at the top of
-  the dashboard choose Auto (follows the computer), Light or Dark. `/skin` changes the chat's style.
+- **The look**: GitHub Light on warm paper, or GitHub Dark, for the window, and a GitHub style for the chat. The
+  buttons at the top of the dashboard choose Auto (follows the computer), Light or Dark. `/skin` changes the chat's
+  style.
+
+![A simplified drawing of the dashboard in Dark and in Light, with example data](docs/dashboard.svg)
+
+*A simplified drawing of the dashboard, with example data.*
 
 It was made for the Code tab of the Claude desktop app on macOS, and tested with Claude Code 2.1.354.
 The terminal and other systems are not tested.
@@ -34,7 +39,83 @@ claude plugin install hivemind --marketplace TheSaltisHere/Hivemind
 In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `TheSaltisHere/Hivemind`,
 then Add plugin. Restart the app if the look does not change at once.
 
-To turn it off, disable the plugin. Everything goes back to how it was.
+To turn it off, disable the plugin. Everything goes back to how it was. To remove it:
+
+```
+claude plugin uninstall hivemind@hivemind-mods
+```
+
+## Update
+
+From a shell, update the marketplace and then the plugin, and restart Claude Code:
+
+```
+claude plugin marketplace update hivemind-mods
+claude plugin update hivemind@hivemind-mods
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/hivemind` | open the dashboard |
+| `/hivemind close` | close the dashboard |
+| `/hivemind reset` | clear what it has counted: agents, loops, log, gate, turn and receipt, and the layout choice |
+| `/hivemind layout auto`, `compact`, `wide` or `mini` | set the dashboard's layout |
+| `/skin` | open the chat style settings |
+| `/skin <name>` | switch style; the built-in names are listed below the table |
+| `/skin list` | every style and setting |
+| `/skin help` | every command |
+| `/skin off` and `/skin on` | turn the chat style off, or back on with the default style |
+| `/skin gallery` | every element the style draws |
+| `/skin calm` and `/skin calm off` | no motion in the chat and one line per tool row, or back to your settings |
+| `/skin pin` | give this folder its own style; `/skin unpin` drops it, and `/skin share` makes this look the default |
+
+The built-in styles are `noir`, `tokyo-night`, `dracula`, `nord`, `gruvbox`, `catppuccin`, `rose-pine`,
+`everforest`, `one-dark`, `solarized`, `github`, `kanagawa`, `ayu`, `night-owl`, `mono` and `terminal`. `github` is
+the default.
+
+You can also ask Claude to make a skin, for example "make me a skin that feels like a sunset".
+
+## Settings
+
+These are the plugin's options. Change them in Claude Code's plugin settings.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Architect pattern | `advisor\|architect` | Regular expression (case-insensitive) for the agent types and server tools that count as the on-call architect, e.g. advisor\|architect\|reviewer |
+| Architect label | `ARCHITECT` | Name shown for the architect role |
+| Gate label | `GATE` | Name shown for the permission panel |
+| Panels | `main,architect,gate,agents,loops,receipt,log` | Comma-separated panels in display order: main, architect, gate, agents, loops, receipt, log. Leave one out to hide it. |
+| Motion | `while-active` | Animate the connectors while real work flows (`while-active`), or keep them still (`off`) |
+| Architect moments | on | Show the inferred moment of each consult (before a plan, error repeats, before done) |
+| Match agent descriptions | off | Also count an agent type as the architect when its description (not just its name) matches the pattern |
+| Cards before swimlanes | `3` | Agent cards drawn side by side; more agents than this switch to swimlanes (1-6) |
+| Pane width | `66` | Columns the pane asks for when docked beside a fullscreen transcript, 40 or more. Claude Code caps the dock at 45% of the terminal, and a width you dragged it to wins. |
+| Layout | `auto` | `auto`: a summary of at most 8 rows when the pane sits inline above the prompt, two columns from 110 columns when docked, one column otherwise. Or `compact`, `wide` or `mini`. |
+| Palette | `theme` | `theme` uses the chat's GitHub colors on the window this mod paints, and your Claude Code theme (light, dark, color-blind) in a terminal. `pastel` is fixed colors tuned for dark terminals. |
+| Open on start | on | Open the pane when a session starts |
+| Status line | off | Show context, agents, consults and denials in the status line |
+
+Auto, Light and Dark are chosen with the buttons in the dashboard.
+
+## What it reads and saves
+
+- It asks the system whether it is in light or dark mode when a session starts, and every 5 seconds after that
+  (`APPEARANCE_MS` in `parts/skins/hooks/register.tsx`). It uses macOS `defaults`, Windows `reg` and Linux
+  `gsettings` (`parts/window/system.ts`).
+- It reads the session's own events: prompts, tool calls and their results, turns, usage and agents, to draw
+  the pet and the dashboard. The dashboard tries to mask things that look like keys or passwords before it
+  shows them in its log (`redact` in `parts/flightdeck/hooks/core.ts`).
+- It reads Claude Code's theme setting, the session's folder and a few environment variables about the
+  terminal.
+- The Copy buttons and `/skin copy` write to the clipboard.
+- It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
+  styles you made, and styles pinned to folders (with the folder's path).
+- The mod makes no network requests of its own.
+- With charts on, it adds a short note to Claude's instructions that charts draw here. `/skin hints off` stops it
+  (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also gives Claude one tool, `design`, for making
+  skins. Claude gets that tool in every session, whatever the charts setting is.
 
 ## Build on it
 
@@ -47,6 +128,9 @@ To turn it off, disable the plugin. Everything goes back to how it was.
 | `parts/skins` | the chat style |
 | `parts/flightdeck` | the dashboard |
 | `hooks/register.tsx` | puts the parts together; take a line out to leave a part out |
+| `skills/skin-designer` | teaches Claude to make a skin |
+| `types/index.d.ts` | the types every part shares |
+| `tests` | the tests, one file per topic |
 
 Check your changes with:
 
@@ -54,6 +138,8 @@ Check your changes with:
 claude plugin test .
 claude plugin validate .
 ```
+
+`claude plugin validate` shows warnings about `advance` in the test files; they are expected.
 
 ## Credits
 

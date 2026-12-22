@@ -37,7 +37,12 @@ const TABLE: Table = {
 
 const SHELL_FOLD = { stdout: { head: 8, tail: 4 }, stderr: { head: 8, tail: 4 } }
 
-const CODE = ['// Rate limit per route, keyed by user', 'export function limit(route: string, perMinute = 60) {', '  return (used: number) => used < perMinute', '}'].join('\n')
+const CODE = [
+  '// Rate limit per route, keyed by user',
+  'export function limit(route: string, perMinute = 60) {',
+  '  return (used: number) => used < perMinute',
+  '}',
+].join('\n')
 
 const DIFF = {
   path: '/work/apps/hub/src/server.ts',
@@ -71,21 +76,71 @@ export function galleryPane(look: Look, columns: number) {
         toolRow(look, { tool: 'Read', input: {}, ...done, isRunning: true }, 'read', 'docs/protocols.md', {}),
         toolRow(look, { tool: 'Edit', input: {}, ...done, isErrored: true }, 'write', 'apps/hub/src/server.ts', {}),
       )}
-      {section('Folded group of reads and searches', groupRow(look, [{ tool: 'Read', input: {}, ...done }, { tool: 'Read', input: {}, ...done }, { tool: 'Grep', input: {}, ...done }]))}
+      {section(
+        'Folded group of reads and searches',
+        groupRow(look, [
+          { tool: 'Read', input: {}, ...done },
+          { tool: 'Read', input: {}, ...done },
+          { tool: 'Grep', input: {}, ...done },
+        ]),
+      )}
       {svg === undefined
-        ? section('Edit diff card', <Text color={palette.muted}>Desktop only; the terminal keeps Claude Code's diff.</Text>)
+        ? section(
+            'Edit diff card',
+            <Text color={palette.muted}>Desktop only; the terminal keeps Claude Code's diff.</Text>,
+          )
         : section('Edit diff card', diffCard(look, svg, DIFF, 'apps/hub/src/server.ts', width))}
       {svg === undefined
         ? section(
             'Shell output card: ok, failed with stderr, folded',
-            shellRows(look, 'pnpm test --filter hub', { stdout: 'Test Files  12 passed (12)\n     Tests  148 passed (148)', stderr: '', interrupted: false }, false, SHELL_FOLD),
-            shellRows(look, 'pnpm tsc', { stdout: 'src/server.ts', stderr: 'error TS2322: Type string is not assignable to number', interrupted: false, exitCode: 2 }, true, SHELL_FOLD),
-            shellRows(look, 'seq 40', { stdout: Array.from({ length: 40 }, (_, i) => String(i + 1)).join('\n'), stderr: '', interrupted: false }, false, SHELL_FOLD),
+            shellRows(
+              look,
+              'pnpm test --filter hub',
+              { stdout: 'Test Files  12 passed (12)\n     Tests  148 passed (148)', stderr: '', interrupted: false },
+              false,
+              SHELL_FOLD,
+            ),
+            shellRows(
+              look,
+              'pnpm tsc',
+              {
+                stdout: 'src/server.ts',
+                stderr: 'error TS2322: Type string is not assignable to number',
+                interrupted: false,
+                exitCode: 2,
+              },
+              true,
+              SHELL_FOLD,
+            ),
+            shellRows(
+              look,
+              'seq 40',
+              {
+                stdout: Array.from({ length: 40 }, (_, i) => String(i + 1)).join('\n'),
+                stderr: '',
+                interrupted: false,
+              },
+              false,
+              SHELL_FOLD,
+            ),
           )
         : section(
             'Shell output card: ok, failed',
-            terminalCard(look, svg, { stdout: 'Test Files  12 passed (12)\n     Tests  148 passed (148)', stderr: '', interrupted: false }, false, width),
-            terminalCard(look, svg, { stdout: '', stderr: 'error TS2322: Type string is not assignable to number', interrupted: false }, true, width, 'copy-output-failed'),
+            terminalCard(
+              look,
+              svg,
+              { stdout: 'Test Files  12 passed (12)\n     Tests  148 passed (148)', stderr: '', interrupted: false },
+              false,
+              width,
+            ),
+            terminalCard(
+              look,
+              svg,
+              { stdout: '', stderr: 'error TS2322: Type string is not assignable to number', interrupted: false },
+              true,
+              width,
+              'copy-output-failed',
+            ),
           )}
       {svg === undefined
         ? section('Code block, highlighted', codeRows(look, 'ts', CODE))
@@ -102,11 +157,30 @@ export function galleryPane(look: Look, columns: number) {
           )}
       {section(
         'Band above the prompt: normal, then nudging to compact',
-        usageBand(look, [{ label: 'context', percent: 42 }, { label: '5h', percent: 18 }], look.prefs.compact, () => undefined),
-        usageBand(look, [{ label: 'context', percent: 85 }, { label: '5h', percent: 61 }], look.prefs.compact, () => undefined),
+        usageBand(
+          look,
+          [
+            { label: 'context', percent: 42 },
+            { label: '5h', percent: 18 },
+          ],
+          look.prefs.compact,
+          () => undefined,
+        ),
+        usageBand(
+          look,
+          [
+            { label: 'context', percent: 85 },
+            { label: '5h', percent: 61 },
+          ],
+          look.prefs.compact,
+          () => undefined,
+        ),
       )}
       {section('Band above a question', askBand(look, ['Approach', 'Store']))}
-      {section('Turn footer (terminal)', footerRow(look, look.skin.done[0] ?? 'Done', 41_000, { tools: 6, added: 18, removed: 3 }))}
+      {section(
+        'Turn footer (terminal)',
+        footerRow(look, look.skin.done[0] ?? 'Done', 41_000, { tools: 6, added: 18, removed: 3 }),
+      )}
     </Box>
   )
 }

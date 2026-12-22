@@ -42,7 +42,8 @@ function distance(a: string, b: string): number {
   return Math.sqrt((2 + red / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - red) / 256) * (b1 - b2) ** 2)
 }
 
-export const text = (x: number, y: number, body: string, attrs = ''): string => `<text x="${x}" y="${y}"${attrs === '' ? '' : ` ${attrs}`}>${escape(body)}</text>`
+export const text = (x: number, y: number, body: string, attrs = ''): string =>
+  `<text x="${x}" y="${y}"${attrs === '' ? '' : ` ${attrs}`}>${escape(body)}</text>`
 
 // `body` broken at spaces into lines `width` wide at `size`, `most` at most, the last
 // cut short where text is left over.
