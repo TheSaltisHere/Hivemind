@@ -276,6 +276,9 @@ declare module 'claude-code' {
       // The usage band's countdowns by limit label, as last drawn.
       countdowns: Record<string, string>
       isLight: boolean
+      // The person's choice for the window, and what the window part painted: null while the app has its own colors.
+      look: 'auto' | 'light' | 'dark'
+      windowMode: 'light' | 'dark' | null
       images: StateFamily<boolean>
       quiet: StateFamily<boolean>
       // A shell call's command, for its output card's header: ToolResult does not carry it.

@@ -189,8 +189,9 @@ export const PALETTES: Record<Palette, Colors> = {
   },
 }
 
-/** SVG cannot name theme keys: GitHub Dark's own colours, as in the rest of the window. */
+/** SVG cannot name theme keys: GitHub's own colours, as in the rest of the window. */
 export const SVG_COLORS = { running: '#58a6ff', done: '#3fb950', failed: '#f85149', other: '#d2a8ff', label: '#8d96a0' }
+export const SVG_COLORS_LIGHT: typeof SVG_COLORS = { running: '#0550ae', done: '#187231', failed: '#bf1f2a', other: '#7343c8', label: '#5b636b' }
 
 // ---------------------------------------------------------------- formatting
 

@@ -22,6 +22,8 @@ async function settle($: EngineInterface): Promise<void> {
   await update($, doing, last => (last.isOver ? last : { ...last, isOver: true })).catch(() => undefined)
 }
 
+const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+
 export const register: Register = on => {
   let isBroken = false // the last run failed, and nothing has passed since
   let failures = 0 // test runs failed since the last that passed
@@ -120,7 +122,7 @@ export const register: Register = on => {
 
     if (agentId === undefined) {
       // A main turn starts clean: only the helpers that truly still work stay, and no call is left over from before.
-      const working = await $.agent.list().then(all => all.filter(agent => agent.status === 'running').map(agent => agent.id)).catch(() => [])
+      const working = await $.agent.list().then(all => all.filter(agent => agent.status === 'running').map(agent => agent.id)).catch((): string[] => [])
       await update($, helpers, ids => ids.filter(id => working.includes(id))).catch(() => undefined)
       await settle($)
     } else {
@@ -165,6 +167,7 @@ export const register: Register = on => {
       won: await read($, won),
       helpers: (await read($, helpers)).length,
       columns,
+      isLight: (await read($, windowMode)) === 'light',
     }
 
     // A cell of no width takes no room; the pet floats from it, standing on the message box.

@@ -21,6 +21,7 @@ const LIGHT = '#e58c6e'
 const SHADE = '#bf6243'
 const BLUSH = '#ea9a86'
 export const DARK = '#0a0c10'
+export const HOLE = '#0a0c11' // the window seen through a gap; it turns to paper with a light window
 export const WHITE = '#e6edf3'
 export const GREY = '#8b949e'
 export const STEEL = '#484f58'
@@ -711,7 +712,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       behind: [
         at(33, -20, 6, 8, '#f2cc60'),
         at(32, -19, 8, 6, '#f2cc60'),
-        at(31.5, -20, 5, 5, DARK),
+        at(31.5, -20, 5, 5, HOLE),
         ...[[-10, -18], [-3, -12], [6, -21], [24, -19], [-11, -5], [38, -5]].map(([x = 0, y = 0], i) => at(x, y, beat(tick + i * 3, 6) === 0 ? 1.4 : 0.8, beat(tick + i * 3, 6) === 0 ? 1.4 : 0.8, WHITE)),
       ],
       front: [

@@ -1,12 +1,13 @@
-import type { Register, ThemeSetArgs } from 'claude-code'
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
+import { systemDark } from './system'
 
-// GitHub Dark with a slightly darker ground, dark mode only. One solid color sits behind the whole window so the
+// GitHub Light on warm paper, since pure white glares, and GitHub Dark with a slightly darker ground. One solid color sits behind the whole window so the
 // sidebar and the chat match.
-export const { theme } = makeColors({
-  label: 'GitHub Dark',
-  only: 'dark',
+export const { theme, problems } = makeColors({
+  label: 'GitHub',
   // GitHub's own shades, the same as in the chat (`parts/skins/hooks/themes/github.ts`). Text in a role's color takes a
   // lighter stop than its buttons do.
   roles: {
@@ -15,6 +16,35 @@ export const { theme } = makeColors({
     success: { seed: '#3fb950', stops: { 250: '#56d364', 400: '#3fb950', 450: '#238636' } },
     warning: { seed: '#d29922', stops: { 300: '#d29922' } },
     pro: { seed: '#a371f7', stops: { 250: '#d2a8ff', 300: '#bc8cff', 400: '#a371f7', 450: '#8957e5' } },
+  },
+  light: {
+    roles: {
+      accent: '#085ec3',
+      danger: '#bf1f2a',
+      success: '#187231',
+      warning: '#855900',
+      pro: '#7343c8',
+    },
+    gray: {
+      anchors: {
+        'surface-0': '#f4ecdd',
+        'surface-1': '#f4ecdd',
+        'surface-2': '#faf5ea',
+        'surface-3': '#faf5ea',
+        'text-primary': '#2d3138',
+        'text-secondary': '#474d55',
+        'text-muted': '#5b636b',
+      },
+    },
+    git: {
+      added: '#187231',
+      removed: '#bf1f2a',
+      modified: '#855900',
+      merged: '#7343c8',
+      closed: '#bf1f2a',
+      conflicting: '#a54200',
+      draft: '#57606a',
+    },
   },
   dark: {
     gray: {
@@ -40,20 +70,74 @@ export const { theme } = makeColors({
   },
 })
 
-const LOOK: ThemeSetArgs = { colors: theme, backdrop: { color: '#0a0c10' } }
+const GROUND = { light: '#f4ecdd', dark: '#0a0c10' } as const
+
+export const LOOKS = ['auto', 'light', 'dark'] as const
+export type Look = (typeof LOOKS)[number]
+
+const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
+// What was painted. Whatever is drawn on the window reads it, so that nothing is light on dark or dark on light.
+const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+
+const isLook = (value: unknown): value is Look => LOOKS.some(look => look === value)
+
+// What the system said last. Dark until it says otherwise.
+let isSystemDark = true
+
+async function paint($: EngineInterface, look: Look): Promise<void> {
+  const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
+
+  if ((await read($, lookAtom)) !== look) {
+    await update($, lookAtom, () => look)
+  }
+
+  // Asked every few seconds: a window that is right already is left alone.
+  if ((await read($, windowMode)) === mode) {
+    return
+  }
+
+  let isPainted = false
+
+  // Whatever goes wrong with the colors stays here: the other parts start all the same.
+  try {
+    const set = await $.theme.set({ colors: theme, backdrop: { color: GROUND[mode] }, overrideColorScheme: mode })
+    // One that no window draws yet still stands for the window that comes.
+    isPainted = set.isDrawn || set.requestId !== undefined
+
+    if (!set.isDrawn) {
+      $.ui.status(set.reason)
+    }
+  } catch (error) {
+    $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+  }
+
+  await update($, windowMode, () => (isPainted ? mode : null))
+}
+
+// The choice is kept across sessions, and read again each time so that a session left open follows it too.
+async function savedLook($: EngineInterface): Promise<Look> {
+  const saved = await $.store.get('look').catch(() => undefined)
+
+  return isLook(saved) ? saved : 'auto'
+}
+
+/** `dark` is what the system just answered; undefined where it cannot be asked. */
+export async function followSystem($: EngineInterface, dark: boolean | undefined): Promise<void> {
+  isSystemDark = dark ?? true
+  await paint($, await savedLook($))
+}
+
+/** The person's own choice, from the dashboard. */
+export async function chooseLook($: EngineInterface, look: Look): Promise<void> {
+  await $.store.set('look', look)
+  await paint($, look)
+}
 
 export const register: Register = on => {
   on('session.start', { cwd: /$/ }, async ($, e, next) => {
-    // Whatever goes wrong with the colors stays here: the other parts start all the same.
-    try {
-      const set = await $.theme.set(LOOK)
-
-      if (!set.isDrawn) {
-        $.ui.status(set.reason)
-      }
-    } catch (error) {
-      $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
-    }
+    await followSystem($, await systemDark($)).catch((error: unknown) => {
+      $.ui.log(`look: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+    })
 
     return next(e)
   })

@@ -1,7 +1,7 @@
 # Hivemind
 
 A mod for Claude Code: a small pixel pet that acts out what Claude is doing, a live agent dashboard, and a
-GitHub Dark look for the window and the chat.
+GitHub look, light or dark, for the window and the chat.
 
 ![Eight of the pet's scenes](docs/pet.svg)
 
@@ -11,9 +11,10 @@ GitHub Dark look for the window and the chat.
   database work each get their own scene. In 13 kinds of work he also moves along the box: he jumps hurdles for
   tests, chases bugs with a net, drives a truck for deploys. Click him for a trick, or pick him up and throw him.
 - **The dashboard** shows your session and its agents. It opens when a session starts; `/hivemind` opens it again.
-- **The look**: GitHub Dark colors for the window, and a GitHub style for the chat. `/skin` changes the chat's style.
+- **The look**: GitHub Light on warm paper, or GitHub Dark, for the window, and a GitHub style for the chat. The buttons at the top of
+  the dashboard choose Auto (follows the computer), Light or Dark. `/skin` changes the chat's style.
 
-It was made for the Code tab of the Claude desktop app on macOS, in dark mode, and tested with Claude Code 2.1.354.
+It was made for the Code tab of the Claude desktop app on macOS, and tested with Claude Code 2.1.354.
 The terminal and other systems are not tested.
 
 ## Install
