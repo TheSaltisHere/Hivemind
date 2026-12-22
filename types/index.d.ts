@@ -1,0 +1,315 @@
+
+// Every colour a skin names. `fg` is body text, `muted` secondary text, `surface` the
+// band behind a table header, `zebra` every other table row. `border` is optional: the
+// outline around a typed prompt, which follows `muted` until a skin sets it.
+export type SkinSlot =
+  | 'read'
+  | 'write'
+  | 'run'
+  | 'search'
+  | 'web'
+  | 'mcp'
+  | 'other'
+  | 'user'
+  | 'fg'
+  | 'muted'
+  | 'surface'
+  | 'zebra'
+  | 'border'
+  | 'ok'
+  | 'err'
+  | 'warn'
+
+// What /skin and the settings pane change. `skin` is a skin's name, or 'off'.
+export type Prefs = {
+  skin: string
+  icons: 'unicode' | 'ascii'
+  // Which side the outline around a typed prompt sits on; 'right' matches the desktop app.
+  // 'plain' drops the outline for a leading marker.
+  prompt: 'left' | 'right' | 'plain'
+  // Whose words the spinner and the turn footer show: 'claude' keeps Claude Code's own,
+  // whatever the skin says; 'skin' draws the skin's.
+  words: 'claude' | 'skin'
+  // How inline code reads: 'skin' in the skin's own colour on its band, 'accent' as a red word
+  // on the band, as Notion draws it.
+  code: 'skin' | 'accent'
+  rail: boolean
+  // 'text' keeps the skin but draws tables and code as text the desktop can select.
+  tables: 'on' | 'text' | 'off'
+  shimmer: boolean
+  band: boolean
+  // When each plan limit resets, beside its meter in the band.
+  countdown: boolean
+  clipOutput: boolean
+  markdown: boolean
+  quiet: boolean
+  charts: boolean
+  // Display formulas as cards and inline TeX as Unicode.
+  math: boolean
+  // Tables and code in slash-command output drawn the way replies are.
+  commands: boolean
+  // Shell output as a card: the command, its exit status, stderr apart, long output folded.
+  shell: boolean
+  // Fenced code on the terminal and shell output in the skin's colours.
+  highlight: boolean
+  // The model-only note that charts and diagrams draw here.
+  hints: boolean
+  // Bare URLs as links: OSC 8 where the terminal draws it, anchors on the desktop.
+  links: boolean
+  // Copy buttons on tables, code, diagrams and whole replies.
+  copy: boolean
+  // Long code, tables and shell output folded behind a `▾ N more` control.
+  fold: boolean
+  // Runs of reads and searches drawn open, as if each had been expanded, not as one line.
+  expand: boolean
+  // The band's Compact button, and its nudge once the context is full enough to be worth it.
+  compact: boolean
+  // While /skin calm is on, the parts it changed as they were before it, for calm off to
+  // put back; null while it is off.
+  calm: CalmSnapshot | null
+}
+
+// The prefs /skin calm changes: no shimmer, no rail line above each tool row, quiet output.
+export type CalmSnapshot = { shimmer: boolean; rail: boolean; quiet: boolean }
+
+// A skin someone made in the settings pane or through their agent: a built-in skin
+// with some slots and words changed.
+export type CustomSkin = {
+  name: string
+  label: string
+  base: string
+  palette: Partial<Record<SkinSlot, string>>
+  spinner: string[]
+  done: string[]
+}
+
+// How full the context window is and how much of each plan limit is spent, in percent,
+// as the band above the prompt shows them, and when each limit resets (epoch ms) where known.
+export type UsageSnap = { context: number | null; limits: { label: string; percent: number; resetsAt?: number }[] }
+
+// What one turn did, shown in its footer.
+export type TurnStats = { tools: number; added: number; removed: number }
+
+// What this turn did to a file: made it, or changed one that was there.
+export type Touch = 'created' | 'edited'
+
+// How a tool row stands: opened or closed by the person, or `auto`, open only when the
+// call failed.
+export type Disclosure = 'auto' | 'open' | 'closed'
+
+// `$.skins.markdown`'s argument: where the tree draws, the markdown, the width in columns.
+export type SkinsMarkdownArgs = { surface: 'terminal' | 'desktop' | 'vscode' | 'mobile'; text: string; columns: number }
+
+export type Moment = 'before a plan' | 'error repeats' | 'before done'
+
+export type Bucket = 'file' | 'shell' | 'other'
+
+/** rule: settings allowed it. ask: put to the decider, outcome pending. cleared: asked, then ran. deny: refused. */
+export type Verdict = 'rule' | 'ask' | 'cleared' | 'deny'
+
+export type Main = {
+  model: string
+  effort: string
+  mode: string
+  steps: number
+  isRunning: boolean
+  /** The main loop's last answered request: time to its first piece of response. Null until one is
+   *  measured, absent in older state; a `tokPerS` kept by 0.5.0 and earlier is ignored. */
+  speed?: { ttftMs: number } | null
+}
+
+export type Usage = {
+  pct: number | null
+  tokens: number | null
+  window: number
+  /** The compaction window (`autoCompactWindow`, or the host's own) the host measures context against, when auto-compaction
+   *  is on and the window is smaller than the model's; null when none is set or none could be read. */
+  compactWindow: number | null
+  /** The model window `compactWindow` was read for, so a model switch reads it again; 0 = not read yet. */
+  compactFor: number
+  /** Reads for this model window that came back with no breakdown or failed; it stops asking at 3. */
+  compactMisses: number
+  costUsd: number | null
+  /** `resetsAt`: when the window resets, in ms since the epoch; null when the API gave no time,
+   *  absent in state saved before it was kept. */
+  limits: { kind: string; pct: number; resetsAt?: number | null }[]
+  compactions: number
+  lastCompactAt: number | null
+  /** `compactions` counts main-loop requests that found the context emptied (afterFillRead), not
+   *  session.compact calls, which Claude Code's built-in guard keeps from user plugins. */
+  isCompactEstimate: boolean
+  /** session.compact has reached Flightdeck: from then on the count is that hook's alone. */
+  isCompactHooked: boolean
+  /** A main-loop response has come back since the context last started over (a new session, a /clear,
+   *  a compaction), so `$.session.usage()` reports a fill until the next compaction. */
+  hasFill: boolean
+}
+
+export type Consult = { id: string; at: number; endAt: number | null; moment: Moment; via: string }
+
+export type Architect = { consults: Consult[]; ids: string[]; seen: string[]; lastAdvice: string }
+
+export type Check = {
+  id: string
+  tool: string
+  bucket: Bucket
+  verdict: Verdict
+  inSubagent: boolean
+  detail: string
+  at: number
+}
+
+export type Tally = { rule: number; ask: number; cleared: number; deny: number }
+
+export type Gate = { recent: Check[]; totals: Record<Bucket, Tally> }
+
+export type ToolNote = { tool: string; text: string; isError: boolean }
+
+export type AgentCard = {
+  id: string
+  type: string
+  model: string
+  description: string
+  status: string
+  spawnedAt: number
+  endedAt: number | null
+  /** The agent's context now: input + cache read + cache write of its latest step. */
+  ctx: number
+  /** Output tokens summed over its steps. */
+  out: number
+  steps: number
+  lastStop: string | null
+  tools: ToolNote[]
+  answer: string
+}
+
+/** A model loop whose id matches no card: a workflow agent, a compaction or a memory fork. */
+export type Loop = { id: string; steps: number; firstAt: number; lastAt: number; isDone: boolean }
+
+export type LogLine = {
+  at: number
+  who: string
+  text: string
+  agentId: string | null
+  kind: 'info' | 'error' | 'consult' | 'done'
+}
+
+export type Turn = {
+  edits: number
+  errorStreak: number
+  errors: number
+  isReviewing: boolean
+  startedAt: number
+  costAtStart: number | null
+}
+
+export type Receipt = {
+  durationMs: number
+  agents: number
+  edits: number
+  errors: number
+  costDelta: number | null
+  reason: string
+}
+
+export type Layout = 'auto' | 'compact' | 'wide' | 'mini'
+
+export type View = { expanded: string | null; gateOpen: Bucket | null; layout: Layout | null }
+
+export type Roster = { architectTypes: string[] }
+
+/** How the last turn ended: a count that moves with each one, and whether it ended well. */
+export type Ended = { count: number; isGood: boolean }
+
+/** The kinds of work he acts out. */
+export type Work =
+  | 'thinking' | 'planning' | 'reading' | 'searching' | 'typing' | 'debugging' | 'running' | 'testing' | 'installing'
+  | 'building' | 'reviewing' | 'deploying' | 'querying' | 'browsing' | 'asking'
+  // Work on models.
+  | 'training' | 'evaluating' | 'sorting' | 'chatting' | 'studying' | 'delegating'
+
+/** What he makes a show of: tests that passed, code that was pushed or committed. */
+export type Win = 'trophy' | 'rocket' | 'commit'
+
+/** The newest win of the main session: a count that moves with each one. */
+export type Won = { count: number; win: Win; isComeback?: boolean } // `isComeback`: tests that had failed again and again
+
+
+/** The newest tool call of the main session: a count that moves with each one. */
+export type Doing = { count: number; work: Work; isOver: boolean }
+
+export type PetProps = {
+  isWorking: boolean
+  ended: Ended
+  doing: Doing
+  won: Won
+  helpers: number
+  columns: number // of the stage he moves on
+}
+
+declare module 'claude-code' {
+  // What skins adds to `$` for other mods.
+  interface EngineInterface {
+    skins: {
+      // Markdown drawn the way skins draws a reply in the person's skin: tables, code,
+      // diagrams, math, alerts. Undefined when skins is off or the text holds nothing it
+      // draws; throws on a malformed argument. No copy or fold controls.
+      markdown: (args: SkinsMarkdownArgs) => Promise<RenderElement | undefined>
+    }
+    // What the skin-code mod adds, when it is installed (absent, or a call throws, when it
+    // is not): skins leaves it the replies it draws.
+    skinCode?: {
+      draws: (args: { text: string }) => Promise<boolean>
+    }
+  }
+
+  interface PluginState {
+    'hivemind': {
+      prefs: Prefs
+      custom: Record<string, CustomSkin>
+      startedAt: number
+      frame: number
+      turns: Record<string, TurnStats>
+      duration: StateFamily<number>
+      editing: SkinSlot
+      usage: UsageSnap
+      // The usage band's countdowns by limit label, as last drawn.
+      countdowns: Record<string, string>
+      isLight: boolean
+      images: StateFamily<boolean>
+      quiet: StateFamily<boolean>
+      // A shell call's command, for its output card's header: ToolResult does not carry it.
+      command: StateFamily<string>
+      // Each tool row's chevron, and whether its opened answer shows past the fold.
+      disclosure: StateFamily<Disclosure>
+      showAll: StateFamily<boolean>
+      // Files the turn created or edited, by absolute path, for their colour in rows and prose.
+      touched: Record<string, Touch>
+      // Per drawing, the keys of the blocks the person unfolded.
+      folds: StateFamily<string[]>
+      compacting: boolean
+      pinned: boolean
+      settle: number
+      lastReply: string
+    
+      meta: { schemaVersion: number }
+      main: Main
+      deckUsage: Usage
+      architect: Architect
+      gate: Gate
+      agents: AgentCard[]
+      loops: Loop[]
+      log: LogLine[]
+      turn: Turn
+      receipt: Receipt | null
+      view: View
+      roster: Roster
+      deckClosed: boolean
+    
+      ended: Ended
+      doing: Doing
+      won: Won
+      helpers: string[]
+    }
+  }
+}

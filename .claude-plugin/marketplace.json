@@ -1,0 +1,12 @@
+{
+  "name": "hivemind-mods",
+  "owner": {
+    "name": "TheSaltisHere"
+  },
+  "plugins": [
+    {
+      "name": "hivemind",
+      "source": "./"
+    }
+  ]
+}

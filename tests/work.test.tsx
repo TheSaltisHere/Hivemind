@@ -1,0 +1,142 @@
+import { commandOf, isBrokenAfter, winOf, workOf } from '../parts/pet/hooks/work'
+import { expect, test } from 'claude-code/testing'
+
+const bash = (command: string, isBroken = false) => workOf('Bash', { command }, isBroken)
+
+const COMMANDS: [string, string][] = [
+  ['python train.py --epochs 3 --eval_steps 100', 'training'],
+  ['CUDA_VISIBLE_DEVICES=0 uv run python -m scripts.train_lora', 'training'],
+  ['accelerate launch src/run.py', 'training'],
+  ['torchrun --nproc_per_node=2 train.py', 'training'],
+  ['python3 eval.py --split train', 'evaluating'],
+  ['lm_eval --model hf', 'evaluating'],
+  ['tensorboard --logdir runs', 'evaluating'],
+  ['python scripts/prepare_dataset.py', 'sorting'],
+  ['huggingface-cli download meta/llama', 'installing'],
+  ['curl -L -o model.bin https://example.com/m', 'installing'],
+  ['curl -s https://example.com/api', 'browsing'],
+  ['curl -s -o /dev/null -w "%{http_code}" https://example.com', 'browsing'],
+  ['nvidia-smi -l 1', 'running'],
+  ['ollama run llama3 "hi"', 'chatting'],
+  ['python inference.py', 'chatting'],
+  ['jupyter nbconvert --execute a.ipynb', 'running'],
+  ['pytest tests/test_train.py -q | tail -3', 'testing'],
+  ['uv run pytest', 'testing'],
+  ['npm run test:unit', 'testing'],
+  ['uv pip install torch', 'installing'],
+  ['pip install -r requirements.txt', 'installing'],
+  ['python3 -m pip install torch', 'installing'],
+  ['git merge feature', 'reviewing'],
+  ['git merge-base main HEAD', 'reviewing'],
+  ['git diff main...HEAD', 'reviewing'],
+  ['gh pr view 12', 'reviewing'],
+  ['vercel --prod', 'deploying'],
+  ['terraform apply', 'deploying'],
+  ['docker compose up -d', 'deploying'],
+  ['psql -c "select 1"', 'querying'],
+  ['npm run dev', 'running'],
+  ['uvicorn app:app --reload', 'running'],
+  ['npm run build', 'building'],
+  ['ruff check .', 'running'],
+  ['sleep 30', 'thinking'],
+  ['cd app && rg -n "npm test"', 'searching'],
+  ['cat train.py', 'reading'],
+  ['echo "docker is nice"', 'running'],
+  ['./go.sh', 'running'],
+  ["python3 - <<'EOF'\ndocker run x\nEOF", 'running'],
+]
+
+test('he knows a command by what it does, not by what it mentions', () => {
+  for (const [command, work] of COMMANDS) {
+    expect([command, bash(command)]).toEqual([command, work])
+  }
+})
+
+const TOOLS: [string, object, string][] = [
+  ['Write', { file_path: '/a/README.md' }, 'typing'],
+  ['Edit', { file_path: '/a/site.css' }, 'typing'],
+  ['Edit', { file_path: '/a/model.py' }, 'typing'],
+  ['Read', { file_path: '/a/attention.pdf' }, 'studying'],
+  ['Read', { file_path: '/a/model.py' }, 'reading'],
+  ['Read', { file_path: '/a/train.csv' }, 'sorting'],
+  ['WebFetch', { url: 'https://arxiv.org/abs/1706.03762' }, 'studying'],
+  ['WebSearch', { query: 'best keyboard' }, 'browsing'],
+  ['Agent', {}, 'delegating'],
+  ['AskUserQuestion', {}, 'asking'],
+  ['TodoWrite', {}, 'planning'],
+  ['mcp__ccd_turn__update_plan', {}, 'planning'],
+  ['NotebookEdit', {}, 'typing'],
+  ['mcp__db__execute_sql', {}, 'querying'],
+  ['mcp__slack__send_message', {}, 'thinking'],
+  ['mcp__Claude_Browser__navigate', {}, 'browsing'],
+  ['SomethingNew', {}, 'thinking'],
+]
+
+test('he knows the other tools, and files by their kind', () => {
+  for (const [tool, call, work] of TOOLS) {
+    expect([tool, workOf(tool, call)]).toEqual([tool, work])
+  }
+})
+
+test('after a failed run he debugs, until one passes', () => {
+  expect(isBrokenAfter('testing', { isError: true, result: 'Exit code 1' }, false)).toBe(true)
+  expect(isBrokenAfter('testing', { result: { stdout: '1 failed, 3 passed' } }, false)).toBe(true)
+  expect(isBrokenAfter('training', { result: { stdout: '', stderr: 'Traceback (most recent call last)\nValueError: x' } }, false)).toBe(true)
+  expect(isBrokenAfter('searching', { isError: true, result: 'Exit code 1' }, false)).toBe(false)
+  expect(isBrokenAfter('searching', { result: 'ok' }, true)).toBe(true)
+  expect(isBrokenAfter('testing', { result: { stdout: '4 passed' } }, true)).toBe(false)
+  expect(workOf('Edit', { file_path: '/a/model.py' }, true)).toBe('debugging')
+  expect(workOf('Edit', { file_path: '/a/data.csv' }, true)).toBe('sorting')
+})
+
+test('a commit is a win, a clash is not, and a push outdoes a commit', () => {
+  const ok = { result: { stdout: '[main 1a2b3c] fix 3 errors', stderr: '' } }
+  expect(winOf('git add -A && git commit -m "fix 3 errors"', ok)).toBe('commit')
+  expect(winOf('git commit -m x', { isError: true, result: 'nothing to commit' })).toBe(undefined)
+  expect(winOf('git commit -m x && git push', { result: { stdout: 'main -> main' } })).toBe('rocket')
+  expect(winOf('git merge a', { isError: true, result: 'Auto-merging a\nCONFLICT (content): Merge conflict in a' })).toBe(undefined)
+  expect(winOf('cat log.txt', { result: 'CONFLICT (content)' })).toBe(undefined)
+  expect(winOf(commandOf('Bash', { command: "cat > a.sh <<'EOF'\ngit push\nEOF" }), { result: 'ok' })).toBe(undefined)
+})
+
+const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }
+type Ui = { findAll: (query: object) => Promise<unknown[]> }
+
+test('on screen: training, and a question that stays up', async ($, on) => {
+  let answer: unknown = { result: 'ok' }
+  on('clock.now', () => ({ value: 1 }) as never) // the dashboard asks for it once a call has failed
+  on('tool.call', () => answer as never)
+  const busy = await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, floatColumns: 30, isWorking: true } } as never) // no room to run
+  const now = async () => JSON.stringify(await (busy as unknown as Ui).findAll({ type: 'Box', in: 'pet' }))
+
+  await $.tool.call({ tool: 'Bash', command: 'python train.py' } as never)
+  await busy.advance(500)
+  expect(await now()).toContain('#21262d') // the chart's grid
+
+  await busy.unmount()
+
+  let finish = () => {}
+  answer = new Promise(resolve => {
+    finish = () => resolve({ result: 'ok' })
+  })
+  const idle = await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, isWorking: false } } as never)
+  const SIGN = '#1f6feb'
+  const sign = async () => JSON.stringify(await (idle as unknown as Ui).findAll({ type: 'Box', in: 'pet' })).includes(SIGN)
+  await idle.advance(5000)
+  expect(await sign()).toBe(false)
+
+  const call = $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
+  // The question is up once the call has reached the bottom.
+  for (let i = 0; i < 50 && !(await sign()); i += 1) {
+    await idle.advance(125)
+  }
+  for (let i = 0; i < 5; i += 1) {
+    expect(await sign()).toBe(true)
+    await idle.advance(60_000)
+  }
+  finish()
+  await call
+  await idle.advance(3000)
+  expect(await sign()).toBe(false)
+  await idle.unmount()
+})

@@ -1,0 +1,38 @@
+import { SVG_COLORS } from '../parts/flightdeck/hooks/core'
+import { spinnerColor } from '../parts/skins/hooks/icons'
+import { ACCENT_RED } from '../parts/skins/hooks/prose'
+import github from '../parts/skins/hooks/themes/github'
+import { expect, test } from 'claude-code/testing'
+
+const GROUND = '#0a0c10'
+const PANEL = '#13171d'
+const GREY = '#8d96a0'
+
+const light = (hex: string) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
+
+test('chat, dashboard and window share their colors', () => {
+  expect([github.palette.surface, github.palette.muted, github.palette.fg]).toEqual([PANEL, GREY, '#e6edf3'])
+  expect(SVG_COLORS).toEqual({ running: github.palette.web, done: github.palette.ok, failed: github.palette.err, other: github.palette.search, label: GREY })
+  expect(ACCENT_RED.dark).toBe(github.palette.err)
+
+  for (const mode of ['thinking', 'responding', 'tool-use', 'tool-input', 'requesting'] as const) {
+    expect(Object.values(github.palette)).toContain(spinnerColor(mode, github.palette))
+  }
+})
+
+test('every one of them reads well on the window and on its panels', () => {
+  for (const color of [...Object.values(SVG_COLORS), ACCENT_RED.dark, github.palette.fg, github.palette.muted]) {
+    for (const ground of [GROUND, PANEL, '#191e25']) {
+      expect([color, ground, contrast(color, ground) >= 4.5]).toEqual([color, ground, true])
+    }
+  }
+})
