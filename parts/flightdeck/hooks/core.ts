@@ -229,10 +229,6 @@ export const WINDOW_COLORS: Record<'light' | 'dark', Colors> = {
 export const colorsFor = (palette: Palette, mode: 'light' | 'dark' | null): Colors =>
   palette === 'theme' && mode !== null ? WINDOW_COLORS[mode] : PALETTES[palette]
 
-/** SVG cannot name theme keys: GitHub's own colours, as in the rest of the window. */
-export const SVG_COLORS = { running: '#58a6ff', done: '#3fb950', failed: '#f85149', other: '#d2a8ff', label: '#8d96a0' }
-export const SVG_COLORS_LIGHT: typeof SVG_COLORS = { running: '#0550ae', done: '#187231', failed: '#bf1f2a', other: '#7343c8', label: '#5b636b' }
-
 // ---------------------------------------------------------------- formatting
 
 /** `claude-opus-5-5` → `Opus 5.5`; anything else is shown as given. */

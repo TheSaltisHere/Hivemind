@@ -64,8 +64,6 @@ import {
   normalizeGate,
   normalizeLog,
   noteTool,
-  SVG_COLORS,
-  SVG_COLORS_LIGHT,
   parseConfig,
   prettyModel,
   promptLine,
@@ -1340,38 +1338,6 @@ export const register: Register = (on, options) => {
       )
     }
 
-    // Desktop draws the agents' time axis as SVG under the panels.
-    const svgLanes =
-      e.surface !== 'terminal' && cards.length > 0
-        ? (() => {
-            const { Svg } = $.ui.resolve(e)
-            const svg = mode === 'light' ? SVG_COLORS_LIGHT : SVG_COLORS
-            const rowH = 18
-            const pxW = 520
-            const geo = lanes(cards.slice(-10), now, 100)
-            const rects = cards
-              .slice(-10)
-              .map((c, i) => {
-                const gm = geo[i]
-                const x = 150 + ((gm?.before ?? 0) / 100) * (pxW - 160)
-                const wpx = Math.max(3, ((gm?.bar ?? 1) / 100) * (pxW - 160))
-                const fill = c.status === 'running' ? svg.running : c.status === 'done' ? svg.done : c.status === 'failed' ? svg.failed : svg.other
-                const label = shorten(cardTitle(c), 22).replace(/[<&>]/g, '')
-                return `<text x="4" y="${i * rowH + 13}" font-size="11" fill="${svg.label}">${label}</text><rect x="${x}" y="${i * rowH + 4}" width="${wpx}" height="10" rx="3" fill="${fill}"/>`
-              })
-              .join('')
-            const svgH = Math.min(10, cards.length) * rowH + 4
-            // No width or height on the element: it takes the markup's own width up to the pane's and
-            // scales down to fit a narrow one, rather than running past it at 520 pixels.
-            return (
-              <Svg
-                source={`<svg xmlns="http://www.w3.org/2000/svg" width="${pxW}" height="${svgH}" viewBox="0 0 ${pxW} ${svgH}">${rects}</svg>`}
-                alt={`${cards.length} agents on a time axis`}
-              />
-            )
-          })()
-        : null
-
     // Inline above the prompt (the terminal's main screen), the pane is a summary of at most 8 rows.
     const isMini = layout === 'mini' || (layout === 'auto' && e.props.placement === 'inline')
     if (isMini) {
@@ -1505,7 +1471,6 @@ export const register: Register = (on, options) => {
           </Box>
         ) : null}
         {body}
-        {svgLanes}
       </Box>
     )
   }).catch(async ($, e, next) => {
