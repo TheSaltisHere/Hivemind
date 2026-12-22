@@ -65,9 +65,10 @@ function runText(look: Look, run: Run) {
   )
 }
 
-// The accent red for inline code, as Notion draws it: deepened on a light background to
-// read at 4.5:1 or better on the band (#ededed), lighter on a dark one.
-export const ACCENT_RED = { light: '#b03a2e', dark: '#f85149' } as const
+// The accent red for inline code, as Notion draws it: on a light background the same red as
+// the github skin's light `err`, which reads at 4.5:1 or better on the paper band (#e9dfcc),
+// and lighter on a dark one.
+export const ACCENT_RED = { light: '#bf1f2a', dark: '#f85149' } as const
 
 const accentRed = (palette: Palette): string => (isDarkText(palette.fg) ? ACCENT_RED.light : ACCENT_RED.dark)
 

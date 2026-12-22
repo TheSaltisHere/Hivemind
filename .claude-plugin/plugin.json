@@ -1,7 +1,7 @@
 {
   "name": "hivemind",
   "displayName": "Hivemind",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "description": "GitHub Light or Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
   "author": { "name": "TheSaltisHere" },
   "homepage": "https://github.com/TheSaltisHere/Hivemind",
@@ -80,7 +80,7 @@
     },
     "palette": {
       "title": "Palette",
-      "description": "theme follows your Claude Code theme (light, dark, colour-blind); pastel is fixed colours tuned for dark terminals",
+      "description": "theme uses the chat's GitHub colours on the window this mod paints, and your Claude Code theme (light, dark, colour-blind) in a terminal; pastel is fixed colours tuned for dark terminals",
       "type": "string",
       "options": [
         "theme",

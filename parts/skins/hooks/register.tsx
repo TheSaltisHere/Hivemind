@@ -109,14 +109,20 @@ const NO_STATS: TurnStats = { tools: 0, added: 0, removed: 0 }
 // The surfaces that the window part's colors reach. A terminal keeps its own ground.
 const PAINTED: ReadonlySet<RenderSurface> = new Set<RenderSurface>(['desktop', 'mobile'])
 
+// The skin as this surface draws it: its light variant when the window or the chat is light.
+async function dressed($: EngineInterface, skin: Skin, surface?: RenderSurface): Promise<Skin> {
+  const mode = surface !== undefined && PAINTED.has(surface) ? await read($, windowModeAtom) : null
+  const isLight = mode === null ? await read($, lightAtom) : mode === 'light'
+
+  return forTheme(skin, isLight, mode === 'light')
+}
+
 async function activeSkin($: EngineInterface, surface?: RenderSurface): Promise<Active | null> {
   const prefs = await read($, prefsAtom)
   const custom = await read($, customAtom)
   const skin = resolveSkin(prefs.skin, custom)
-  const mode = surface !== undefined && PAINTED.has(surface) ? await read($, windowModeAtom) : null
-  const isLight = mode === null ? await read($, lightAtom) : mode === 'light'
 
-  return skin === undefined ? null : { prefs, skin: forTheme(skin, isLight), custom }
+  return skin === undefined ? null : { prefs, skin: await dressed($, skin, surface), custom }
 }
 
 // Whether the skin-code mod draws this reply's code in a VS Code theme. False when it is not
@@ -889,10 +895,11 @@ export const register: Register = on => {
       return <ui.Text>Open the skin settings in the terminal or the desktop app.</ui.Text>
     }
 
-    const look = lookOf(ui, { prefs, custom, skin }, e.surface)
+    const look = lookOf(ui, { prefs, custom, skin: await dressed($, skin, e.surface) }, e.surface)
     const state = { prefs, custom }
 
-    return settingsPane(look, ui, { names: skinNames(custom), editing, width: e.props.bodyColumns }, {
+    // The stored colours are what the person edits, so the swatches and the hex label show them, not the light variant.
+    return settingsPane(look, ui, { names: skinNames(custom), editing, width: e.props.bodyColumns, stored: skin.palette }, {
       pick: name => void commit($, { ...state, prefs: { ...prefs, skin: name } }),
       toggle: word => void commit($, { ...state, prefs: { ...prefs, [TOGGLES[word]]: !prefs[TOGGLES[word]] } }),
       calm: () => void commit($, { ...state, prefs: withCalm(prefs, prefs.calm === null) }),
