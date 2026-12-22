@@ -1,9 +1,10 @@
 {
   "name": "hivemind",
-  "version": "1.9.0",
+  "displayName": "Hivemind",
+  "version": "1.9.1",
   "description": "GitHub Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
   "author": { "name": "TheSaltisHere" },
-  "homepage": "https://github.com/TheSaltisHere/hivemind",
+  "homepage": "https://github.com/TheSaltisHere/Hivemind",
   "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {

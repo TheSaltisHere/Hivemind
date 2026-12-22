@@ -21,16 +21,16 @@ The terminal and other systems are not tested.
 At the prompt of a terminal session:
 
 ```
-/plugin install hivemind --marketplace TheSaltisHere/hivemind
+/plugin install hivemind --marketplace TheSaltisHere/Hivemind
 ```
 
 From a shell:
 
 ```
-claude plugin install hivemind --marketplace TheSaltisHere/hivemind
+claude plugin install hivemind --marketplace TheSaltisHere/Hivemind
 ```
 
-In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `TheSaltisHere/hivemind`,
+In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `TheSaltisHere/Hivemind`,
 then Add plugin. Restart the app if the look does not change at once.
 
 To turn it off, disable the plugin. Everything goes back to how it was.
