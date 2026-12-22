@@ -140,3 +140,71 @@ test('a choice made in one session reaches another that is open', async ($, on) 
   await clock.advance(11_000)
   expect(sets.map(set => set.overrideColorScheme)).toEqual(['dark', 'light'])
 })
+
+test('after a reload the window is painted again', async ($, on) => {
+  const { clock, sets } = computer(on, { isLight: false, isPainted: true })
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  // Stands in for a reload by a second start with the state kept: the mod's theme is gone, but `$.state` still says 'dark'.
+  const reloaded = $.session.start(start)
+  await clock.advance(1000)
+  await reloaded
+  expect(sets.map(set => set.overrideColorScheme)).toEqual(['dark', 'dark'])
+
+  await clock.advance(30_000)
+  expect(sets.map(set => set.overrideColorScheme)).toEqual(['dark', 'dark'])
+})
+
+test('pressing the look that is already chosen paints again', async ($, on) => {
+  const { clock, sets } = computer(on, { isLight: false, isPainted: true, saved: 'dark' })
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+  const before = sets.filter(set => set.overrideColorScheme === 'dark').length
+
+  const ui = (await $.ui.mount(PANE)) as unknown as Ui
+  await ui.press({ key: 'look-dark' })
+  expect(sets.filter(set => set.overrideColorScheme === 'dark').length).toBe(before + 1)
+  await ui.unmount()
+})
+
+test('after a clear the window mode is known again', async ($, on) => {
+  const { clock, sets } = computer(on, { isLight: false, isPainted: true, saved: 'light' })
+  // As after /clear: the state of the window mode reads as never written, until it is written again.
+  let cleared = false
+  const writes: unknown[] = []
+  on('state.get', async (_$, e, next) => {
+    const real = await next(e)
+
+    if (cleared && JSON.stringify(e).includes('windowMode')) {
+      return { value: { version: (real as { value?: { version?: unknown } }).value?.version } } as never
+    }
+
+    return real
+  })
+  on('state.set', async (_$, e, next) => {
+    if (cleared && JSON.stringify(e).includes('windowMode')) {
+      writes.push((e as { value?: unknown }).value)
+      cleared = false
+    }
+
+    return next(e)
+  })
+
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+  const before = sets.length
+  cleared = true
+
+  await clock.advance(11_000)
+  expect(writes).toEqual(['light'])
+  expect(await misfits($, 'light')).toEqual([])
+  expect(sets.length).toBe(before + 1)
+  expect(sets.at(-1)?.overrideColorScheme).toBe('light')
+
+  await clock.advance(30_000)
+  expect(sets.length).toBe(before + 1)
+})

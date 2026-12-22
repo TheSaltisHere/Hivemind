@@ -1,4 +1,3 @@
-import { SVG_COLORS, SVG_COLORS_LIGHT } from '../parts/flightdeck/hooks/core'
 import { spinnerColor } from '../parts/skins/hooks/icons'
 import { ACCENT_RED } from '../parts/skins/hooks/prose'
 import github from '../parts/skins/hooks/themes/github'
@@ -23,7 +22,6 @@ const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05)
 
 test('chat, dashboard and window share their colors', () => {
   expect([github.palette.surface, github.palette.muted, github.palette.fg]).toEqual([PANEL, GREY, '#e6edf3'])
-  expect(SVG_COLORS).toEqual({ running: github.palette.web, done: github.palette.ok, failed: github.palette.err, other: github.palette.search, label: GREY })
   expect(ACCENT_RED.dark).toBe(github.palette.err)
 
   for (const mode of ['thinking', 'responding', 'tool-use', 'tool-input', 'requesting'] as const) {
@@ -32,7 +30,7 @@ test('chat, dashboard and window share their colors', () => {
 })
 
 test('every one of them reads well on the window and on its panels', () => {
-  for (const color of [...Object.values(SVG_COLORS), ACCENT_RED.dark, github.palette.fg, github.palette.muted]) {
+  for (const color of [github.palette.web, github.palette.ok, github.palette.err, github.palette.search, ACCENT_RED.dark, github.palette.fg, github.palette.muted]) {
     for (const ground of [GROUND, PANEL, '#191e25']) {
       expect([color, ground, contrast(color, ground) >= 4.5]).toEqual([color, ground, true])
     }
@@ -64,7 +62,6 @@ test('the light half is GitHub Light on paper, and reads well', () => {
   expect(inputs.light['text-git-added']).toBe(pale.ok)
 
   for (const color of [
-    ...Object.values(SVG_COLORS_LIGHT),
     ...['read', 'write', 'run', 'search', 'web', 'mcp', 'other', 'user', 'fg', 'muted', 'ok', 'err', 'warn']
       .map(key => (pale as unknown as Record<string, string>)[key] ?? ''),
   ]) {
