@@ -2,6 +2,7 @@ import { SVG_COLORS } from '../parts/flightdeck/hooks/core'
 import { spinnerColor } from '../parts/skins/hooks/icons'
 import { ACCENT_RED } from '../parts/skins/hooks/prose'
 import github from '../parts/skins/hooks/themes/github'
+import { theme } from '../parts/window/register'
 import { expect, test } from 'claude-code/testing'
 
 const GROUND = '#0a0c10'
@@ -33,6 +34,23 @@ test('every one of them reads well on the window and on its panels', () => {
   for (const color of [...Object.values(SVG_COLORS), ACCENT_RED.dark, github.palette.fg, github.palette.muted]) {
     for (const ground of [GROUND, PANEL, '#191e25']) {
       expect([color, ground, contrast(color, ground) >= 4.5]).toEqual([color, ground, true])
+    }
+  }
+})
+
+test('the window has the same green, red, gold and blue as the chat, and its buttons can be read', () => {
+  const { inputs } = theme as unknown as { inputs: { dark: Record<string, string> } }
+  const color = (name: string) => inputs.dark[name] ?? 'missing'
+  const { ok, err, warn, web } = github.palette
+
+  expect(['text-git-added', 'text-git-removed', 'text-git-modified'].map(color)).toEqual([ok, err, warn])
+  expect(['role-success-400', 'role-danger-400', 'role-warning-300', 'role-accent-300'].map(color)).toEqual([ok, err, warn, web])
+
+  for (const role of ['accent', 'danger', 'success', 'warning', 'pro']) {
+    for (const fill of ['fill', 'fill-hover']) {
+      const seen = contrast(color(`role-${role}-on`), color(`role-${role}-${fill}`))
+
+      expect([role, fill, seen >= 4.4]).toEqual([role, fill, true])
     }
   }
 })

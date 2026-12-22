@@ -4,10 +4,18 @@ import { makeColors } from './make-colors.js'
 
 // GitHub Dark with a slightly darker ground, dark mode only. One solid color sits behind the whole window so the
 // sidebar and the chat match.
-const { theme } = makeColors({
+export const { theme } = makeColors({
   label: 'GitHub Dark',
   only: 'dark',
-  roles: { accent: '#1f6feb' },
+  // GitHub's own shades, the same as in the chat (`parts/skins/hooks/themes/github.ts`). Text in a role's color takes a
+  // lighter stop than its buttons do.
+  roles: {
+    accent: { seed: '#1f6feb', stops: { 300: '#58a6ff', 450: '#1f6feb' } },
+    danger: { seed: '#f85149', stops: { 250: '#ff7b72', 300: '#ff7b72', 400: '#f85149', 450: '#da3633' } },
+    success: { seed: '#3fb950', stops: { 250: '#56d364', 400: '#3fb950', 450: '#238636' } },
+    warning: { seed: '#d29922', stops: { 300: '#d29922' } },
+    pro: { seed: '#a371f7', stops: { 250: '#d2a8ff', 300: '#bc8cff', 400: '#a371f7', 450: '#8957e5' } },
+  },
   dark: {
     gray: {
       anchors: {
@@ -19,6 +27,15 @@ const { theme } = makeColors({
         'text-secondary': '#b7bfc8',
         'text-muted': '#8d96a0',
       },
+    },
+    git: {
+      added: '#3fb950',
+      removed: '#f85149',
+      modified: '#d29922',
+      merged: '#bc8cff',
+      closed: '#ff7b72',
+      conflicting: '#f0883e',
+      draft: '#a2aab4',
     },
   },
 })
