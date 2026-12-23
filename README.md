@@ -21,9 +21,9 @@ Free, for the Claude desktop app. Tested on Mac.
   buttons at the top of the dashboard.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
   and makes code and tables easier to read. `/skin` changes the style, or ask Claude to make you one.
-- **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net and
-  drives a truck for deploys. There are 37 scenes, from training models to security scans and games. Click it for a
-  trick, or pick it up and throw it.
+- **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net,
+  drives a truck for deploys, sweeps up when code is linted, and ties two ropes together in a merge conflict. There are
+  43 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
 
 ![Twelve of the pet's scenes](docs/pet.svg)

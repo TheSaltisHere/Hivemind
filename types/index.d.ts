@@ -229,9 +229,11 @@ export type Work =
   | 'training' | 'evaluating' | 'sorting' | 'chatting' | 'studying' | 'delegating'
   // Work that belongs to one field: security, games, hardware, mobile apps, design, documents, blockchain.
   | 'securing' | 'playing' | 'wiring' | 'launching' | 'designing' | 'publishing' | 'minting'
+  // The upkeep of any project: linting and formatting, removing files, a merge conflict, the chat being compacted.
+  | 'tidying' | 'deleting' | 'untangling' | 'packing'
 
-/** What the pet makes a show of: tests that passed, code that was pushed or committed. */
-export type Win = 'trophy' | 'rocket' | 'commit'
+/** What the pet makes a show of: tests that passed, code that was pushed, committed or merged, and a step that was refused. */
+export type Win = 'trophy' | 'rocket' | 'commit' | 'merged' | 'refused'
 
 /** The newest win of the main session: a count that moves with each one. */
 export type Won = { count: number; win: Win; isComeback?: boolean } // `isComeback`: tests that had failed again and again

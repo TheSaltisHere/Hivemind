@@ -69,7 +69,7 @@ test('at rest it takes a coffee break, and naps in the end', async $ => {
 
   // The breaks are shuffled, so coffee comes at some time before the nap.
   let hadCoffee = false
-  for (let i = 0; i < 117; i += 1) {
+  for (let i = 0; i < 121; i += 1) {
     await ui.advance(4000)
     hadCoffee ||= (await drawn(ui)).includes(COFFEE)
   }
@@ -220,7 +220,7 @@ test('too many quick clicks make it dizzy, and slow ones do not', async $ => {
 test('woken from a nap it is cross, then gets over it', async $ => {
   const PUFF = '#8b949e'
   const ui = (await $.ui.mount(beside(false))) as unknown as Ui
-  await ui.advance(481_000)
+  await ui.advance(496_000)
   expect(await drawn(ui)).toContain(CAP)
   await clickOn(ui)
   await ui.advance(500)
@@ -243,7 +243,7 @@ test('standing still it wears nothing: only its own colors', () => {
 
 test('every scene keeps the pet in it, stays inside its corner and is light to draw', () => {
   const poses = Object.keys(POSES)
-  expect(poses).toHaveLength(47)
+  expect(poses).toHaveLength(53)
 
   for (const pose of poses) {
     for (let tick = 0; tick < 110; tick += 1) {

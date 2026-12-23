@@ -336,6 +336,29 @@ const ACTS: Record<Work, (tick: number, p: Put) => Act> = {
     EDGE), p(-7.6, 1.6, 1, 1, beat(tick, 2) === 0 ? GREEN : DARK)] }),
   minting: (tick, p) => ({ things: [p(-7, 5, 4.4, 4, '#6e40c9'), p(-7, 5, 4.4, 0.6, WHITE), p(-7, Math.min(0.4, -5 + (tick % 20) * 0.5), 4.4, 4, '#238636'),
     p(-7, Math.min(0.4, -5 + (tick % 20) * 0.5), 4.4, 0.6, WHITE), ...(tick % 20 > 11 ? [p(-5.4, 4, 1.2, 1.6, GOLD)] : [])] }),
+  tidying: (tick, p) => {
+    const x = -7 + beat(tick, 2) * 2
+
+    return { things: [p(x + 1.6, -1, 0.8, 7, WOOD), p(x, 6, 4, 3, GOLD), p(x, 5.4, 4, 0.8, BRICK), p(-8.8 + beat(tick, 3), 8, 1, 1, GREY)] }
+  },
+  deleting: (tick, p) => {
+    const part = Math.min(1, (tick % 18) / 10)
+
+    return { things: [...(part < 1 ? [p(-1 - part * 5, 1 + part * 3 - Math.sin(part * Math.PI) * 6, 2, 2, WHITE)] : []), p(-8.6, 4.6, 5.6, 4.4, STEEL), p(-9,
+      4, 6.4, 0.9, GREY),
+      p(-7.4, 5.6, 0.6, 2.8, EDGE), p(-5.2, 5.6, 0.6, 2.8, EDGE)] }
+  },
+  untangling: (tick, p) => {
+    const pull = beat(tick, 3) * 0.8
+
+    return { things: [p(-9, 4 + pull, 9.5, 0.9, RED), p(9.5, 4.8 - pull, 3.5, 0.9, BLUE), p(3.6, 5.4, 2.8, 2, GREEN)] }
+  },
+  packing: (tick, p) => {
+    const tall = Math.max(3, 9 - (tick % 24) * 0.5)
+
+    return { things: [...[0, 1, 2, 3, 4].map(i => p(-8, 9 - (i + 1) * (tall / 5), 6, tall / 5 - 0.2, i % 2 === 0 ? WHITE : GREY)), p(-8.6, 9 - tall - 0.9, 7.4,
+      0.9, WOOD)] }
+  },
 }
 
 // A plus and the digits, 3 wide and 5 high, row by row.

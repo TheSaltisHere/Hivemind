@@ -14,6 +14,7 @@ const WORK: Work[] = [
   'thinking', 'planning', 'reading', 'studying', 'searching', 'browsing', 'typing', 'debugging', 'running', 'testing', 'installing',
   'building', 'reviewing', 'deploying', 'querying', 'asking', 'training', 'evaluating', 'sorting', 'chatting', 'delegating',
   'securing', 'playing', 'wiring', 'launching', 'designing', 'publishing', 'minting',
+  'tidying', 'deleting', 'untangling', 'packing',
 ]
 const FLOOR = STAGE_H
 const WIDTH = 380
@@ -401,8 +402,8 @@ test('on a narrow window the pet carries two of the agents, as before: one body,
 
 test('the timer runs while an agent works or a mate is on the stage, and stops after the last one', () => {
   const none = { crew: { mates: [], more: 0 } } as never
-  const busy = { isWorking: false, helpers: [{ id: 'a', work: 'reading', count: 1, isOver: false }] } as never
-  const quiet = { isWorking: false, helpers: [] } as never
+  const busy = { isWorking: false, doing: { count: 0, work: 'thinking', isOver: true }, helpers: [{ id: 'a', work: 'reading', count: 1, isOver: false }] } as never
+  const quiet = { isWorking: false, doing: { count: 0, work: 'thinking', isOver: true }, helpers: [] } as never
   const onStage = { crew: { mates: [mate('a', 0, 'thinking')], more: 0 } } as never
   expect([
     isAwake(busy, none, false, false),

@@ -1462,9 +1462,171 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       ],
     }
   },
+
+  // The upkeep of any project.
+
+  /** Linting and formatting: it sweeps the box with a broom. */
+  tidying: (tick, at) => {
+    const swing = pick([0, 1.5, 3, 4, 3, 1.5], beat(tick, 2, 6))
+
+    return {
+      dx: -4,
+      arms: [0, 1],
+      gaze: [1.5, 1.5],
+      front: [
+        ...broom(at, 25 + swing),
+        ...[0, 1, 2].map(i => at(35 + ((tick * 0.7 + i * 3) % 8), 18 - ((tick + i * 4) % 8) * 0.7, 1.4, 1.4, i === 1 ? EDGE : GREY)),
+      ],
+    }
+  },
+
+  /** Removing files: it crumples a sheet and throws the ball into the bin. */
+  deleting: (tick, at) => {
+    const round = tick % 28
+    const part = (round - 11) / 8
+    const isThrown = part >= 0
+    const isIn = part > 1
+    const size = Math.max(4, 9 - round * 0.6)
+    const shake = isIn && round < 23 ? beat(tick, 1) : 0
+
+    return {
+      dx: 9,
+      arms: isThrown ? [7, 0] : [1 + beat(tick, 1) * 1.5, -1],
+      gaze: [-1.5, isThrown ? 0 : 1],
+      eyes: isIn ? 'happy' : undefined,
+      front: [
+        ...(isIn
+          ? []
+          : isThrown
+            ? [at(8 - part * 18, 3 + part * 4 - Math.sin(part * Math.PI) * 13, 4, 4, WHITE), at(9 - part * 18, 4.5 + part * 4 - Math.sin(part * Math.PI) * 13,
+              1.5, 1, GREY)]
+            : [at(12 - size, 10 - size / 2, size, size, WHITE), ...(size > 6 ? [at(13 - size, 9, size - 2, 0.8, GREY), at(13 - size, 11, size - 3, 0.8,
+              GREY)] : [at(12.5 - size, 9.5, 2, 0.8, GREY)])]),
+        at(-13 + shake, 9, 12, 11, STEEL),
+        ...[-10.6, -7.6, -4.6].map(x => at(x + shake, 11.5, 1, 7, EDGE)),
+        at(-14 + shake, 7.6, 14, 1.8, GREY),
+      ],
+    }
+  },
+
+  /** A merge conflict: two ropes pull it both ways, until it ties them together. */
+  untangling: (tick, at) => {
+    const round = tick % 60
+    const isTied = round >= 40
+    const pull = isTied ? 0 : Math.sin(round / 2.4) * 4
+    const y = isTied ? 11 : 9.4
+
+    return {
+      dx: pull,
+      arms: isTied ? [-2, -2] : [1, 1],
+      legs: isTied ? [0, 0] : pull > 0 ? [2, 0] : [0, 2],
+      gaze: isTied ? [0, 1.5] : [pull > 0 ? 1.5 : -1.5, 0],
+      eyes: isTied ? 'happy' : beat(tick, 8) === 1 ? 'cross' : 'wide',
+      front: isTied
+        ? [...rope(at, -14, 14, y, RED), ...rope(at, 18, 24, y, BLUE), ...bow(at, 16, y)]
+        : [...rope(at, -14, 15 + pull, y, RED), ...rope(at, 31 + pull, 11 - pull, y, BLUE), at(29 + pull, -1 + (tick % 6), 1.6, 2.2, '#79c0ff')],
+    }
+  },
+
+  /** The chat is compacted: it squashes a tall pile of papers into one small box. */
+  packing: (tick, at) => {
+    const round = tick % 48
+    const press = Math.max(0, Math.min(1, (round - 12) / 12))
+    const isBoxed = round >= 28
+    const thick = 2.4 - press * 1.7
+    const top = 20 - 9 * thick
+
+    return {
+      dx: 9,
+      arms: isBoxed ? [5 + beat(tick, 3) * 2, 7 - beat(tick, 3) * 2] : [10 - top, 0],
+      gaze: [-1.5, isBoxed ? 1.5 : press * 1.5],
+      eyes: isBoxed ? 'happy' : press > 0 && press < 1 ? 'cross' : undefined,
+      front: isBoxed
+        ? [
+          at(-10, 11, 16, 9, WOOD), at(-11, 9.4, 18, 2.6, '#d4a373'), at(-3.4, 9.4, 2.8, 10.6, GOLD),
+          ...(round < 34 ? burst(at, -2, 12, round - 27, GOLD) : []),
+        ]
+        : [
+          ...Array.from({ length: 9 }, (_, i) => at(-12 + pick([0, 1.5, -0.5, 1, 0.5], i) * (1 - press), 20 - (i + 1) * thick, 18, thick - 0.3,
+            i % 2 === 0 ? WHITE : '#c9d1d9')),
+          ...(press < 0.5 ? [1, 3, 5, 7].map(i => at(-9, 20 - i * thick - thick / 2, 9, 0.6, GREY)) : []),
+          at(-13, top - 1.8, 24, 1.8, WOOD),
+        ],
+    }
+  },
+
+  /** A pull request is merged: two paths join, and it plants a flag where they meet. */
+  merged: (tick, at) => {
+    const isPlanted = tick >= 13
+    const drop = Math.max(0, 16 - tick) * 5
+    const flutter = beat(tick, 3)
+
+    return {
+      dx: 10,
+      arms: isPlanted ? [5, 5 + beat(tick, 2) * 3] : [1, 1],
+      gaze: [-1.5, isPlanted ? -1 : 1.5],
+      eyes: tick >= 16 ? 'happy' : undefined,
+      front: [
+        ...Array.from({ length: Math.min(11, tick) }, (_, i) => {
+          const x = -14 + i * 2
+
+          return [at(x, 17.4, 2, 1.6, BLUE), at(x, 7 + Math.max(0, Math.min(10.4, (x + 6) * 1.04)), 2, 2.4, '#a371f7')]
+        }).flat(),
+        ...(tick > 3 ? [at(-11, 5.8, 4, 4, '#a371f7'), at(-10, 6.8, 2, 2, WHITE), at(-11, 16, 4, 4, BLUE), at(-10, 17, 2, 2, WHITE)] : []),
+        ...(isPlanted
+          ? [
+            at(6.4, 14.6, 5.4, 5.4, GREEN),
+            at(8.5, -13 - drop, 1.4, 28, WOOD),
+            at(4.5, -13 - drop, 4, 7, '#a371f7'), at(0.5, -13 - drop + flutter * 0.6, 4, 7, '#a371f7'), at(-3.5, -13 - drop + (1 - flutter) * 0.6, 4, 7,
+              '#a371f7'),
+            ...[[-1.6, 0], [-0.3, 1.3], [1, 0], [2.3, -1.3], [3.6, -2.6]].map(([x = 0, y = 0]) => at(x, -9.6 - drop + y, 1.4, 1.4, WHITE)),
+          ]
+          : []),
+        ...(tick >= 17 && tick < 23 ? burst(at, 9, 15, tick - 16, GOLD) : []),
+      ],
+    }
+  },
+
+  /** A step was refused: hands up, and a step back from the sign. */
+  refused: (tick, at) => {
+    const back = Math.min(9, tick * 1.5)
+
+    return {
+      dx: back,
+      arms: [9, 9],
+      legs: back < 9 ? (beat(tick, 1) === 1 ? [2, 0] : [0, 2]) : [0, 0],
+      gaze: [-1.5, 0],
+      eyes: tick < 14 ? 'wide' : undefined,
+      front: [
+        // Both arms straight up.
+        at(back + 0.5, -6, 4, 6), at(back + 27.5, -6, 4, 6),
+        at(-7.8, 6, 1.6, 14, GREY),
+        at(-10.5, -6, 7, 13, RED), at(-13.5, -3, 13, 7, RED), at(-12, -4.5, 10, 10, RED),
+        at(-11.5, -0.8, 9, 2.6, WHITE),
+        ...(back >= 9 ? [at(36, 1 + (tick % 8) * 0.8, 1.6, 2.4, '#79c0ff')] : []),
+      ],
+    }
+  },
 }
 
 const star = (at: At, x: number, y: number, color: string): Pixel[] => [at(x + 1.2, y, 1.2, 3.6, color), at(x, y + 1.2, 3.6, 1.2, color)]
+
+/** A broom, its brush at x. */
+export const broom = (at: At, x: number): Pixel[] => [
+  at(x + 3, -5, 1.4, 19, WOOD), at(x, 13, 8, 2, '#c4594c'), at(x - 0.5, 15, 9, 5, GOLD), ...[1.5, 4, 6.5].map(dx => at(x + dx, 15.6, 0.6, 4.4, '#bb8009')),
+]
+
+/** A piece of rope, so long, with its strands. */
+export const rope = (at: At, x: number, long: number, y: number, color: string): Pixel[] => [
+  at(x, y, long, 1.6, color),
+  ...Array.from({ length: Math.max(0, Math.floor((long - 1) / 7)) }, (_, i) => at(x + 3 + i * 7, y, 1, 1.6, WHITE)),
+]
+
+/** The knot, with its two loops. */
+export const bow = (at: At, x: number, y: number): Pixel[] => [
+  at(x - 6, y - 2, 5, 4.6, GREEN), at(x + 1, y - 2, 5, 4.6, GREEN), at(x - 4.5, y - 0.8, 2, 2.2, '#238636'), at(x + 2.5, y - 0.8, 2, 2.2, '#238636'),
+  at(x - 1.6, y - 1.2, 3.2, 3.4, '#238636'), at(x - 3.4, y + 2.4, 1.6, 3.6, GREEN), at(x + 1.8, y + 2.4, 1.6, 3.6, GREEN),
+]
 
 /** A firework, drawn from its age in ticks. */
 function burst(at: At, x: number, y: number, age: number, color: string): Pixel[] {
@@ -1782,6 +1944,12 @@ const COSTUMES: Partial<Record<Pose, Dress>> = {
   // A miner's helmet, with its lamp.
   minting: (at, tick) => [
     at(8, -5.4, 16, 1.8, GOLD), at(5, -4, 22, 4.4, GOLD), at(3, 0, 26, 1.3, '#bb8009'), at(7, -4, 5, 3.6, beat(tick, 6) === 0 ? WHITE : '#fff3bf'),
+  ],
+  // A kerchief, for the dust.
+  tidying: at => [
+    at(6, -3.4, 20, 1.6, BLUE), at(4, -2, 24, 3.4, BLUE), at(4, 0.8, 24, 0.7, '#0d419d'),
+    ...[7, 12, 17, 22].map((x, i) => at(x, -2.4 + (i % 2) * 1.4, 1.2, 1.2, WHITE)),
+    at(28, -0.6, 3, 1.6, BLUE), at(29, 1, 2, 2.4, '#0d419d'),
   ],
 }
 

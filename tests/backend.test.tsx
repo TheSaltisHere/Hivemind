@@ -32,9 +32,10 @@ const CASES: Record<string, string[]> = {
     'npx tsx src/index.ts', 'npm run dev', 'go run ./cmd/api', 'cargo run', 'flask run',
     'celery -A app worker -l info', 'npx nodemon index.js', 'rails server', 'java -jar app.jar', 'langgraph dev',
     'fastapi dev main.py', 'redis-server', 'rq worker', 'air', 'php artisan serve', './gradlew bootRun',
-    'mvn spring-boot:run', 'dotnet run', 'ruff check .', 'mypy src', 'ruff format .', 'kill 123', 'lsof -ti :8000',
+    'mvn spring-boot:run', 'dotnet run', 'mypy src', 'kill 123', 'lsof -ti :8000',
     'chmod +x a.sh', 'export A=1', 'pkill -f uvicorn', 'python -c "print(1)"',
   ],
+  tidying: ['ruff check .', 'ruff format .'],
   browsing: [
     'curl -s localhost:8000/health', 'curl -X POST http://localhost:8000/api/login -d "{}"',
     'curl -s https://api.example.com/v1/users | jq .', 'http GET localhost:8000/users',
