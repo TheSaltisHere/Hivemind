@@ -109,8 +109,6 @@ export const COSTUMES: Partial<Record<Pose, Dress>> = {
     at(15.6, 11, 0.8, 5, '#bd561d'),
   ],
 
-  /** The champion: cape and medal. */
-
   /** Back from space: a white suit and a glass helmet. */
   rocket: (at, tick, arms) => [
     ...garment(at, arms, WHITE, '#ffffff', '#aab4c0', 11),

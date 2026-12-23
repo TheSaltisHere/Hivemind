@@ -1,4 +1,4 @@
-// The pet as plain rectangles on a small pixel grid, so one place decides how the pet looks.
+// Puts the pet together from its scene, face and costume, as plain rectangles on a small pixel grid.
 import { BEHIND, COSTUMES } from './costumes'
 import { BLUSH, CLAY, DARK, FLOOR, GRID_H, GRID_W, LEFT, LIGHT, SHADE, WHITE, beat, maker } from './pixels'
 import type { At, Body, Eyes, Pixel, Pose } from './pixels'
