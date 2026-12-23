@@ -6,7 +6,8 @@ export type Rest = 'idle' | 'coffee' | 'football' | 'guitar' | 'nightowl'
 export type Pose = Work | Win | Trick | Rest | 'cheering' | 'worried' | 'asleep' | 'dizzy' | 'grumpy'
 export type Pixel = { x: number; y: number; w: number; h: number; color: string }
 /** `body` and `dress` put another posture and costume in place of the pose's own, for when he is on the move. */
-export type Look = { pose: Pose; tick: number; helpers: number; gaze: number; body?: Body | undefined; dress?: Pose | undefined }
+// `steps` is the little ones' own ticks, which go on when his stand still.
+export type Look = { pose: Pose; tick: number; helpers: number; gaze: number; body?: Body | undefined; dress?: Pose | undefined; steps?: number | undefined }
 
 export const TICK_MS = 125
 export const GRID_W = 56
@@ -62,7 +63,7 @@ export const beat = (tick: number, ticks: number, frames = 2) => Math.floor(tick
 export const maker = (left: number, top: number): At => (x, y, w, h, color = CLAY) => ({ x: left + x, y: top + y, w, h, color })
 
 /** What to draw at a tick, counted from when the pose began. */
-export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose }: Look): Pixel[] {
+export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose, steps }: Look): Pixel[] {
   const own = POSES[pose](tick, maker(LEFT, FLOOR))
   // With a book he walks as he reads; any other posture replaces the scene's.
   const body = posture === undefined ? own : dress === 'reading' ? { ...own, ...posture } : posture
@@ -91,7 +92,7 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose 
     ...behind,
     ...(body.isAway === true ? [] : himself.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
     ...front,
-    ...friends(helpers, tick, at, COSTUMES[dress] === undefined ? 9 : 17),
+    ...friends(helpers, steps ?? tick, at, COSTUMES[dress] === undefined ? 9 : 17),
   ].flatMap(cut)
 }
 

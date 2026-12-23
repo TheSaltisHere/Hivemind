@@ -44,6 +44,13 @@ const callBegins = (id: string, work: Work) => (list: Helper[]): Helper[] =>
 const callEnds = (id: string) => (list: Helper[]): Helper[] =>
   list.map(helper => (helper.id === id && helper.end === undefined ? { ...helper, isOver: true } : helper))
 
+// The agents that have ended stay, so the pet can play their end: the last eight of them; the older ones go.
+const withLastEnded = (list: Helper[]): Helper[] => {
+  const kept = new Set(list.filter(helper => helper.end !== undefined).slice(-8))
+
+  return list.filter(helper => helper.end === undefined || kept.has(helper))
+}
+
 const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
 
 /** An agent that waits, for an approval or for one of its own, is still at work. */
@@ -78,11 +85,11 @@ export const register: Register = on => {
         const other = [...open.values()].at(-1)
 
         if (other === undefined) {
+          // A call of an earlier run says nothing of this one: only the run that owns the calls ends them.
           if (agentCalls.get(agentId) === open) {
             agentCalls.delete(agentId)
+            await alter($, callEnds(agentId))
           }
-
-          await alter($, callEnds(agentId))
         } else if (wasNewest && agentCalls.get(agentId) === open) {
           await alter($, callBegins(agentId, other))
         }
@@ -177,21 +184,16 @@ export const register: Register = on => {
     if (agentId === undefined) {
       // A main turn starts clean: only the helpers that truly still work stay, and no call is left over from before.
       const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id)).catch((): string[] => [])
-      // The ended ones stay, so the pet can play their end: the last eight of them.
-      await alter($, list => {
-        const kept = new Set(list.filter(helper => helper.end !== undefined).slice(-8))
-
-        return list.filter(helper => (helper.end === undefined ? working.includes(helper.id) : kept.has(helper)))
-      })
+      await alter($, list => withLastEnded(list).filter(helper => helper.end !== undefined || working.includes(helper.id)))
       await settle($)
     } else {
-      // The agent's entry comes in place if it is there, else at the end; the ones that have ended go.
+      // The agent's entry is replaced in place if it is there, else it goes at the end; the ended ones stay, as above.
       await alter($, list => {
         const entry: Helper = { id: agentId, work: 'thinking', count: 0, isOver: true }
 
         return list.some(helper => helper.id === agentId)
-          ? list.filter(helper => helper.id === agentId || helper.end === undefined).map(helper => (helper.id === agentId ? entry : helper))
-          : [...list.filter(helper => helper.end === undefined), entry]
+          ? withLastEnded(list.map(helper => (helper.id === agentId ? entry : helper)))
+          : withLastEnded([...list, entry])
       })
     }
 

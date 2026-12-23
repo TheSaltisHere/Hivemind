@@ -2,7 +2,7 @@ import { PITCH, crewPixels, muster, seatsFor } from '../parts/pet/hooks/crew'
 import { isAwake } from '../parts/pet/hooks/pet'
 import { onLight } from '../parts/pet/hooks/daylight'
 import type { Crew, Mate } from '../parts/pet/hooks/crew'
-import { STAGE_H, scene, setOut } from '../parts/pet/hooks/moves'
+import { STAGE_H, STAGE_ROWS, scene, setOut } from '../parts/pet/hooks/moves'
 import { GREEN } from '../parts/pet/hooks/sprite'
 import type { Pixel } from '../parts/pet/hooks/sprite'
 import type { Helper, Work } from '../types'
@@ -501,5 +501,32 @@ test('an agent met in the middle of its work gets a little one too', async ($, o
   await $.tool.call({ tool: 'Read', file_path: '/a', agentId: 'late' } as never)
   await ui.advance(3000)
   expect(await bodiesIn(ui)).toBe(2)
+  await ui.unmount()
+})
+
+test('text beside him takes the seats only after a while, not at every passing line', async ($, on) => {
+  on('turn.start', () => ({ turnId: 't' }) as never)
+  const ui = await $.ui.mount(BESIDE_80) as unknown as {
+    advance: (ms: number) => Promise<void>
+    resize: (size: object) => Promise<void>
+    setBeneath: (shapes: object[]) => Promise<void>
+    unmount: () => Promise<void>
+  }
+  await ui.resize({ columns: 56, rows: Math.ceil(STAGE_ROWS) })
+  for (const id of ['a', 'b', 'c', 'd']) await $.turn.start({ text: id, turnId: id, agentId: id } as never)
+  await ui.advance(4000)
+  const before = await bodiesIn(ui)
+  const text = [{ x: 0, y: 6, columns: 32, rows: 1, kind: 'conversation' }]
+
+  await ui.setBeneath(text)
+  await ui.advance(1000)
+  // The farthest one, about columns 20 to 23, would have run off by now.
+  const isSeated = (await colorsIn(ui, 20, 23)).includes('#d97757')
+  await ui.setBeneath([])
+  await ui.advance(1000)
+  await ui.setBeneath(text)
+  await ui.advance(6000)
+  // Only the nearest seat is clear of this text.
+  expect([before, isSeated, await bodiesIn(ui)]).toEqual([5, true, 2])
   await ui.unmount()
 })

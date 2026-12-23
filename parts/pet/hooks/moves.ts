@@ -545,7 +545,7 @@ function momentOf(going: Going): Moment | undefined {
 }
 
 /** All there is to draw on the stage: the little ones first, behind him and his things. */
-export function scene(going: Going, look: { pose: Pose; tick: number; helpers: number; gaze: number }, crew: Pixel[] = []): Pixel[] {
+export function scene(going: Going, look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined }, crew: Pixel[] = []): Pixel[] {
   const width = going.end + HOME_INSET
   const moment: Partial<Moment> =
     going.hand !== undefined || (going.air !== undefined && going.air.rest === 0)

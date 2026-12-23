@@ -29,6 +29,23 @@ const LEAVING_FOR = 40 // ticks at most before a leaving one is removed anyway
 const GOOD_HOP = [0, 2, 4, 5, 4, 2, 0, 0, 2, 3, 2, 0, 0, 0, 0, 0] // how high the body jumps, tick by tick
 const TALKING: ReadonlySet<Work> = new Set<Work>(['thinking', 'asking', 'chatting'])
 
+/** The seats there are, and for how long the text has asked for another number: less than now, or more. */
+export type Room = { seats: number; less: number; more: number }
+const GIVES_WAY = 12 // ticks the text must be in the way before a seat goes: 1.5 s
+const TAKES_BACK = 24 // ticks it must be clear before a seat comes back: 3 s
+
+/** One tick on. `asked` fit beside the text now; `most` fit in the window at all, and that counts at once. */
+export function settled(room: Room | undefined, asked: number, most: number): Room {
+  if (room === undefined || room.seats > most) {
+    return { seats: Math.min(asked, most), less: 0, more: 0 }
+  }
+
+  const less = asked < room.seats ? room.less + 1 : 0
+  const more = asked > room.seats ? room.more + 1 : 0
+
+  return less >= GIVES_WAY || more >= TAKES_BACK ? { seats: asked, less: 0, more: 0 } : { seats: room.seats, less, more }
+}
+
 type Setting = { home: number; him: number; seats: number; isStill: boolean }
 
 /** Where a seat stands: its left side, from the stage's left edge. */
@@ -178,7 +195,8 @@ export function crewPixels(crew: Crew, tick: number, isStill: boolean, floor: nu
   const pixels = crew.mates.flatMap(mate => pixelsOf(mate, tick, isStill, floor))
   const top = crew.mates.reduce<Mate | undefined>((most, mate) => (most === undefined || mate.seat > most.seat ? mate : most), undefined)
 
-  if (crew.more > 0 && top !== undefined) {
+  // A check or a puff stands where the count would go, so the count waits until it has passed.
+  if (crew.more > 0 && top !== undefined && top.phase !== 'good' && top.phase !== 'bad') {
     const isTalking = top.phase === 'at' && TALKING.has(top.work)
     pixels.push(...written(`+${Math.min(9, crew.more)}`, maker(top.x, floor - 9 - (isTalking ? 11 : 9))))
   }

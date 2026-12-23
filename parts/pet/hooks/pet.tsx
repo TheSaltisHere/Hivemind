@@ -3,8 +3,8 @@ import type { ClientSurface } from 'claude-code'
 import { onLight } from './daylight'
 import type { PetProps, Work } from '../../../types'
 import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnHim, isOnTheMove, scene, setOut } from './moves'
-import { crewPixels, muster, seatsFor } from './crew'
-import type { Crew } from './crew'
+import { crewPixels, muster, seatsFor, settled } from './crew'
+import type { Crew, Room } from './crew'
 import type { Going } from './moves'
 import { PIXEL_H, PIXEL_W, TICK_MS } from './sprite'
 import type { Pose, Rest, Trick } from './sprite'
@@ -14,6 +14,11 @@ const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
 /** Whether the timer goes on: he is in focus or at work, held, or his little ones are. */
 export const isAwake = (props: PetProps, shown: Shown, isFocused: boolean, isHeld: boolean) =>
   isFocused || props.isWorking || isHeld || isCrewing(props, shown)
+
+/** At rest, with nothing new to act out: he stands, sleeps, or is on a break. */
+const isResting = (state: State, props: PetProps) =>
+  (state.pose === 'idle' || state.pose === 'asleep' || state.quiet >= REST_BREAK_EVERY) &&
+  props.won.count === state.seenWon && props.ended.count === state.seenEnd && !(props.doing.work === 'asking' && !props.doing.isOver)
 
 const REACT_FOR = seconds(3)
 const HOLD_WORK_FOR = seconds(1.5) // so a quick tool call can still be seen
@@ -201,7 +206,7 @@ function shuffled(last: number): number[] {
   return deck[0] === last ? [...deck.slice(1), last] : deck
 }
 
-type Shown = State & { going: Going; crew: Crew }
+type Shown = State & { going: Going; crew: Crew; room?: Room | undefined; steps?: number | undefined }
 
 /** The little ones as last drawn; a state saved before they came has none. */
 const crewOf = (shown: Shown): Crew => shown.crew ?? { mates: [], more: 0 }
@@ -240,8 +245,8 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
     surface.every(FRAME_MS, () => {
       const last = surface.state ?? first
 
-      // At rest he keeps still while you are in another window; at work he goes on, as you may be watching.
-      // His little ones go on too while an agent works or one of them is still on the stage.
+      // At rest he keeps still while you are in another window, and his own ticks stop; at work he goes on, as you may be watching.
+      // His little ones go on too while an agent works or one of them is still on the stage, on their own steps.
       if (latest === undefined || !isAwake(latest, last, surface.isWindowFocused, hand !== undefined)) {
         return
       }
@@ -250,7 +255,8 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       isTick = !isTick
       const isClicked = isTick && isPoked
       isPoked = isPoked && !isClicked
-      const next = isTick ? step(last, latest, isClicked) : last
+      const isUnwatched = !(surface.isWindowFocused || latest.isWorking || hand !== undefined)
+      const next = isTick && !(isUnwatched && !isClicked && isResting(last, latest)) ? step(last, latest, isClicked) : last
 
       sinceHand += 1
       if (sinceHand > LET_GO) {
@@ -261,14 +267,16 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       const wide = (surface.columns > 0 ? surface.columns : latest.columns) / PIXEL_W
       const going = go(last.going, { pose: next.pose, props: latest, width: wide, beneath: surface.beneath ?? [], isStill: surface.isMotionReduced, hand })
 
-      // Each tick the little ones take their seats again, as many as the text beside him leaves room for.
+      // Each tick the little ones take their seats again, as many as the text beside him leaves room for; the seats
+      // only give way when the text has been in the way for a while, and come back when it has been clear for a while.
       const low = clearOf(surface.beneath ?? [], wide, false)
+      const room = isTick ? settled(last.room, seatsFor(going.end, low), seatsFor(going.end, clearOf([], wide, false))) : last.room
       const crew = isTick
-        ? muster(crewOf(last), latest.helpers, { home: going.end, him: going.x, seats: seatsFor(going.end, low), isStill: surface.isMotionReduced })
+        ? muster(crewOf(last), latest.helpers, { home: going.end, him: going.x, seats: room?.seats ?? 0, isStill: surface.isMotionReduced })
         : crewOf(last)
 
       if (isTick || isOnTheMove(going) || isOnTheMove(last.going)) {
-        surface.setState({ ...last, ...next, going, crew })
+        surface.setState({ ...last, ...next, going, crew, room, steps: (last.steps ?? 0) + (isTick ? 1 : 0) })
       }
     })
     surface.onPointer(event => {
@@ -294,10 +302,10 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
 
   const { Box } = surface.elements
   // With no seat for them he carries up to two, as before; with seats each little one stands at its own.
-  const seats = seatsFor(state.going.end, clearOf(surface.beneath ?? [], width, false))
+  const seats = state.room?.seats ?? seatsFor(state.going.end, clearOf(surface.beneath ?? [], width, false))
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
-  const crewDrawn = crewPixels(crewOf(state), state.tick, surface.isMotionReduced, STAGE_H)
-  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze }, crewDrawn)
+  const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced, STAGE_H)
+  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps }, crewDrawn)
   const pixels = props.isLight ? onLight(drawn) : drawn
 
   return (

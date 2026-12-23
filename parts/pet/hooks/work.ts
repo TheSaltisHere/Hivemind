@@ -2,7 +2,8 @@
 import type { Win, Work } from '../../../types'
 
 // What may stand in front of the command itself, and says nothing about it.
-const OPTIONS = String.raw`(?:\s+-{1,2}\w[\w-]*(?:=\S+)?)*`
+// A bare `--` ends the options, and is skipped too.
+const OPTIONS = String.raw`(?:\s+-{1,2}\w[\w-]*(?:=\S+)?)*(?:\s+--(?=\s))?`
 const IN_FRONT = [
   String.raw`(?:!|if|then|else|elif|do|while|until|time|exec|command|nohup|env|sudo${OPTIONS}|caffeinate${OPTIONS}|nice(?: -n \S+)?)\s+`,
   String.raw`\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*\s+`,
@@ -65,6 +66,8 @@ function bare(text: string): string[] {
     // A program is known by its own name, wherever it lies.
     rest = rest.replace(/^(?:"([^"\n]*)"|'([^'\n]*)')(?=\s|$)/, (_all, a, b) => String(a ?? b).replace(/^.*\//, ''))
     rest = rest.replace(/^[^\s"'=<>]*\/(?=[^\s/])/, '')
+    // Windows names a program with its extension: `pytest.exe` is `pytest`.
+    rest = rest.replace(/^([\w+-]+)\.(?:exe|cmd|bat)(?=\s|$)/i, '$1')
     rest = rest.replace(/^(?:python[\d.]+|\$\{?\w*py(?:thon)?\w*\}?)(?=\s)/i, 'python')
     rest = rest.replace(/^coverage run(?=\s)/, 'python')
     rest = rest.replace(/^git(?:\s+(?:-[cC]\s+(?:"[^"]*"|'[^']*'|\S+)|--no-pager|--git-dir\S*))+/, 'git')
@@ -127,13 +130,20 @@ const TESTS = either(
   runsTests,
 )
 const LOADS = command(String.raw`k6|locust|artillery|gatling|jmeter|siege|h2load|oha|bombardier|autocannon`)
-const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list\w*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
+const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list[\w-]*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
 const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text)
 const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(text)
 // Set-up and dry runs: they run no test, whatever the words say.
-const SET_UP = /^(?:tap|karma|jasmine|codecept|stryker|wdio|mutmut|vitest|tox) (?:init|config|report|results|show|install|help)(?=\s|$)/
+const SET_UP = /^(?:tap|karma|jasmine|codecept|stryker|wdio|mutmut|vitest|tox) (?:init|config|report|results|show|install|help|stop|list)(?=\s|$)/
 const TESTS_NOTHING = /\s(?:-{1,2}dump-config|-?-dry(?:-?run)?(?:=\S+)?|--build-only|--cmake-only|--without-testing|-help|-showTestPlans)(?=\s|$)/
-const SETUP = either(text => SET_UP.test(text), text => TESTS_NOTHING.test(text), text => /^(?:colcon test-result\b|robot$)/.test(text))
+// A bats count, and a list of tests, run none.
+const SETUP = either(
+  text => SET_UP.test(text),
+  text => TESTS_NOTHING.test(text),
+  text => /^(?:colcon test-result\b|robot$)/.test(text),
+  text => /^bats\b.*\s(?:--count|-c)(?=\s|$)/.test(text),
+  text => /^(?:swift test|(?:cargo )?nextest) list(?=\s|$)/.test(text),
+)
 const isTest: Sign = text => TESTS(text) && !PRETENDS.test(text) && !SETUP(text)
 
 // ImageMagick's convert and identify, only when an image or a PDF is named.
@@ -232,12 +242,17 @@ const COMMANDS: [Sign, Work][] = [
   [command(String.raw`nix-build|R CMD (?:build|INSTALL)|mex|mcc`), 'building'],
 ]
 
+// A script or module that is run: the work, whatever a pipe does after it. Only the program's own file or module counts.
+const SCRIPT_FILE = String.raw`\.(?:py|[cm]?[jt]s|rb|php|pl|jar|lua|scala|R|jl)`
+const SCRIPT_RUN = new RegExp(
+  String.raw`^(?:python|node|ruby|php|perl|java|lua|scala|Rscript|julia)(?:\s+-\S+)*\s+(?:[^\s"'-]\S*${SCRIPT_FILE}(?=\s|$)|"[^"\n]*${SCRIPT_FILE}"|'[^'\n]*${SCRIPT_FILE}')` +
+  String.raw`|^python(?:\s+-(?!m\b)\S+)*\s+-m\s+(?!json\.tool)\S`,
+)
+
 // Commands that come along with nearly any work, so these count only when a line holds none of the above and writes no file.
 const ALONG: [Sign, Work][] = [
   [command(String.raw`${RUN} (?:\S*:)?(?:dev|start|serve|preview)\S*|uvicorn|gunicorn|hypercorn|celery|rq|flask run|fastapi (?:dev|run)|streamlit run|langgraph dev|next (?:dev|start)|vite|http\.server|rails s\w*|jupyter\S*|papermill|marimo|nvidia-smi|nvtop|gpustat|rocm-smi|asitop`), 'running'],
-  [command(String.raw`hardhat node|Rscript|R|julia|matlab|octave|sage|mathematica|wolframscript|stata|sas|spss|ghci|irb|pry|iex`), 'running'],
-  [command(String.raw`scala|lua|perl|php|ruby|java|dart run|deno run|node|python|tauri dev|cargo tauri dev|ionic serve|wails dev|electron|htop`), 'running'],
-  [command(String.raw`top|btop|tmux|watch`), 'running'],
+  [text => SCRIPT_RUN.test(text), 'running'],
   [command(String.raw`git (?:mv|rm|apply|am)|patch`), 'typing'],
   [command('git grep'), 'searching'],
   [command('git|gh|hub|glab|jj|svn|hg|p4|gitk|tig|lazygit|delta|difft'), 'reviewing'],
@@ -254,6 +269,10 @@ const ALONG: [Sign, Work][] = [
   [command('cat|bat|head|tail|less|more|sed|awk|jq|yq|nl|cut|sort|uniq|column|ls|tree|wc|du|df|stat|file|diff|cmp|journalctl'), 'reading'],
   [command(String.raw`strings|hexdump|xxd|od|readelf|otool|plutil|man|tldr|glow|exa|eza|lsd|stern|kubetail|dmesg`), 'reading'],
   [command('touch|mkdir'), 'typing'],
+  // Interpreters and the like: a pipe into one says less than what stands before it.
+  [command(String.raw`hardhat node|Rscript|R|julia|matlab|octave|sage|mathematica|wolframscript|stata|sas|spss|ghci|irb|pry|iex`), 'running'],
+  [command(String.raw`scala|lua|perl|php|ruby|java|dart run|deno run|node|python|tauri dev|cargo tauri dev|ionic serve|wails dev|electron|htop`), 'running'],
+  [command(String.raw`top|btop|tmux|watch`), 'running'],
   // The side tools of security: only when nothing else in the line says more.
   [command('gpg|age|sops|vault|certbot|mkcert|ssh-keygen|keytool|codesign|spctl'), 'securing'],
 ]
@@ -317,8 +336,11 @@ const TOOLS: [RegExp, Work][] = [
   [/screenshot|computer-use/i, 'browsing'],
   [/browser|chrome|playwright|^Web/i, 'browsing'],
   [/deploy/i, 'deploying'],
-  [name('vercel|netlify|cloudflare|kubernetes|terraform|docker|aws|gcp|azure'), 'deploying'],
   [/github|gitlab|pull_request|merge_request|ccd_pr__/i, 'reviewing'],
+  // Documents are looked up whoever's they are, and read, not searched for as code.
+  [/search_\w*doc/i, 'searching'],
+  [/(?:read|get|fetch)_\w*documentation|(?:read|get|fetch)_docs?(?![a-z])/i, 'reading'],
+  [name('vercel|netlify|cloudflare|kubernetes|terraform|docker|aws|gcp|azure'), 'deploying'],
   [/^SendMessage$|(?:send|reply|post|draft)_\w*|_send|_reply/i, 'thinking'],
   [/context7.*docs|_docs?__(?:get|read)|^Skill$/i, 'reading'],
   [/sql|database|migration|list_tables|query_logs|__db_/i, 'querying'],
@@ -338,6 +360,8 @@ const textOf = (call: object, key: string): string => {
 }
 const first = (table: [RegExp, Work][], text: string) => table.find(([about]) => about.test(text))?.[1]
 const firstOf = (table: [Sign, Work][], commands: string[]) => table.find(([fits]) => commands.some(fits))?.[1]
+// A command that only asks for a version: `ffmpeg -version`, with any redirection after it.
+const VERSION = /^\S+\s+(?:-{1,2}version|-V|version)(?:\s+[^\s<>]*[<>]\S*)*$/
 
 const LONG = 8000 // characters: more than anyone needs to tell what a command is about
 
@@ -383,7 +407,9 @@ export function workOf(tool: string, call: object, isBroken = false): Work {
   switch (tool) {
     case 'Bash': {
       const commands = commandsIn(commandOf(tool, call))
-      const work = firstOf(COMMANDS, commands)
+      // Asking for a version says nothing of the work, unless it is all there is.
+      const telling = commands.filter(text => !VERSION.test(text))
+      const work = firstOf(COMMANDS, telling)
 
       if (work !== undefined) {
         return work
@@ -391,7 +417,9 @@ export function workOf(tool: string, call: object, isBroken = false): Work {
 
       const written = writtenBy(ends(textOf(call, 'command')), commands)
 
-      return written === undefined ? (firstOf(ALONG, commands) ?? 'running') : (first(WRITES, written) ?? (isBroken ? 'debugging' : 'typing'))
+      return written === undefined
+        ? (firstOf(ALONG, telling) ?? firstOf([...COMMANDS, ...ALONG], commands) ?? 'running')
+        : (first(WRITES, written) ?? (isBroken ? 'debugging' : 'typing'))
     }
     case 'Edit':
     case 'Write':
@@ -458,7 +486,18 @@ export function draftOf(tool: string, json: string, isBroken = false): Work | un
 type Ran = { deny?: string; isError?: boolean; result?: unknown; text?: string }
 const FAILED = /\b[1-9]\d* (?:fail(?:ed|ures?|ing)?|errors?)\b|\bFAIL(?:ED)?\b|\[rejected\]|^(?:error|fatal):/m
 // Other words that say a run failed, even when a pipe hides its status.
-const FAILED_TOO = [/^not ok /m, /^# fail(?:ed)? [1-9]\d*/mi, /\bfail(?:ures?|ed)?: [1-9]\d*/i, /\[Failed\]/, /\bERROR=[1-9]\d*/, /\b[1-9]\d* control failures?\b/, /Status: [1-9]\d* ERROR/]
+// A TODO or a skipped test is not a failure; a count in a summary is, but a test's own name is not.
+const FAILED_TOO = [
+  /^not ok (?![^\n]*#\s*(?:TODO|SKIP))/mi,
+  /^# fail(?:ed)? [1-9]\d*/mi,
+  /(?:^|[,;|(\/\]:✖✗×-]|\d)[ \t]*(?:(?:tests?|specs?|total|assertions|examples|number of)[ \t]+)?fail(?:ures?|ed)?: +[1-9]\d*/mi,
+  /^[ \t]*\[Failed\]/m,
+  /\bERROR=[1-9]\d*/,
+  /\b[1-9]\d* control failures?\b/,
+  /Status: [1-9]\d* ERROR/,
+  // colcon's summary names the packages that had test failures.
+  /\bhad test failures?\b|\[ with test failures \]/,
+]
 const failed = (text: string) => FAILED.test(text) || FAILED_TOO.some(words => words.test(text))
 // It went well, but nothing was done.
 const NO_TESTS = /no tests? (?:ran|found|to run)|collected 0 items|\bRan 0 tests/i
