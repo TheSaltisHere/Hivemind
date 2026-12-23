@@ -1,4 +1,4 @@
-// The little ones: each running agent has one at its own seat beside him, acting out what that agent is doing.
+// The little ones: each running agent has one at its own seat beside the pet, acting out what that agent is doing.
 import type { Helper, Work } from '../../../types'
 import { BLUE, BRICK, CLAY, DARK, EDGE, GOLD, GREEN, GREY, RED, STEEL, WHITE, WOOD, beat, little, maker, pick } from './sprite'
 import type { Pixel } from './sprite'
@@ -18,12 +18,12 @@ export type Crew = { mates: Mate[]; more: number }
 
 export const SEATS = 4
 export const PITCH = 24
-export const INSET = 28 // from his corner to the first seat
+export const INSET = 28 // from the pet's corner to the first seat
 const RUN = 6 // pixels a tick
 const HOLD = 16 // ticks an act stays: 2 s
 const THINKING_GIVES_WAY = 4 // ticks; thinking gives way to anything else sooner
 const BODY_REACH = 9 // a prop reaches this far to the left of the body
-const BESIDE = 11 // where a new one appears: just right of his left side
+const BESIDE = 11 // where a new one appears: just right of the pet's left side
 const DONE_FOR = 16 // ticks the check or the droop stays
 const LEAVING_FOR = 40 // ticks at most before a leaving one is removed anyway
 const GOOD_HOP = [0, 2, 4, 5, 4, 2, 0, 0, 2, 3, 2, 0, 0, 0, 0, 0] // how high the body jumps, tick by tick
@@ -46,7 +46,7 @@ export function settled(room: Room | undefined, asked: number, most: number): Ro
   return less >= GIVES_WAY || more >= TAKES_BACK ? { seats: asked, less: 0, more: 0 } : { seats: room.seats, less, more }
 }
 
-type Setting = { home: number; him: number; seats: number; isStill: boolean }
+type Setting = { home: number; pet: number; seats: number; isStill: boolean }
 
 /** Where a seat stands: its left side, from the stage's left edge. */
 const seatX = (n: number, home: number) => home - INSET - n * PITCH
@@ -54,7 +54,7 @@ const seatX = (n: number, home: number) => home - INSET - n * PITCH
 /** Towards a place by one tick's run, and there. */
 const nearer = (from: number, to: number) => from + Math.max(-RUN, Math.min(RUN, to - from))
 
-/** How many seats fit between his corner and the text: each one's prop must clear it. */
+/** How many seats fit between the pet's corner and the text: each one's prop must clear it. */
 export function seatsFor(home: number, low: number): number {
   let n = 0
   while (n < SEATS && seatX(n, home) - BODY_REACH >= low) n += 1
@@ -96,18 +96,18 @@ export function muster(crew: Crew, helpers: Helper[], setting: Setting): Crew {
   return JSON.stringify(next) === JSON.stringify(crew) ? crew : next
 }
 
-/** A new one: it runs out from him to its seat, or stands there at once when he is still. */
-function arrive(helper: Helper, n: number, { home, him, isStill }: Setting): Mate {
+/** A new one: it runs out from the pet to its seat, or stands there at once when the pet is still. */
+function arrive(helper: Helper, n: number, { home, pet, isStill }: Setting): Mate {
   const seat = seatX(n, home)
 
   return isStill
     ? { id: helper.id, seat: n, x: seat, work: helper.work, since: 0, phase: 'at', tick: 0, seen: helper.count, held: 0 }
-    : { id: helper.id, seat: n, x: him + BESIDE, work: helper.work, since: 0, phase: 'in', tick: 0, seen: helper.count, held: 0 }
+    : { id: helper.id, seat: n, x: pet + BESIDE, work: helper.work, since: 0, phase: 'in', tick: 0, seen: helper.count, held: 0 }
 }
 
 /** One tick of a mate that was on the stage already. Undefined once it is gone. */
 function advance(was: Mate, helper: Helper | undefined, setting: Setting): Mate | undefined {
-  const { home, him, seats, isStill } = setting
+  const { home, pet, seats, isStill } = setting
   // A mate saved before the last two fields came has none: it takes the agent's newest call.
   // Where the window has narrowed past it, it comes back to its side at once.
   let mate: Mate = { ...was, x: Math.min(was.x, home + BESIDE), seen: was.seen ?? 0, held: was.held ?? 0 }
@@ -119,10 +119,10 @@ function advance(was: Mate, helper: Helper | undefined, setting: Setting): Mate 
   }
 
   if (mate.phase === 'off') {
-    const there = nearer(mate.x, him + BESIDE)
+    const there = nearer(mate.x, pet + BESIDE)
     const tick = mate.tick + 1
 
-    return isStill || there === him + BESIDE || tick >= LEAVING_FOR ? undefined : { ...mate, x: there, tick }
+    return isStill || there === pet + BESIDE || tick >= LEAVING_FOR ? undefined : { ...mate, x: there, tick }
   }
 
   // Gone from the list while it was at work, or its seat taken away: it leaves at once.
@@ -204,7 +204,7 @@ export function crewPixels(crew: Crew, tick: number, isStill: boolean, floor: nu
   return pixels.flatMap(pixel => onStage(pixel, floor))
 }
 
-/** Where a part of him moves to: his body raised or moved aside; the props stay where the act puts them. */
+/** Where a part of a little one moves to: its body raised or moved aside; the props stay where the act puts them. */
 const moved = (put: Put, dx: number, dy: number): Put => (x, y, w, h, color) => put(x + dx, y + dy, w, h, color)
 
 function pixelsOf(mate: Mate, tick: number, isStill: boolean, floor: number): Pixel[] {

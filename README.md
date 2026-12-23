@@ -3,16 +3,16 @@
 A mod for Claude Code: a small pixel pet that acts out what Claude is doing, a live agent dashboard, and a
 GitHub look, light or dark, for the window and the chat.
 
-![The pet at work: he jumps hurdles for tests, hunts a bug, drives a deploy truck, skates, builds stairs, trains a model, works in eight fields, gets four helpers, scores a goal and is thrown; then light mode, the dashboard and the address of this page](docs/demo.gif)
+![The pet at work: it jumps hurdles for tests, hunts a bug, drives a deploy truck, skates, builds stairs, trains a model, works in eight fields, gets four helpers, scores a goal and is thrown; then light mode, the dashboard and the address of this page](docs/demo.gif)
 
 ![Twelve of the pet's scenes](docs/pet.svg)
 
 ## What you get
 
-- **The pet** stands on the message box. He tells kinds of commands apart, so tests, deploys, model training and
+- **The pet** stands on the message box. It tells kinds of commands apart, so tests, deploys, model training and
   database work each get their own scene. So do security scans, games, hardware, mobile apps, design, documents and
-  blockchain. In 13 kinds of work he also moves along the box: he jumps hurdles for tests, chases bugs with a net,
-  drives a truck for deploys. Click him for a trick, or pick him up and throw him. Up to four running
+  blockchain. In 13 kinds of work the pet also moves along the box: it jumps hurdles for tests, chases bugs with
+  a net, drives a truck for deploys. Click the pet for a trick, or pick it up and throw it. Up to four running
   agents each get a little helper of their own, which acts out what that agent is doing; more show as a count.
 - **The dashboard** shows your session and its agents. It opens when a session starts; `/hivemind` opens it again.
 - **The look**: GitHub Light on warm paper, or GitHub Dark, for the window, and a GitHub style for the chat. The
@@ -27,8 +27,8 @@ GitHub look, light or dark, for the window and the chat.
 
 *A simplified drawing of the dashboard, with example data.*
 
-**The pet needs the Claude desktop app:** he appears in its Code tab, not in a terminal. Hivemind was made for the
-desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal, and
+**The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made for
+the desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal, and
 nothing is tested on Windows or Linux.
 
 ## Install
@@ -151,8 +151,8 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 | Part | What is in it |
 | --- | --- |
 | `parts/pet/hooks/work.ts` | which command or tool brings which scene |
-| `parts/pet/hooks/sprite.ts` | how he looks in each scene |
-| `parts/pet/hooks/moves.ts` | how he gets about on the message box |
+| `parts/pet/hooks/sprite.ts` | how the pet looks in each scene |
+| `parts/pet/hooks/moves.ts` | how the pet gets about on the message box |
 | `parts/pet/hooks/crew.ts` | the little helpers of the running agents |
 | `parts/window/register.tsx` | the window's colors |
 | `parts/skins` | the chat style |

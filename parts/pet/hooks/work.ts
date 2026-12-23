@@ -1,4 +1,4 @@
-// What a tool call is about, so that he can act it out.
+// What a tool call is about, so that the pet can act it out.
 import type { Win, Work } from '../../../types'
 
 // What may stand in front of the command itself, and says nothing about it.
@@ -277,7 +277,7 @@ const ALONG: [Sign, Work][] = [
   [command('gpg|age|sops|vault|certbot|mkcert|ssh-keygen|keytool|codesign|spctl'), 'securing'],
 ]
 
-// Files he knows, by their names: when written, and when only read.
+// Files the pet knows, by their names: when written, and when only read.
 // Data a script reads, or writes: tables, arrays, genomes, maps.
 const DATA = /\.(?:csv|tsv|jsonl|parquet|feather|arrow|avro|orc|xlsx?|h5|hdf5|npy|npz|ndjson|geojson|fasta|fastq|vcf|bed)$/i
 const WRITES: [RegExp, Work][] = [
@@ -400,7 +400,7 @@ export function commandOf(tool: string, call: object): string {
   return ends(lines.join('\n'))
 }
 
-/** What he does while a tool runs. After a failure, going through the code is debugging. */
+/** What the pet does while a tool runs. After a failure, going through the code is debugging. */
 export function workOf(tool: string, call: object, isBroken = false): Work {
   const file = textOf(call, 'file_path') || textOf(call, 'notebook_path')
 

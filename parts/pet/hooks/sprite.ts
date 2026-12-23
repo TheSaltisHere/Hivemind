@@ -1,12 +1,12 @@
-// The pet as plain rectangles on a small pixel grid, so one place decides how he looks.
+// The pet as plain rectangles on a small pixel grid, so one place decides how the pet looks.
 import type { Win, Work } from '../../../types'
 
 export type Trick = 'hop' | 'love' | 'wave' | 'dance' | 'backflip' | 'magic'
 export type Rest = 'idle' | 'coffee' | 'football' | 'guitar' | 'nightowl'
 export type Pose = Work | Win | Trick | Rest | 'cheering' | 'worried' | 'asleep' | 'dizzy' | 'grumpy'
 export type Pixel = { x: number; y: number; w: number; h: number; color: string }
-/** `body` and `dress` put another posture and costume in place of the pose's own, for when he is on the move. */
-// `steps` is the little ones' own ticks, which go on when his stand still.
+/** `body` and `dress` put another posture and costume in place of the pose's own, for when the pet is on the move. */
+// `steps` is the little ones' own ticks, which go on when the pet's own stand still.
 export type Look = { pose: Pose; tick: number; helpers: number; gaze: number; body?: Body | undefined; dress?: Pose | undefined; steps?: number | undefined }
 
 export const TICK_MS = 125
@@ -42,15 +42,15 @@ const HOP = [0, 3, 6, 8, 8, 6, 3, 0]
 type At = (x: number, y: number, w: number, h: number, color?: string) => Pixel
 type Eyes = 'open' | 'shut' | 'happy' | 'wide' | 'cross' | 'swirl' | 'swirlBack'
 
-/** Everything a pose changes about him; what it leaves out is him standing still. */
+/** Everything a pose changes about the pet; what it leaves out is the pet standing still. */
 export type Body = {
   dx?: number
   lift?: number
   sink?: number
-  arms?: [number, number] // how far each hand is raised from his side
+  arms?: [number, number] // how far each hand is raised from its side
   legs?: [number, number] // how far each pair of feet is off the floor
   turn?: number // quarter turns, counted backwards
-  isAway?: boolean // not to be seen himself
+  isAway?: boolean // not to be seen itself
   eyes?: Eyes | undefined
   gaze?: [number, number]
   behind?: Pixel[]
@@ -65,7 +65,7 @@ export const maker = (left: number, top: number): At => (x, y, w, h, color = CLA
 /** What to draw at a tick, counted from when the pose began. */
 export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose, steps }: Look): Pixel[] {
   const own = POSES[pose](tick, maker(LEFT, FLOOR))
-  // With a book he walks as he reads; any other posture replaces the scene's.
+  // With a book it walks as it reads; any other posture replaces the scene's.
   const body = posture === undefined ? own : dress === 'reading' ? { ...own, ...posture } : posture
   const { dx = 0, lift = 0, sink = 0, arms = [0, 0], legs = [0, 0], turn = 0, behind = [], front = [] } = body
   const at = maker(LEFT + dx, FLOOR - lift + sink)
@@ -73,7 +73,7 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
   const eyes = body.eyes ?? (isBlinking ? 'shut' : 'open')
   const [gazeX, gazeY] = body.gaze ?? [gaze, 0]
 
-  const himself = [
+  const figure = [
     ...(BEHIND[dress]?.(at, tick, arms) ?? []),
     ...[6, 10].map(x => at(x, 15, 2, 5 - legs[0] - sink, SHADE)),
     ...[20, 24].map(x => at(x, 15, 2, 5 - legs[1] - sink, SHADE)),
@@ -90,7 +90,7 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
 
   return [
     ...behind,
-    ...(body.isAway === true ? [] : himself.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
+    ...(body.isAway === true ? [] : figure.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
     ...front,
     ...friends(helpers, steps ?? tick, at, COSTUMES[dress] === undefined ? 9 : 17),
   ].flatMap(cut)
@@ -161,7 +161,7 @@ function face(eyes: Eyes, x: number, y: number, at: At): Pixel[] {
   })
 }
 
-/** Little ones for the helper agents at work: one at his side, one on his head. */
+/** Little ones for the helper agents at work: one at the pet's side, one on its head. */
 function friends(count: number, tick: number, at: At, above: number): Pixel[] {
   const spots = [
     maker(0, GRID_H - 9 - beat(tick, 3)),
@@ -282,7 +282,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         at(5, 10, 22, 9, STEEL),
         at(5, 10, 22, 0.8, GREY),
         at(3, 19, 26, 1, GREY),
-        // On the lid, what he is at: </>
+        // On the lid, what the pet is at: </>
         ...[0, 1, 2, 3, 4].flatMap(i => [
           at(10 - (2 - Math.abs(2 - i)) * 1.2, 11.8 + i * 1.2, 1.5, 1.2, GREEN),
           at(16.9 - i * 0.7, 11.8 + i * 1.2, 1.4, 1.2, WHITE),
@@ -344,7 +344,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }),
   }),
 
-  /** It is on fire. He is on it. */
+  /** It is on fire. The pet is on it. */
   worried: (tick, at) => {
     const size = Math.max(0.5, 1.15 - tick / 40)
 
@@ -429,7 +429,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         at(11.2, 14, 10.6, 4.8, brew),
         at(12, 15, 1.2, 3, WHITE),
         ...[0, 1, 2, 3].map(i => at(14 + ((i * 7 + tick) % 4), 5 - ((tick * 0.8 + i * 6) % 24), 1 + (i % 2), 1 + (i % 2), brew)),
-        // The tube in his other hand.
+        // The tube in its other hand.
         at(30.5, 0 - beat(tick, 4), 3, 8, STEEL),
         at(31, 3 - beat(tick, 4), 2, 4.5, RED),
       ],
@@ -493,7 +493,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
   /** Tests passed: the cup goes up, with fireworks. */
   trophy: (tick, at) => {
     const lift = pick([0, 2, 4, 5, 4, 2, 0, 0], tick)
-    // He brings the cup up, then jumps with it.
+    // It brings the cup up, then jumps with it.
     const foot = 0 - lift + Math.max(0, 6 - tick * 2)
     const dark = '#bb8009'
     const shine = 10 + ((tick * 1.5) % 18)
@@ -519,7 +519,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         at(13.8, foot - 12.8, 1.4, 1.2, WHITE),
         at(13.8, foot - 9.4, 4.2, 1.2, WHITE),
         ...(shine < 20 ? [at(shine, foot - 15, 1, 7, '#ffe9a8')] : []),
-        // A little confetti, to his sides only.
+        // A little confetti, to its sides only.
         ...Array.from({ length: 8 }, (_, i) => {
           const fall = (tick * (0.7 + (i % 3) * 0.2) + i * 9) % 36
 
@@ -529,7 +529,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** Code pushed: up he goes, and back down by parachute. */
+  /** Code pushed: up it goes, and back down by parachute. */
   rocket: (tick, at) => {
     if (tick < 28) {
       const flown = Math.max(0, tick - 9)
@@ -586,7 +586,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  // When he is clicked.
+  // When the pet is clicked.
 
   /** One full turn through the air, then ta-da. */
   backflip: tick => {
@@ -664,7 +664,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     ],
   }),
 
-  // With time on his hands.
+  // With time on its hands.
 
   guitar: (tick, at) => {
     const strum = beat(tick, 2)
@@ -689,7 +689,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  // His person's own habits and hobbies.
+  // Its person's own habits and hobbies.
 
   /** Keep-ups, then a shot into the net. */
   football: (tick, at) => {
@@ -945,7 +945,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** Work handed out: he conducts, the little ones play along. */
+  /** Work handed out: it conducts, the little ones play along. */
   delegating: (tick, at) => {
     const side = beat(tick, 4)
     const up = side === 0 ? 7 : 2
@@ -1017,7 +1017,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** Something broke, and he is after it: a bug in the code, a mallet in his hand. */
+  /** Something broke, and the pet is after it: a bug in the code, a mallet in its hand. */
   debugging: (tick, at) => {
     const round = tick % 32
     const isHit = round >= 22
@@ -1067,7 +1067,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** A release: the ship leaves with him at the wheel. */
+  /** A release: the ship leaves with the pet at the wheel. */
   deploying: (tick, at) => {
     const rock = Math.sin(tick / 4)
 
@@ -1100,7 +1100,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** A database: he pulls a row out of the stack. */
+  /** A database: it pulls a row out of the stack. */
   querying: (tick, at) => {
     const round = tick % 36
     const shelf = Math.floor(tick / 36) % 3
@@ -1162,7 +1162,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** He needs an answer from you: he waves, and asks. */
+  /** It needs an answer from you: it waves, and asks. */
   asking: (tick, at) => {
     const y = -22 + pick([0, 0.6, 1.2, 0.6], beat(tick, 2, 4))
 
@@ -1250,7 +1250,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** Games: he plays what was built, on a screen of his own. */
+  /** Games: it plays what was built, on a screen of its own. */
   playing: (tick, at) => {
     const round = tick % 24
     const jump = pick([0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 6, 6, 5, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0], round)
@@ -1279,7 +1279,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
         at(-7, 2, 9, 2, ASH),
         at(-11, 4, 17, 15, WOOD),
         at(-11, 4, 17, 0.8, '#d4a373'),
-        // The pad in his hands.
+        // The pad in its hands.
         at(19, 9.5, 18, 6, COAL),
         at(18, 11, 20, 4, COAL),
         at(21, 12, 3.6, 1.2, SNOW),
@@ -1290,7 +1290,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
-  /** Hardware: he solders a board, and its lights come on one by one. */
+  /** Hardware: it solders a board, and its lights come on one by one. */
   wiring: (tick, at) => {
     const round = tick % 60
     const lit = Math.min(5, Math.floor(round / 10))
@@ -1501,7 +1501,7 @@ const rabbit = (at: At, x: number, y: number, tick: number): Pixel[] => [
   at(x + 4.2, y + 4.5, 1.6, 1, BLUSH),
 ]
 
-// ---- What he wears for it. He is the same underneath; nothing here is drawn when he just stands there.
+// ---- What the pet wears for the work. The pet is the same underneath; nothing here is drawn when it just stands there.
 
 const BLACK = '#161a20'
 const COAL = '#2b313b'
@@ -1512,7 +1512,7 @@ const TAN = '#c8a27a'
 
 type Dress = (at: At, tick: number, arms: [number, number]) => Pixel[]
 
-/** A garment: his lower half and both sleeves, lit at the top, darker at the hem. */
+/** A garment: the pet's lower half and both sleeves, lit at the top, darker at the hem. */
 const garment = (at: At, [left, right]: [number, number], color: string, light: string, dark: string, top = 11.5): Pixel[] => [
   at(2, 8 - left, 3, 4, color),
   at(2, 8 - left, 3, 0.6, light),
@@ -1725,7 +1725,7 @@ const COSTUMES: Partial<Record<Pose, Dress>> = {
     ]
   },
 
-  /** The ninja, all but his eyes. */
+  /** The ninja, all but its eyes. */
   backflip: (at, tick, arms) => [
     ...garment(at, arms, BLACK, COAL, '#05070a', 9.4),
     at(4, 0, 24, 2.8, BLACK),

@@ -11,7 +11,7 @@ const BOOK = '#1158c7'
 const json = (call: object) => JSON.stringify(call)
 const cut = (call: object, length: number) => json(call).slice(0, length)
 
-test('he knows a call from its beginning', () => {
+test('the pet knows a call from its beginning', () => {
   const script = { command: "cd app && python3 - <<'EOF'\nimport os\n" + 'x = 1\n'.repeat(50) + 'EOF' }
   const drafts: [string, string, string | undefined][] = [
     ['Write', '', 'typing'],
@@ -35,7 +35,7 @@ const tool = (name: string) => ({ kind: 'tool', index: 1, id: 'c1', name, ref: 2
 const input = (text: string, ref: number) => ({ kind: 'input', index: 1, json: text, ref })
 const RESULT = { turnId: 't', index: 0, answer: 'hi', toolUses: [], stopReason: 'tool_use', usage: null }
 
-test('he puts the beanie on while the code is being written, and passes every piece on', async ($, on) => {
+test('it puts the beanie on while the code is being written, and passes every piece on', async ($, on) => {
   const PIECES = [
     { kind: 'text', index: 0, text: 'hi', ref: 1 }, tool('Write'), input('{"file_path":"/a/b.py",', 3),
     input('"content":"' + 'x'.repeat(9000), 4), input('"}', 5),
@@ -55,7 +55,7 @@ test('he puts the beanie on while the code is being written, and passes every pi
   got.push((await stream.next()).value, (await stream.next()).value)
   await ui.advance(500)
   expect(await drawn(ui)).toContain(BEANIE)
-  // Long after a tool call's own moment would be over, he still writes.
+  // Long after a tool call's own moment would be over, it still writes.
   await ui.advance(12_000)
   expect(await drawn(ui)).toContain(BEANIE)
 
@@ -68,7 +68,7 @@ test('he puts the beanie on while the code is being written, and passes every pi
   await ui.unmount()
 })
 
-test('a reply that breaks off leaves him thinking, and a helper’s writing is not his', async ($, on) => {
+test('a reply that breaks off leaves the pet thinking, and a helper’s writing is not the pet’s', async ($, on) => {
   on('turn.step', async function* () {
     yield tool('Read') as never
     throw new Error('cut')

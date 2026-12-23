@@ -17,7 +17,7 @@ const CAP = '#58a6ff'
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
 const drawn = async (ui: unknown) => JSON.stringify(await (ui as Ui).findAll({ type: 'Box', in: 'pet' }))
 
-test('he acts out the tool in use, then goes back to thinking', async ($, on) => {
+test('it acts out the tool in use, then goes back to thinking', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }) as never)
   const ui = (await $.ui.mount(beside(true))) as unknown as Ui
 
@@ -33,7 +33,7 @@ test('he acts out the tool in use, then goes back to thinking', async ($, on) =>
   await ui.unmount()
 })
 
-test('a tool call passes through him unchanged', async ($, on) => {
+test('a tool call passes through the pet unchanged', async ($, on) => {
   let seen = ''
   on('tool.call', (_$, e) => {
     seen = (e as { command?: string }).command ?? ''
@@ -62,7 +62,7 @@ test('a little one shows up for each helper, and leaves when it ends', async ($,
   await ui.unmount()
 })
 
-test('at rest he takes a coffee break, and naps in the end', async $ => {
+test('at rest it takes a coffee break, and naps in the end', async $ => {
   const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   await ui.advance(10_000)
   expect((await drawn(ui)).includes(COFFEE)).toBe(false)
@@ -80,7 +80,7 @@ test('at rest he takes a coffee break, and naps in the end', async $ => {
   await ui.unmount()
 })
 
-test('he worries when a turn fails, and not when it is stopped', async ($, on) => {
+test('the pet worries when a turn fails, and not when the turn is stopped', async ($, on) => {
   on('turn.complete', () => ({ text: '' }))
   const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   const end = (reason: string) => $.turn.complete({ reason, text: '', turnId: 't' } as never)
@@ -119,7 +119,7 @@ const CARTON = '#582f0e'
 const GOGGLES = '#6e7681'
 
 type Pointer = { pointer: (e: object) => Promise<void> }
-// In his corner, at the right end of the stage.
+// In the pet's corner, at the right end of the stage.
 const clickOn = async (ui: unknown) => {
   await (ui as Pointer).pointer({ type: 'down', x: 49, y: 5, button: 'left' })
   await (ui as Pointer).pointer({ type: 'up', x: 49, y: 5, button: 'left' })
@@ -172,7 +172,7 @@ test('the end of the turn does not cut a show short', async ($, on) => {
   await ui.unmount()
 })
 
-test('he has a scene for tests, for installs, and for a command that takes long', async ($, on) => {
+test('it has a scene for tests, for installs, and for a command that takes long', async ($, on) => {
   const ends: (() => void)[] = []
   on('tool.call', () => new Promise(resolve => ends.push(() => resolve({ result: 'ok' } as never))) as never)
 
@@ -192,7 +192,7 @@ test('he has a scene for tests, for installs, and for a command that takes long'
   }
 })
 
-test('too many quick clicks make him dizzy, and slow ones do not', async $ => {
+test('too many quick clicks make it dizzy, and slow ones do not', async $ => {
   const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   const faces = async () => JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
 
@@ -217,7 +217,7 @@ test('too many quick clicks make him dizzy, and slow ones do not', async $ => {
   await slow.unmount()
 })
 
-test('woken from a nap he is cross, then gets over it', async $ => {
+test('woken from a nap it is cross, then gets over it', async $ => {
   const PUFF = '#8b949e'
   const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   await ui.advance(481_000)
@@ -233,7 +233,7 @@ test('woken from a nap he is cross, then gets over it', async $ => {
 
 const PLAIN = ['#d97757', '#e58c6e', '#bf6243', '#ea9a86', '#0a0c10', '#e6edf3']
 
-test('standing still he wears nothing: only his own colors', () => {
+test('standing still it wears nothing: only its own colors', () => {
   for (let tick = 0; tick < 40; tick += 1) {
     for (const { color } of sprite({ pose: 'idle', tick, helpers: 0, gaze: 0 })) {
       expect(PLAIN).toContain(color)
@@ -241,7 +241,7 @@ test('standing still he wears nothing: only his own colors', () => {
   }
 })
 
-test('every scene keeps him in it, stays inside his corner and is light to draw', () => {
+test('every scene keeps the pet in it, stays inside its corner and is light to draw', () => {
   const poses = Object.keys(POSES)
   expect(poses).toHaveLength(47)
 
@@ -258,11 +258,11 @@ test('every scene keeps him in it, stays inside his corner and is light to draw'
   expect(COLUMNS).toBe(14)
 })
 
-test('the busiest scenes leave him as he is, without a costume', () => {
+test('the busiest scenes leave the pet as it is, without a costume', () => {
   for (const pose of ['thinking', 'reading', 'running', 'training', 'reviewing', 'planning'] as const) {
     const top = Math.min(...sprite({ pose, tick: 0, helpers: 0, gaze: 0 }).filter(p => p.color === '#e58c6e').map(p => p.y))
-    const himself = sprite({ pose, tick: 0, helpers: 0, gaze: 0 }).filter(p => p.color === '#d97757' && p.w === 24)
-    expect(himself).toHaveLength(1)
-    expect(himself[0]?.y).toBe(top)
+    const figure = sprite({ pose, tick: 0, helpers: 0, gaze: 0 }).filter(p => p.color === '#d97757' && p.w === 24)
+    expect(figure).toHaveLength(1)
+    expect(figure[0]?.y).toBe(top)
   }
 })

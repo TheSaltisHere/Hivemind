@@ -18,7 +18,7 @@ const until = async (ui: Ui, isSo: () => boolean) => {
   expect(isSo()).toBe(true)
 }
 
-test('two calls at once: when the newer ends he goes back to the one still running', async ($, on) => {
+test('two calls at once: when the newer ends the pet goes back to the one still running', async ($, on) => {
   const ends: Record<string, () => void> = {}
   on('tool.call', (_$, e) => new Promise(done => (ends[e.tool] = () => done({ result: 'ok' } as never))))
   const ui = (await $.ui.mount(beside(true))) as unknown as Ui
@@ -44,7 +44,7 @@ test('a question cut off by a stopped turn does not leave its sign up', async ($
   on('tool.call', () => ((isUp = true), new Promise(() => undefined)))
   on('turn.complete', () => ({ text: '' }))
   const ui = (await $.ui.mount(beside(false))) as unknown as Ui
-  await ui.advance(5000) // his hello comes first
+  await ui.advance(5000) // the pet's hello comes first
   void Promise.resolve($.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)).catch(() => undefined)
   await until(ui, () => isUp)
   await ui.advance(1000)
@@ -59,7 +59,7 @@ test('a helper still at work stays when you write again; one that is gone does n
   on('turn.start', () => ({ turnId: 't' }))
   on('agent.list', () => ({ value: [{ id: 'a1', status: 'running' }] }) as never)
   const ui = (await $.ui.mount(beside(true))) as unknown as Ui
-  // Each body has one line of its own light color: him, and each little one. A box is listed in its parent too, so the places are counted.
+  // Each body has one line of its own light color: the pet, and each little one. A box is listed in its parent too, so the places are counted.
   const bodies = async () => {
     const places = new Set<string>()
     const walk = (node: unknown): void => {

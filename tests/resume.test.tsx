@@ -39,7 +39,7 @@ test('a click during a work scene: a trick, then the same scene from the same mo
   expect([after.pose, after.tick]).toEqual(['reading', before.tick + 1])
 })
 
-test('when the work moved on during the trick, he does the new work', () => {
+test('when the work moved on during the trick, the pet does the new work', () => {
   const reading = props({ isWorking: true, doing: { count: 1, work: 'reading', isOver: false } })
   const testing = props({ isWorking: true, doing: { count: 2, work: 'testing', isOver: false } })
   expect(run(step(run(START, reading, 30), reading, true), testing, HOP).pose).toBe('testing')
@@ -72,7 +72,7 @@ test('a click during a trophy: a trick, then the trophy, even when the turn ends
   expect(run(clicked, props({ won: { count: 1, win: 'trophy' }, ended: { count: 1, isGood: false } }), 1).pose).toBe('worried')
 })
 
-test('several clicks, and then dizzy: he still goes back', () => {
+test('several clicks, and then dizzy: it still goes back', () => {
   const reading = props({ isWorking: true, doing: { count: 1, work: 'reading', isOver: false } })
   let state = run(START, reading, 30)
   for (let i = 0; i < 5; i += 1) state = run(step(state, reading, true), reading, 2)
@@ -87,7 +87,7 @@ test('a question comes back after a click, and is gone once answered', () => {
   expect(run(clicked, props({ doing: { count: 1, work: 'asking', isOver: true } }), HOP).pose).toBe('idle')
 })
 
-test('thinking for long, he turns to a plan and back', () => {
+test('thinking for long, it turns to a plan and back', () => {
   const musing = props({ isWorking: true })
   const poses = new Set<string>()
   let state = { ...START, pose: 'thinking' as const } as State

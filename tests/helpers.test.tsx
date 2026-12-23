@@ -6,7 +6,7 @@ import type { Work } from '../types'
 import { expect, test } from 'claude-code/testing'
 
 const FLOOR = STAGE_H
-const HOME = 380 - 42 // his corner, as the crew tests have it
+const HOME = 380 - 42 // the pet's corner, as the crew tests have it
 const seat = (n: number) => HOME - 28 - n * PITCH
 const mate = (id: string, n: number, work: Work, phase: Mate['phase'] = 'at', since = 0): Mate => ({
   id, seat: n, x: seat(n), work, since, phase, tick: 0, seen: 0, held: 0,
@@ -135,7 +135,7 @@ test('settled: seats hold through a short wobble, give way after 1.5 s, come bac
   expect(settled(undefined, 3, 4).seats).toBe(3)
 })
 
-test('with the window unfocused and nothing at work, he himself rests; his little ones go on', async ($, on) => {
+test('with the window unfocused and nothing at work, the pet itself rests; its little ones go on', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
   const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
@@ -158,7 +158,7 @@ test('with the window unfocused and nothing at work, he himself rests; his littl
   await ui.unmount()
 })
 
-test('a finished main turn wakes him while unfocused; after it he rests again', async ($, on) => {
+test('a finished main turn wakes the pet while unfocused; after that it rests again', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   on('agent.list', () => ({ value: [{ id: 'a1', status: 'running' }] }) as never)
@@ -201,7 +201,7 @@ test('a little one that has its check or its puff shows no +N', () => {
   expect(JSON.stringify(crewPixels(withMore(at), 0, false, FLOOR)) === JSON.stringify(crewPixels(at, 0, false, FLOOR))).toBe(false)
 })
 
-test('on a narrow window, with nothing at work, his two little ones go on while he rests', async ($, on) => {
+test('on a narrow window, with nothing at work, its two little ones go on while the pet rests', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   const NARROW_IDLE = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 22, view: {},
     isWorking: false } } as never

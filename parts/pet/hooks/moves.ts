@@ -1,4 +1,4 @@
-// How he gets about on the message box: each kind of work has its own way of going along it.
+// How the pet gets about on the message box: each kind of work has its own way of going along it.
 import type { Beneath } from 'claude-code'
 
 import type { PetProps, Work } from '../../../types'
@@ -8,15 +8,15 @@ import {
 } from './sprite'
 import type { Body, Pixel, Pose } from './sprite'
 
-export const FRAME_MS = 62.5 // two to a tick: on the move he is drawn twice as often
+export const FRAME_MS = 62.5 // two to a tick: on the move the pet is drawn twice as often
 export const STAGE_ROWS = 7.2
 export const STAGE_H = STAGE_ROWS / PIXEL_H
-const HIM = 32 // his width
-const HOME_INSET = 42 // from the stage's right edge to his left side, in his corner
+const PET_W = 32 // the pet's width
+const HOME_INSET = 42 // from the stage's right edge to the pet's left side, in its corner
 const EDGE_ROOM = 14 // so that a scene played at the left end is not cut
-const LEAST_WAY = 70 // with less room than this he stays where he is
+const LEAST_WAY = 70 // with less room than this it stays where it is
 const TEXT_GAP = 8
-const FASTEST = 7 // pixels a frame, when he has to make way
+const FASTEST = 7 // pixels a frame, when it has to make way
 const TIRED_AFTER = 2880 // frames of one turn: three minutes
 
 type Gait = 'walk' | 'jog' | 'jump' | 'ride' | 'push' | 'drive' | 'net' | 'bookwalk' | 'sweaty' | 'held' | 'dazed'
@@ -24,14 +24,14 @@ type Way =
   | 'typing' | 'reading' | 'searching' | 'running' | 'testing' | 'debugging' | 'installing' | 'building' | 'browsing'
   | 'deploying' | 'training' | 'delegating' | 'thinking' | 'long' | 'goal' | 'home'
 
-/** Where he is, and how he goes. */
+/** Where the pet is, and how it goes. */
 export type Going = {
-  x: number // of his left side, from the stage's left edge
+  x: number // of its left side, from the stage's left edge
   y: number // above the box
-  end: number // his corner
+  end: number // its corner
   frame: number
   worked: number // frames of this turn
-  seen: number // the call he set out for
+  seen: number // the call it set out for
   way?: Way | undefined
   low: number // how far to the left this way may go
   from: number // where it began
@@ -39,7 +39,7 @@ export type Going = {
   hand?: { x: number; y: number } | undefined // held by the pointer
 }
 
-/** One moment of a way: where he should be, how he looks, and what is around him. */
+/** One moment of a way: where the pet should be, how it looks, and what is around it. */
 type Moment = {
   x: number
   y?: number
@@ -48,8 +48,8 @@ type Moment = {
   gait?: Gait
   dress?: Pose
   things?: Pixel[] // where they are on the way
-  own?: Pixel[] // what goes with him
-  isJump?: boolean // nobody sees him get there
+  own?: Pixel[] // what goes with it
+  isJump?: boolean // nobody sees it get there
   isOver?: boolean // from here it begins again
 }
 
@@ -87,7 +87,7 @@ const GAITS: Record<Gait, (tick: number) => Body> = {
 const box = (x: number, y: number, w: number, h: number, color: string): Pixel => ({ x, y, w, h, color })
 const arc = (part: number, height: number) => (part > 0 && part < 1 ? Math.sin(part * Math.PI) * height : 0)
 
-/** To one end and back, so far along from where he began: to the end with more room first. */
+/** To one end and back, so far along from where it began: to the end with more room first. */
 function trip(gone: number, end: number, from: number): { x: number; dir: 1 | -1 } {
   const start = from > end / 3 ? end - from : end + from
   const on = (start + gone) % (2 * end)
@@ -114,9 +114,9 @@ const confetti = (x: number, frame: number) => Array.from(
   (_, i) => box(x + ((i * 17) % 60) - 14, -52 + ((frame * (0.5 + (i % 3) * 0.2) + i * 5) % 50), 1.6, 1.6, pick(CONFETTI, i)),
 )
 
-/** Each way at a frame. `end` is the far right of it, `from` where he began; 0 is as far left as he may go. */
+/** Each way at a frame. `end` is the far right of it, `from` where it began; 0 is as far left as it may go. */
 const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = {
-  /** Types his way along, leaves the code behind him, then runs back for the next line. */
+  /** Types its way along, leaves the code behind it, then runs back for the next line. */
   typing: (frame, end, from) => {
     const start = from < 40 ? end : from
     const back = from < 40 ? Math.ceil((end - from) / 5) : 0
@@ -128,8 +128,8 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     const x = start - (frame - back) * 0.9
     const code: Pixel[] = []
 
-    for (let i = 0, right = start + HIM - 4; right > x + HIM + 2; i += 1) {
-      const long = Math.min(pick([9, 5, 13, 7, 10], i), right - x - HIM)
+    for (let i = 0, right = start + PET_W - 4; right > x + PET_W + 2; i += 1) {
+      const long = Math.min(pick([9, 5, 13, 7, 10], i), right - x - PET_W)
       code.push(box(right - long, -2.6, long, 1.8, pick([BLUE, GREEN, '#d2a8ff', GOLD, GREY], i)))
       right -= long + 3
     }
@@ -137,7 +137,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     return x > 0 ? { x, pose: 'typing', things: code } : { x: 0, pose: 'typing', things: code, isOver: true }
   },
 
-  /** His nose in a book, he stumbles now and then. */
+  /** The pet, with its nose in a book, stumbles now and then. */
   reading: (frame, end, from) => {
     const { gone, isStanding } = byTurns(frame, 40, 110, 0.8)
 
@@ -178,14 +178,14 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     }
   },
 
-  /** Over the hurdles: each one behind him is passed. */
+  /** Over the hurdles: each one behind the pet is passed. */
   testing: (frame, end, from) => {
     const where = trip(frame * 1.9, end, from)
     const things: Pixel[] = []
     let y = 0
 
     for (let hurdle = end - 30; hurdle > 14; hurdle -= 62) {
-      const past = (where.x + HIM / 2 - hurdle) * where.dir
+      const past = (where.x + PET_W / 2 - hurdle) * where.dir
       const color = past > 0 ? GREEN : EDGE
       y = Math.max(y, arc((past + 30) / 60, 19))
       things.push(
@@ -203,7 +203,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     const me = trip(frame * 2, end, from)
     const bug = trip(frame * 2 + 50, end, from)
     const apart = Math.abs(bug.x - me.x)
-    // At the ends it turns first, and leaps over him.
+    // At the ends the bug turns first, and leaps over the pet.
     const up = bug.dir !== me.dir && apart < 30 ? 34 * (1 - apart / 30) + 4 : 0
     const x = bug.x + 12
 
@@ -217,7 +217,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     }
   },
 
-  /** A crate drops in at his side; he pushes it to the far end, lines it up and comes back for the next. */
+  /** A crate drops in at the pet's side; it pushes the crate to the far end, lines it up and comes back for the next. */
   installing: (frame, end, from) => {
     const SPEED = 2.2
     const DROP = 10
@@ -319,7 +319,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     }
   },
 
-  /** Each lap is an epoch: the loss falls behind him. */
+  /** Each lap is an epoch: the loss falls behind the pet. */
   training: (frame, end, from) => {
     const start = from < end / 2 ? end : from
     const back = from < end / 2 ? Math.ceil((end - from) / 5) : 0
@@ -334,7 +334,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     for (let gone = 0; start - gone > x; gone += 6) {
       const part = gone / start
       const y = -4 - 34 * Math.exp(-part * 3.4) - pick([0, 3, -1, 2, -2, 1], gone / 6) * Math.exp(-part * 1.6)
-      loss.push(box(start + HIM - gone, y, 3, 1.8, pick([RED, GOLD, GREEN], Math.min(2, Math.floor(part * 3)))))
+      loss.push(box(start + PET_W - gone, y, 3, 1.8, pick([RED, GOLD, GREEN], Math.min(2, Math.floor(part * 3)))))
     }
 
     return {
@@ -346,7 +346,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     }
   },
 
-  /** He walks off to hand out work; each little one goes to its own spot. */
+  /** It walks off to hand out work; each little one goes to its own spot. */
   delegating: (frame, end, from) => ({
     ...trip(frame * 1.4, end, from),
     gait: 'walk',
@@ -361,7 +361,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     return isStanding ? { x: where.x, pose: 'thinking' } : { ...where, gait: 'walk' }
   },
 
-  /** A long day: he drags himself along, and has a coffee. */
+  /** A long day: it drags itself along, and has a coffee. */
   long: (frame, end, from) => {
     const { gone, isStanding } = byTurns(frame, 64, 64, 0.6)
     const where = trip(gone, end, from)
@@ -376,7 +376,7 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
     const far = Math.min(170, side < 0 ? from : end - from)
     const x = from + (side * (far - 60) * Math.min(frame, RUN)) / RUN
     const post = from + side * far + (side < 0 ? 0 : 6)
-    const foot = side < 0 ? x - 9 : x + HIM + 2
+    const foot = side < 0 ? x - 9 : x + PET_W + 2
     const kick = Math.max(0, Math.min(1, (frame - RUN) / 12))
     const ball = foot + (post + 9 - foot) * kick
     const up = arc(kick, 14)
@@ -407,19 +407,19 @@ const TALL: ReadonlySet<Way> = new Set<Way>(['building', 'training', 'goal'])
 
 export const setOut = (width: number): Going => ({ x: width - HOME_INSET, y: 0, end: width - HOME_INSET, frame: 0, worked: 0, seen: -1, low: 0, from: 0 })
 
-/** How far left he may go: past the end of every line of text he would walk into. */
+/** How far left the pet may go: past the end of every line of text it would walk into. */
 export function clearOf(beneath: readonly Beneath[], width: number, isTall: boolean): number {
   const top = STAGE_ROWS - (isTall ? 4.8 : 2.8)
   const texts = beneath.filter(shape => shape.kind === 'conversation' && shape.y + shape.rows > top && shape.x / PIXEL_W < width * 0.6)
   const last = Math.max(0, ...texts.map(shape => (shape.x + shape.columns) / PIXEL_W + TEXT_GAP))
 
-  // In strides, so that a line still being written does not turn him at every word.
+  // In strides, so that a line still being written does not turn the pet at every word.
   return last === 0 ? EDGE_ROOM : Math.max(EDGE_ROOM, Math.ceil(last / 24) * 24)
 }
 
 type Now = { pose: Pose; props: PetProps; width: number; beneath: readonly Beneath[]; isStill: boolean; hand?: { x: number; y: number } | undefined }
 
-/** The way that goes with what he does, if it has one. */
+/** The way that goes with what it does, if it has one. */
 function wayOf(going: Going, { pose, props, isStill }: Now): Way | undefined {
   if (isStill) {
     return undefined
@@ -446,19 +446,19 @@ const nearer = (from: number, to: number, most: number) => from + Math.max(-most
 export function go(last: Going, now: Now): Going {
   const end = now.width - HOME_INSET
   const { isWorking } = now.props
-  // A window made wider or narrower takes his corner along.
+  // A window made wider or narrower takes the pet's corner along.
   const going: Going = last.end === end ? last : { ...last, x: Math.max(0, last.x + end - last.end), end, way: undefined }
   const worked = isWorking ? going.worked + 1 : 0
 
   if (now.hand !== undefined) {
-    const x = now.hand.x - HIM / 2
+    const x = now.hand.x - PET_W / 2
     const y = Math.max(0, Math.min(STAGE_H - 24, now.hand.y - 12))
     const vx = going.hand ? (going.air?.vx ?? 0) * 0.4 + (x - going.x) * 0.6 : 0
     const vy = going.hand ? (going.air?.vy ?? 0) * 0.4 + (y - going.y) * 0.6 : 0
 
     return {
       ...going,
-      x: Math.max(0, Math.min(now.width - HIM, x)),
+      x: Math.max(0, Math.min(now.width - PET_W, x)),
       y,
       worked,
       frame: going.frame + 1,
@@ -477,7 +477,7 @@ export function go(last: Going, now: Now): Going {
   const hasRoom = end - low >= LEAST_WAY
 
   if (way === undefined || way === 'home' || !hasRoom) {
-    // Where he stands, unless text comes there.
+    // Where the pet stands, unless text comes there.
     const to = !hasRoom ? end : way === 'home' ? going.x + 2.2 : Math.max(going.x, Math.min(low, end))
     const x = now.isStill ? end : nearer(going.x, Math.min(end, to), hasRoom && way === 'home' ? 2.2 : FASTEST)
     const y = nearer(going.y, 0, 9)
@@ -497,7 +497,7 @@ export function go(last: Going, now: Now): Going {
       }
   }
 
-  // A new way begins where he is; so does the same one when text comes closer, or makes much more room.
+  // A new way begins where it is; so does the same one when text comes closer, or makes much more room.
   const isSame = going.way === way && low <= going.low && low > going.low - 80
   const set = isSame ? { ...going, frame: going.frame + 1 } : { ...going, way, low, frame: 0, from: Math.max(0, going.x - low) }
   const moment = momentOf(set)
@@ -513,7 +513,7 @@ export function go(last: Going, now: Now): Going {
   return moment.isOver === true ? { ...set, x, y, worked, frame: 0, from: Math.max(0, x - set.low) } : { ...set, x, y, worked }
 }
 
-/** Thrown: he bounces, and sits there dizzy for a moment. */
+/** Thrown: it bounces, and sits there dizzy for a moment. */
 function fall(going: Going, { vx, vy, rest }: { vx: number; vy: number; rest: number }): Going {
   if (rest > 0) {
     return rest > 28 ? { ...going, air: undefined, frame: 0 } : { ...going, air: { vx: 0, vy: 0, rest: rest + 1 } }
@@ -523,7 +523,7 @@ function fall(going: Going, { vx, vy, rest }: { vx: number; vy: number; rest: nu
   const down = Math.max(-12, Math.min(9, vy)) - 0.9
   const x = going.x + speed
   const y = going.y + down
-  const right = going.end + HOME_INSET - HIM
+  const right = going.end + HOME_INSET - PET_W
   const isAtWall = x < 0 || x > right
   const kept = { ...going, x: Math.max(0, Math.min(right, x)), y: Math.max(0, y) }
 
@@ -544,7 +544,7 @@ function momentOf(going: Going): Moment | undefined {
   return going.way === undefined || going.way === 'home' ? undefined : WAYS[going.way](going.frame, going.end - going.low, going.from)
 }
 
-/** All there is to draw on the stage: the little ones first, behind him and his things. */
+/** All there is to draw on the stage: the little ones first, behind the pet and its things. */
 export function scene(going: Going, look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined }, crew: Pixel[] = []): Pixel[] {
   const width = going.end + HOME_INSET
   const moment: Partial<Moment> =
@@ -560,7 +560,7 @@ export function scene(going: Going, look: { pose: Pose; tick: number; helpers: n
   const steps = going.frame >> 1
   const body = gait === undefined ? undefined : GAITS[gait](steps)
   const isParade = going.way === 'delegating'
-  const himself = sprite({
+  const figure = sprite({
     ...look,
     pose,
     tick: moment.pose === undefined || moment.pose === look.pose ? look.tick : steps,
@@ -568,14 +568,14 @@ export function scene(going: Going, look: { pose: Pose; tick: number; helpers: n
     body,
     dress: gait === undefined ? moment.dress : (moment.dress ?? (gait === 'bookwalk' ? 'reading' : 'idle')),
   })
-  // Facing left he is drawn mirrored, about his own middle.
+  // Facing left it is drawn mirrored, about its own middle.
   const facing = (pixel: Pixel, across: number) => (dir === -1 ? { ...pixel, x: across - pixel.x - pixel.w } : pixel)
 
   return [
     ...crew,
     ...things.map(pixel => ({ ...pixel, x: pixel.x + going.low, y: pixel.y + STAGE_H })),
-    ...himself.map(pixel => facing(pixel, 2 * LEFT + HIM)).map(pixel => ({ ...pixel, x: pixel.x + going.x - LEFT, y: pixel.y + STAGE_H - 44 - going.y })),
-    ...own.map(pixel => facing(pixel, HIM)).map(pixel => ({ ...pixel, x: pixel.x + going.x, y: pixel.y + STAGE_H })),
+    ...figure.map(pixel => facing(pixel, 2 * LEFT + PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x - LEFT, y: pixel.y + STAGE_H - 44 - going.y })),
+    ...own.map(pixel => facing(pixel, PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x, y: pixel.y + STAGE_H })),
   ].flatMap(pixel => inside(pixel, width))
 }
 
@@ -588,8 +588,8 @@ function inside({ x, y, w, h, color }: Pixel, width: number): Pixel[] {
   return right - left > 0.01 && bottom - top > 0.01 ? [{ x: left, y: top, w: right - left, h: bottom - top, color }] : []
 }
 
-/** Whether a point of the stage, counted up from the box, is on him. */
-export const isOnHim = (going: Going, x: number, y: number) => x > going.x - 3 && x < going.x + HIM + 3 && y > going.y - 3 && y < going.y + 28
+/** Whether a point of the stage, counted up from the box, is on the pet. */
+export const isOnPet = (going: Going, x: number, y: number) => x > going.x - 3 && x < going.x + PET_W + 3 && y > going.y - 3 && y < going.y + 28
 
 /** Every kind of work that has a way of its own. */
 export const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal', 'home'].includes(way)) as Work[]

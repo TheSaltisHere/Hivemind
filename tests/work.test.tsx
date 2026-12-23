@@ -46,7 +46,7 @@ const COMMANDS: [string, string][] = [
   ["python3 - <<'EOF'\ndocker run x\nEOF", 'running'],
 ]
 
-test('he knows a command by what it does, not by what it mentions', () => {
+test('the pet knows a command by what the command does, not by what the text mentions', () => {
   for (const [command, work] of COMMANDS) {
     expect([command, bash(command)]).toEqual([command, work])
   }
@@ -72,13 +72,13 @@ const TOOLS: [string, object, string][] = [
   ['SomethingNew', {}, 'thinking'],
 ]
 
-test('he knows the other tools, and files by their kind', () => {
+test('it knows the other tools, and files by their kind', () => {
   for (const [tool, call, work] of TOOLS) {
     expect([tool, workOf(tool, call)]).toEqual([tool, work])
   }
 })
 
-test('after a failed run he debugs, until one passes', () => {
+test('after a failed run it debugs, until one passes', () => {
   expect(isBrokenAfter('testing', { isError: true, result: 'Exit code 1' }, false)).toBe(true)
   expect(isBrokenAfter('testing', { result: { stdout: '1 failed, 3 passed' } }, false)).toBe(true)
   expect(isBrokenAfter('training', { result: { stdout: '', stderr: 'Traceback (most recent call last)\nValueError: x' } }, false)).toBe(true)
