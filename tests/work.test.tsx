@@ -100,16 +100,16 @@ test('a commit is a win, a clash is not, and a push outdoes a commit', () => {
 })
 
 const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }
-type Ui = { findAll: (query: object) => Promise<unknown[]> }
+type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
 
 test('on screen: training, and a question that stays up', async ($, on) => {
   let answer: unknown = { result: 'ok' }
   on('clock.now', () => ({ value: 1 }) as never) // the dashboard asks for it once a call has failed
   on('tool.call', () => answer as never)
-  const busy = await $.ui.mount({
+  const busy = (await $.ui.mount({
     plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, floatColumns: 30, isWorking: true },
-  } as never) // no room to run
-  const now = async () => JSON.stringify(await (busy as unknown as Ui).findAll({ type: 'Box', in: 'pet' }))
+  } as never)) as unknown as Ui // no room to run
+  const now = async () => JSON.stringify(await busy.findAll({ type: 'Box', in: 'pet' }))
 
   await $.tool.call({ tool: 'Bash', command: 'python train.py' } as never)
   await busy.advance(500)
@@ -121,9 +121,9 @@ test('on screen: training, and a question that stays up', async ($, on) => {
   answer = new Promise(resolve => {
     finish = () => resolve({ result: 'ok' })
   })
-  const idle = await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, isWorking: false } } as never)
+  const idle = (await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, isWorking: false } } as never)) as unknown as Ui
   const SIGN = '#1f6feb'
-  const sign = async () => JSON.stringify(await (idle as unknown as Ui).findAll({ type: 'Box', in: 'pet' })).includes(SIGN)
+  const sign = async () => JSON.stringify(await idle.findAll({ type: 'Box', in: 'pet' })).includes(SIGN)
   await idle.advance(5000)
   expect(await sign()).toBe(false)
 

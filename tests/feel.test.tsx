@@ -6,7 +6,7 @@ import { expect, test } from 'claude-code/testing'
 const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }
 const beside = (isWorking: boolean) =>
   ({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, isWorking } }) as never
-type Ui = { findAll: (query: object) => Promise<unknown[]> }
+type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
 const drawn = async (ui: unknown) => JSON.stringify(await (ui as Ui).findAll({ type: 'Box', in: 'pet' }))
 
 const WRITING: [string, string][] = [
@@ -36,7 +36,7 @@ const LENS = '#a5d6ff'
 
 test('a scene stays up long enough to see, then the newest one follows', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }) as never)
-  const ui = await $.ui.mount(beside(true))
+  const ui = (await $.ui.mount(beside(true))) as unknown as Ui
   await $.tool.call({ tool: 'Read', file_path: '/a' } as never)
   await ui.advance(500)
   expect(await drawn(ui)).toContain(BOOK)
@@ -68,9 +68,9 @@ test('idle, the breaks come in another order each time, every one once, with cal
   const orders = new Set<string>()
 
   for (let run = 0; run < 6; run += 1) {
-    const ui = await $.ui.mount(beside(false))
+    const ui = (await $.ui.mount(beside(false))) as unknown as Ui
     const order: string[] = []
-    const count = async () => (await (ui as unknown as Ui).findAll({ type: 'Box', in: 'pet' })).length
+    const count = async () => (await ui.findAll({ type: 'Box', in: 'pet' })).length
     await ui.advance(13_000)
     const still = await count()
     for (let i = 0; i < BREAKS.length; i += 1) {

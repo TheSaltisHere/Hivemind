@@ -14,12 +14,12 @@ const RED = '#f85149'
 const BUBBLE = '#484f58'
 const CAP = '#58a6ff'
 
-type Ui = { findAll: (query: object) => Promise<unknown[]> }
+type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
 const drawn = async (ui: unknown) => JSON.stringify(await (ui as Ui).findAll({ type: 'Box', in: 'pet' }))
 
 test('he acts out the tool in use, then goes back to thinking', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }) as never)
-  const ui = await $.ui.mount(beside(true))
+  const ui = (await $.ui.mount(beside(true))) as unknown as Ui
 
   for (const [tool, color] of [['Read', BOOK], ['Grep', LENS], ['WebFetch', LAND]] as const) {
     await $.tool.call({ tool, file_path: '/a', pattern: 'a', url: 'https://example.com', prompt: 'a' } as never)
@@ -47,8 +47,8 @@ test('a tool call passes through him unchanged', async ($, on) => {
 test('a little one shows up for each helper, and leaves when it ends', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }))
   on('turn.complete', () => ({ text: '' }))
-  const ui = await $.ui.mount(beside(true))
-  const count = async () => (await (ui as unknown as Ui).findAll({ type: 'Box', in: 'pet' })).length
+  const ui = (await $.ui.mount(beside(true))) as unknown as Ui
+  const count = async () => (await ui.findAll({ type: 'Box', in: 'pet' })).length
   await ui.advance(125)
   const alone = await count()
 
@@ -63,7 +63,7 @@ test('a little one shows up for each helper, and leaves when it ends', async ($,
 })
 
 test('at rest he takes a coffee break, and naps in the end', async $ => {
-  const ui = await $.ui.mount(beside(false))
+  const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   await ui.advance(10_000)
   expect((await drawn(ui)).includes(COFFEE)).toBe(false)
 
@@ -82,7 +82,7 @@ test('at rest he takes a coffee break, and naps in the end', async $ => {
 
 test('he worries when a turn fails, and not when it is stopped', async ($, on) => {
   on('turn.complete', () => ({ text: '' }))
-  const ui = await $.ui.mount(beside(false))
+  const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   const end = (reason: string) => $.turn.complete({ reason, text: '', turnId: 't' } as never)
 
   await end('aborted')
@@ -99,7 +99,7 @@ test('he worries when a turn fails, and not when it is stopped', async ($, on) =
 })
 
 test('each click gets a different trick: a hop, then hearts', async $ => {
-  const ui = await $.ui.mount(beside(false))
+  const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   const click = () => clickOn(ui)
 
   await click()
@@ -146,7 +146,7 @@ test('passed tests and a push get a show; anything that failed, or only names th
 
   for (const [command, result, color] of COMMANDS) {
     answer = result
-    const ui = await $.ui.mount(beside(true))
+    const ui = (await $.ui.mount(beside(true))) as unknown as Ui
     await $.tool.call({ tool: 'Bash', command } as never)
     await ui.advance(750)
     const now = await drawn(ui)
@@ -161,7 +161,7 @@ test('passed tests and a push get a show; anything that failed, or only names th
 test('the end of the turn does not cut a show short', async ($, on) => {
   on('tool.call', () => ({ result: { stdout: 'ok', stderr: '' } }) as never)
   on('turn.complete', () => ({ text: '' }))
-  const ui = await $.ui.mount(beside(true))
+  const ui = (await $.ui.mount(beside(true))) as unknown as Ui
   await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
   await ui.advance(500)
   await $.turn.complete({ reason: 'answer', text: '', turnId: 't' } as never)
@@ -177,7 +177,7 @@ test('he has a scene for tests, for installs, and for a command that takes long'
   on('tool.call', () => new Promise(resolve => ends.push(() => resolve({ result: 'ok' } as never))) as never)
 
   for (const [command, color, wait] of [['npm install zod', CARTON, 500], ['npm run test', GOGGLES, 500], ['make all', BRICK, 25_000]] as const) {
-    const ui = await $.ui.mount(beside(true))
+    const ui = (await $.ui.mount(beside(true))) as unknown as Ui
     const call = $.tool.call({ tool: 'Bash', command } as never)
     // The call is under way, and stays so, once it reaches the bottom.
     for (let i = 0; i < 50 && ends.length === 0; i += 1) {
@@ -193,8 +193,8 @@ test('he has a scene for tests, for installs, and for a command that takes long'
 })
 
 test('too many quick clicks make him dizzy, and slow ones do not', async $ => {
-  const ui = await $.ui.mount(beside(false))
-  const faces = async () => JSON.stringify(await (ui as unknown as Ui).findAll({ type: 'Box', in: 'pet' }))
+  const ui = (await $.ui.mount(beside(false))) as unknown as Ui
+  const faces = async () => JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
 
   for (let i = 0; i < 5; i += 1) {
     await clickOn(ui)
@@ -206,7 +206,7 @@ test('too many quick clicks make him dizzy, and slow ones do not', async $ => {
   expect(quick).toBe(8)
   await ui.unmount()
 
-  const slow = await $.ui.mount(beside(false))
+  const slow = (await $.ui.mount(beside(false))) as unknown as Ui
   for (let i = 0; i < 5; i += 1) {
     await clickOn(slow)
     await slow.advance(4000)
@@ -219,7 +219,7 @@ test('too many quick clicks make him dizzy, and slow ones do not', async $ => {
 
 test('woken from a nap he is cross, then gets over it', async $ => {
   const PUFF = '#8b949e'
-  const ui = await $.ui.mount(beside(false))
+  const ui = (await $.ui.mount(beside(false))) as unknown as Ui
   await ui.advance(481_000)
   expect(await drawn(ui)).toContain(CAP)
   await clickOn(ui)

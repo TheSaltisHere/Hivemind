@@ -18,6 +18,7 @@ const IDLE_80 = { plugin: 'hivemind', surface: 'desktop', component: 'BesideProm
   isWorking: false } } as never
 const TEST_GREEN = '#1a6b2c' // the testing act's marks, as the crew tests have them
 type Shown = { findAll: (query: object) => Promise<unknown[]> }
+type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; setWindowFocused: (isFocused: boolean) => Promise<void>; unmount: () => Promise<void> }
 type Drawn = { left: number; top: number | null; width: number | null; height: number | null; backgroundColor: string }
 
 // The stage's boxes in columns [from, to) by color, as the crew tests count them.
@@ -60,7 +61,7 @@ test('an agent that ended keeps its check when the next agent starts at once', a
   on('turn.start', () => ({ turnId: 't' }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   await ui.advance(2000)
   await $.turn.complete({ reason: 'answer', text: '', turnId: 't1', agentId: 'a1' } as never)
   await $.turn.start({ text: 'b', turnId: 't2', agentId: 'a2' } as never)
@@ -77,7 +78,7 @@ test('a late return of an earlier run does not end the call of the agent that ru
   const finish: (() => void)[] = []
   on('tool.call', () => new Promise(resolve => { finish.push(() => resolve({ result: { stdout: '', stderr: '' } })) }) as never)
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   const first = $.tool.call({ tool: 'Read', file_path: '/a', agentId: 'a1' } as never)
   await ui.advance(1500)
   await $.turn.complete({ reason: 'aborted', text: '', turnId: 't1', agentId: 'a1' } as never)
@@ -137,7 +138,7 @@ test('settled: seats hold through a short wobble, give way after 1.5 s, come bac
 test('with the window unfocused and nothing at work, he himself rests; his little ones go on', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
-  const ui = await $.ui.mount(IDLE_80)
+  const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
   await ui.advance(5000)
   await ui.setWindowFocused(false)
   await ui.advance(1000)
@@ -162,7 +163,7 @@ test('a finished main turn wakes him while unfocused; after it he rests again', 
   on('turn.complete', () => ({ text: '' }) as never)
   on('agent.list', () => ({ value: [{ id: 'a1', status: 'running' }] }) as never)
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
-  const ui = await $.ui.mount(IDLE_80)
+  const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
   await ui.advance(5000)
   await ui.setWindowFocused(false)
   await ui.advance(1000)
@@ -205,7 +206,7 @@ test('on a narrow window, with nothing at work, his two little ones go on while 
   const NARROW_IDLE = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 22, view: {},
     isWorking: false } } as never
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
-  const ui = await $.ui.mount(NARROW_IDLE)
+  const ui = (await $.ui.mount(NARROW_IDLE)) as unknown as Ui
   await ui.advance(2000)
   await ui.setWindowFocused(false)
   await ui.advance(1000)
@@ -213,7 +214,7 @@ test('on a narrow window, with nothing at work, his two little ones go on while 
   const frames: string[] = []
   for (let i = 0; i < 30; i += 1) {
     await ui.advance(125)
-    frames.push(JSON.stringify(boxesOf(await (ui as Shown).findAll({ type: 'Box', in: 'pet' }))))
+    frames.push(JSON.stringify(boxesOf(await ui.findAll({ type: 'Box', in: 'pet' }))))
   }
   expect(new Set(frames).size >= 2).toBe(true)
   await ui.unmount()

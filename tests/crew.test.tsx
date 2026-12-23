@@ -8,6 +8,8 @@ import type { Pixel } from '../parts/pet/hooks/sprite'
 import type { Helper, Work } from '../types'
 import { expect, test } from 'claude-code/testing'
 
+type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
+
 const WORK: Work[] = [
   'thinking', 'planning', 'reading', 'studying', 'searching', 'browsing', 'typing', 'debugging', 'running', 'testing', 'installing',
   'building', 'reviewing', 'deploying', 'querying', 'asking', 'training', 'evaluating', 'sorting', 'chatting', 'delegating',
@@ -108,13 +110,13 @@ test('two agents at once: each act follows its own call', async ($, on) => {
   )
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
   await $.turn.start({ text: 'b', turnId: 't2', agentId: 'a2' } as never)
-  const ui = await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 80,
-    view: {}, isWorking: true } } as never)
+  const ui = (await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 80,
+    view: {}, isWorking: true } } as never)) as unknown as Ui
   await ui.advance(2000)
 
   // With 56 columns of stage, seat 0 (a1) is drawn about columns 36 to 42, seat 1 (a2) about 30 to 36.
   const drawnIn = async (from: number, to: number) => {
-    const found = await (ui as unknown as { findAll: (query: object) => Promise<unknown[]> }).findAll({ type: 'Box', in: 'pet' })
+    const found = await ui.findAll({ type: 'Box', in: 'pet' })
 
     return boxesOf(found).filter(box => box.left >= from && box.left < to).map(box => box.backgroundColor)
   }
@@ -256,10 +258,10 @@ test('a mate whose seat goes away while its agent works leaves; its agent waits 
 
 test('on a narrow window he carries up to two of the agents still', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
-  const ui = await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 22,
-    view: {}, isWorking: true } } as never)
+  const ui = (await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 22,
+    view: {}, isWorking: true } } as never)) as unknown as Ui
   await ui.advance(250)
-  const count = async () => ((await (ui as unknown as { findAll: (q: object) => Promise<unknown[]> }).findAll({ type: 'Box', in: 'pet' })).length)
+  const count = async () => ((await ui.findAll({ type: 'Box', in: 'pet' })).length)
   const alone = await count()
 
   for (const id of ['a', 'b', 'c']) await $.turn.start({ text: id, turnId: id, agentId: id } as never)
@@ -334,7 +336,7 @@ test('the end of a call leads back to the dots', async ($, on) => {
     (e.agentId === 'a1' ? new Promise(resolve => { finish = () => resolve({ result: 'ok' }) }) : { result: 'ok' }) as never,
   )
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   const call = $.tool.call({ tool: 'Read', file_path: '/a', agentId: 'a1' } as never)
   // It runs out to its seat and shows the reading act: its blue lines.
   for (let i = 0; i < 24 && !(await colorsIn(ui, 36, 42)).includes(BLUE_LINE); i += 1) await ui.advance(125)
@@ -352,7 +354,7 @@ test('an agent that ends with a reason other than an answer shows no check', asy
   on('turn.complete', () => ({ text: '' }) as never)
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
   await $.turn.start({ text: 'b', turnId: 't2', agentId: 'a2' } as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   await ui.advance(1500)
   await $.turn.complete({ reason: 'error', text: '', turnId: 't1', agentId: 'a1' } as never)
   await $.turn.complete({ reason: 'answer', text: '', turnId: 't2', agentId: 'a2' } as never)
@@ -369,7 +371,7 @@ test('a quick call that ends beside a long one takes the long one back up', asyn
     (e.tool === 'Bash' ? new Promise(resolve => { finish = () => resolve({ result: { stdout: '', stderr: '' } }) }) : { result: 'ok' }) as never,
   )
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   const long = $.tool.call({ tool: 'Bash', command: 'npm test', agentId: 'a1' } as never)
   await ui.advance(1500)
   await $.tool.call({ tool: 'Read', file_path: '/a', agentId: 'a1' } as never)
@@ -388,7 +390,7 @@ test('a quick call that ends beside a long one takes the long one back up', asyn
 
 test('on a narrow window he carries two of the agents, as before: one body, then three', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
-  const ui = await $.ui.mount(NARROW)
+  const ui = (await $.ui.mount(NARROW)) as unknown as Ui
   await ui.advance(250)
   const alone = await bodiesIn(ui)
   for (const id of ['a', 'b', 'c']) await $.turn.start({ text: id, turnId: id, agentId: id } as never)
@@ -464,7 +466,7 @@ test('an agent that has ended does not come back when a call of it returns late'
   on('turn.complete', () => ({ text: '' }))
   const finish: (() => void)[] = []
   on('tool.call', () => new Promise(resolve => { finish.push(() => resolve({ result: 'ok' })) }) as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
   const older = $.tool.call({ tool: 'Bash', command: 'npm test', agentId: 'a1' } as never)
   await ui.advance(125)
@@ -485,7 +487,7 @@ test('when his turn ends, an agent that waits keeps its little one, and one that
   on('turn.start', () => ({ turnId: 't' }) as never)
   on('turn.complete', () => ({ text: '' }))
   on('agent.list', () => ({ value: [{ id: 'a1', status: 'waiting' }, { id: 'a2', status: 'pending' }, { id: 'a3', status: 'completed' }] }) as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   for (const id of ['a1', 'a2', 'a3']) await $.turn.start({ text: id, turnId: id, agentId: id } as never)
   await ui.advance(4000)
   const before = await bodiesIn(ui)
@@ -497,7 +499,7 @@ test('when his turn ends, an agent that waits keeps its little one, and one that
 
 test('an agent met in the middle of its work gets a little one too', async ($, on) => {
   on('tool.call', () => ({ result: 'ok' }) as never)
-  const ui = await $.ui.mount(BESIDE_80)
+  const ui = (await $.ui.mount(BESIDE_80)) as unknown as Ui
   await $.tool.call({ tool: 'Read', file_path: '/a', agentId: 'late' } as never)
   await ui.advance(3000)
   expect(await bodiesIn(ui)).toBe(2)
