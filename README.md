@@ -3,19 +3,23 @@
 A mod for Claude Code: a small pixel pet that acts out what Claude is doing, a live agent dashboard, and a
 GitHub look, light or dark, for the window and the chat.
 
-![Eight of the pet's scenes](docs/pet.svg)
+![Twelve of the pet's scenes](docs/pet.svg)
 
 ## What you get
 
 - **The pet** stands on the message box. He tells kinds of commands apart, so tests, deploys, model training and
   database work each get their own scene. So do security scans, games, hardware, mobile apps, design, documents and
   blockchain. In 13 kinds of work he also moves along the box: he jumps hurdles for tests, chases bugs with a net,
-  drives a truck for deploys. Click him for a trick, or pick him up and throw him. Each running agent gets a little
-  one of its own, which acts out what that agent is doing.
+  drives a truck for deploys. Click him for a trick, or pick him up and throw him. Up to four running
+  agents each get a little helper of their own, which acts out what that agent is doing; more show as a count.
 - **The dashboard** shows your session and its agents. It opens when a session starts; `/hivemind` opens it again.
 - **The look**: GitHub Light on warm paper, or GitHub Dark, for the window, and a GitHub style for the chat. The
   buttons at the top of the dashboard choose Auto (follows the computer), Light or Dark. `/skin` changes the chat's
   style.
+
+![The pet with four helpers, each acting out what its agent does](docs/helpers.svg)
+
+*Four agents at work, each with its helper: one builds, one searches, one reads and one tests.*
 
 ![A simplified drawing of the dashboard in Dark and in Light, with example data](docs/dashboard.svg)
 
@@ -126,6 +130,7 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 | `parts/pet/hooks/work.ts` | which command or tool brings which scene |
 | `parts/pet/hooks/sprite.ts` | how he looks in each scene |
 | `parts/pet/hooks/moves.ts` | how he gets about on the message box |
+| `parts/pet/hooks/crew.ts` | the little helpers of the running agents |
 | `parts/window/register.tsx` | the window's colors |
 | `parts/skins` | the chat style |
 | `parts/flightdeck` | the dashboard |
@@ -141,7 +146,7 @@ claude plugin test .
 claude plugin validate .
 ```
 
-`claude plugin validate` shows warnings about `advance` in the test files; they are expected.
+`claude plugin validate` shows warnings about `advance` and `setWindowFocused` in the test files; they are expected.
 
 ## Credits
 
