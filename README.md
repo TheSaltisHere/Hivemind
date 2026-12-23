@@ -162,7 +162,9 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 | Part | What is in it |
 | --- | --- |
 | `parts/pet/hooks/work.ts` | which command or tool brings which scene |
-| `parts/pet/hooks/sprite.ts` | how the pet looks in each scene |
+| `parts/pet/hooks/poses.ts` | every scene, tick by tick |
+| `parts/pet/hooks/costumes.ts` | what the pet wears |
+| `parts/pet/hooks/sprite.ts` | puts the pet together from its scene, face and costume |
 | `parts/pet/hooks/moves.ts` | how the pet gets about on the message box |
 | `parts/pet/hooks/crew.ts` | the little helpers of the running agents |
 | `parts/window/register.tsx` | the window's colors |

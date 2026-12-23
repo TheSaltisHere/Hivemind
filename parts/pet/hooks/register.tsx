@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Doing, Helper, PetProps, Won, Work } from '../../../types'
 import { STAGE_ROWS } from './moves'
-import { COLUMNS } from './sprite'
+import { COLUMNS } from './pixels'
 import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })

@@ -1,7 +1,7 @@
 import { PITCH, crewPixels, settled } from '../parts/pet/hooks/crew'
 import type { Crew, Mate, Room } from '../parts/pet/hooks/crew'
 import { STAGE_H } from '../parts/pet/hooks/moves'
-import { GREEN } from '../parts/pet/hooks/sprite'
+import { GREEN } from '../parts/pet/hooks/pixels'
 import type { Work } from '../types'
 import { expect, test } from 'claude-code/testing'
 

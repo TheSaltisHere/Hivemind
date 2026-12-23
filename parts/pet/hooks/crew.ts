@@ -1,7 +1,8 @@
 // The little ones: each running agent has one at its own seat beside the pet, acting out what that agent is doing.
 import type { Helper, Work } from '../../../types'
-import { BLUE, BRICK, CLAY, DARK, EDGE, GOLD, GREEN, GREY, RED, STEEL, WHITE, WOOD, beat, little, maker, pick } from './sprite'
-import type { Pixel } from './sprite'
+import { BLUE, BRICK, CLAY, DARK, EDGE, GOLD, GREEN, GREY, RED, STEEL, WHITE, WOOD, beat, maker, pick } from './pixels'
+import type { Pixel } from './pixels'
+import { little } from './props'
 
 export type Mate = {
   id: string
@@ -21,7 +22,6 @@ export const PITCH = 24
 export const INSET = 28 // from the pet's corner to the first seat
 const RUN = 6 // pixels a tick
 const HOLD = 16 // ticks an act stays: 2 s
-const THINKING_GIVES_WAY = 4 // ticks; thinking gives way to anything else sooner
 const BODY_REACH = 9 // a prop reaches this far to the left of the body
 const BESIDE = 11 // where a new one appears: just right of the pet's left side
 const DONE_FOR = 16 // ticks the check or the droop stays

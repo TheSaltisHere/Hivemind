@@ -1,6 +1,6 @@
 import { MOVING, STAGE_H, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
 import type { Going } from '../parts/pet/hooks/moves'
-import type { Pose } from '../parts/pet/hooks/sprite'
+import type { Pose } from '../parts/pet/hooks/pixels'
 import type { PetProps } from '../types'
 import { expect, test } from 'claude-code/testing'
 

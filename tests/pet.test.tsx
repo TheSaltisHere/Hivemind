@@ -1,4 +1,6 @@
-import { COLUMNS, GRID_H, GRID_W, POSES, sprite } from '../parts/pet/hooks/sprite'
+import { COLUMNS, GRID_H, GRID_W } from '../parts/pet/hooks/pixels'
+import { POSES } from '../parts/pet/hooks/poses'
+import { sprite } from '../parts/pet/hooks/sprite'
 import { expect, test } from 'claude-code/testing'
 
 const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }

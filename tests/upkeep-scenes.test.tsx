@@ -1,5 +1,6 @@
 import { scene, setOut } from '../parts/pet/hooks/moves'
-import { GRID_H, GRID_W, sprite } from '../parts/pet/hooks/sprite'
+import { GRID_H, GRID_W } from '../parts/pet/hooks/pixels'
+import { sprite } from '../parts/pet/hooks/sprite'
 import { expect, test } from 'claude-code/testing'
 
 const UPKEEP = ['tidying', 'deleting', 'untangling', 'packing', 'merged', 'refused'] as const
