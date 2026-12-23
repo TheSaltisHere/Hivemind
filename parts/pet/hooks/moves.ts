@@ -3,8 +3,8 @@ import type { Beneath } from 'claude-code'
 
 import type { PetProps, Work } from '../../../types'
 import {
-  BLUE, BRICK, CLAY, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD,
-  beat, little, maker, pick, sprite,
+  BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD,
+  beat, maker, pick, sprite,
 } from './sprite'
 import type { Body, Pixel, Pose } from './sprite'
 
@@ -115,7 +115,7 @@ const confetti = (x: number, frame: number) => Array.from(
 )
 
 /** Each way at a frame. `end` is the far right of it, `from` where he began; 0 is as far left as he may go. */
-const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: number) => Moment> = {
+const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = {
   /** Types his way along, leaves the code behind him, then runs back for the next line. */
   typing: (frame, end, from) => {
     const start = from < 40 ? end : from
@@ -346,18 +346,11 @@ const WAYS: Record<Way, (frame: number, end: number, from: number, helpers: numb
     }
   },
 
-  /** The little ones follow in a line. */
-  delegating: (frame, end, from, helpers) => ({
+  /** He walks off to hand out work; each little one goes to its own spot. */
+  delegating: (frame, end, from) => ({
     ...trip(frame * 1.4, end, from),
     gait: 'walk',
     dress: 'delegating',
-    things: Array.from({ length: Math.max(1, Math.min(4, helpers)) }, (_, i) => {
-      const gone = Math.max(0, frame * 1.4 - 14 - i * 15)
-      const { x } = trip(gone, end, from)
-      const y = -9 - (beat(frame + i * 3, 4) === 1 ? 2.5 : 0)
-
-      return little((a, b, w, h, color = CLAY) => box(x + 11 + a, y + b, w, h, color))
-    }).flat(),
   }),
 
   /** Paces, stops, thinks. */
@@ -507,7 +500,7 @@ export function go(last: Going, now: Now): Going {
   // A new way begins where he is; so does the same one when text comes closer, or makes much more room.
   const isSame = going.way === way && low <= going.low && low > going.low - 80
   const set = isSame ? { ...going, frame: going.frame + 1 } : { ...going, way, low, frame: 0, from: Math.max(0, going.x - low) }
-  const moment = momentOf(set, now.props.helpers)
+  const moment = momentOf(set)
 
   if (moment === undefined) {
     return { ...set, worked }
@@ -547,12 +540,12 @@ function fall(going: Going, { vx, vy, rest }: { vx: number; vy: number; rest: nu
 /** Whether there is anything to draw between two ticks. */
 export const isOnTheMove = (going: Going) => going.way !== undefined || going.air !== undefined
 
-function momentOf(going: Going, helpers: number): Moment | undefined {
-  return going.way === undefined || going.way === 'home' ? undefined : WAYS[going.way](going.frame, going.end - going.low, going.from, helpers)
+function momentOf(going: Going): Moment | undefined {
+  return going.way === undefined || going.way === 'home' ? undefined : WAYS[going.way](going.frame, going.end - going.low, going.from)
 }
 
-/** All there is to draw on the stage. */
-export function scene(going: Going, look: { pose: Pose; tick: number; helpers: number; gaze: number }): Pixel[] {
+/** All there is to draw on the stage: the little ones first, behind him and his things. */
+export function scene(going: Going, look: { pose: Pose; tick: number; helpers: number; gaze: number }, crew: Pixel[] = []): Pixel[] {
   const width = going.end + HOME_INSET
   const moment: Partial<Moment> =
     going.hand !== undefined || (going.air !== undefined && going.air.rest === 0)
@@ -561,7 +554,7 @@ export function scene(going: Going, look: { pose: Pose; tick: number; helpers: n
         ? { gait: 'dazed' }
         : going.way === 'home'
           ? { gait: 'walk', dir: 1 }
-          : (momentOf(going, look.helpers) ?? {})
+          : (momentOf(going) ?? {})
   const { gait, dir, things = [], own = [] } = moment
   const pose = moment.pose ?? look.pose
   const steps = going.frame >> 1
@@ -579,6 +572,7 @@ export function scene(going: Going, look: { pose: Pose; tick: number; helpers: n
   const facing = (pixel: Pixel, across: number) => (dir === -1 ? { ...pixel, x: across - pixel.x - pixel.w } : pixel)
 
   return [
+    ...crew,
     ...things.map(pixel => ({ ...pixel, x: pixel.x + going.low, y: pixel.y + STAGE_H })),
     ...himself.map(pixel => facing(pixel, 2 * LEFT + HIM)).map(pixel => ({ ...pixel, x: pixel.x + going.x - LEFT, y: pixel.y + STAGE_H - 44 - going.y })),
     ...own.map(pixel => facing(pixel, HIM)).map(pixel => ({ ...pixel, x: pixel.x + going.x, y: pixel.y + STAGE_H })),

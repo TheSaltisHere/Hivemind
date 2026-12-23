@@ -1,5 +1,5 @@
 import { BREAKS } from '../parts/pet/hooks/pet'
-import { POSES } from '../parts/pet/hooks/sprite'
+import { BRICK, CLAY, GRID_H, GRID_W, POSES, sprite } from '../parts/pet/hooks/sprite'
 import { workOf } from '../parts/pet/hooks/work'
 import { expect, test } from 'claude-code/testing'
 
@@ -49,10 +49,10 @@ test('a scene stays up long enough to see, then the newest one follows', async (
   await ui.unmount()
 })
 
-test('there are thirty scenes, and idle he shows them all but the ones that would mislead', () => {
+test('there are thirty-seven scenes, and idle he shows them all but the ones that would mislead', () => {
   const OTHER = ['idle', 'asleep', 'hop', 'love', 'backflip', 'magic', 'wave', 'dance', 'dizzy', 'grumpy']
   const scenes = Object.keys(POSES).filter(pose => !OTHER.includes(pose))
-  expect(scenes).toHaveLength(30)
+  expect(scenes).toHaveLength(37)
   // A question, a result or an alarm shows only when there is one.
   expect(scenes.filter(pose => !(BREAKS as string[]).includes(pose)).sort()).toEqual(['asking', 'cheering', 'commit', 'rocket', 'trophy', 'worried'])
   expect(new Set(BREAKS).size).toBe(BREAKS.length)
@@ -87,4 +87,71 @@ test('idle, the breaks come in another order each time, every one once, with cal
   }
   // Six shuffles of seven marked breaks all alike would be one chance in 5040 to the fifth.
   expect(orders.size > 1).toBe(true)
+})
+
+const SINGLE_FIELD = ['securing', 'playing', 'wiring', 'launching', 'designing', 'publishing', 'minting'] as const
+
+test('the scenes of the single fields are drawn, move, and stay on the stage', () => {
+  for (const pose of SINGLE_FIELD) {
+    const drawings = new Set<string>()
+    const broken: string[] = []
+    for (let tick = 0; tick < 120; tick += 1) {
+      const pixels = sprite({ pose, tick, helpers: 0, gaze: 0 })
+      if (pixels.length > 160) broken.push(`${tick}: ${pixels.length} pixels`)
+      for (const { x, y, w, h, color } of pixels) {
+        const onStage = x >= 0 && x <= GRID_W && y >= 0 && y <= GRID_H
+        if (![x, y, w, h].every(n => Number.isFinite(n)) || !(w > 0 && h > 0) || !onStage || !/^#[0-9a-f]{6}$/i.test(color)) {
+          broken.push(`${tick}: ${JSON.stringify({ x, y, w, h, color })}`)
+        }
+      }
+      drawings.add(JSON.stringify(pixels))
+    }
+    expect([pose, broken.slice(0, 5)]).toEqual([pose, []])
+    expect([pose, drawings.size >= 8]).toEqual([pose, true])
+  }
+})
+
+type Box = { x: number; y: number; w: number; h: number; color: string }
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+test('playing: the block goes through the little man only while he is up over it', () => {
+  const clashes: number[] = []
+  let meetings = 0
+  for (let tick = 0; tick < 72; tick += 1) {
+    const pixels = sprite({ pose: 'playing', tick, helpers: 0, gaze: 0 }) as Box[]
+    const blocks = pixels.filter(p => p.color === BRICK && near(p.w, 2.6) && near(p.h, 3))
+    const men = pixels.filter(p => p.color === CLAY && near(p.w, 3.6) && near(p.h, 3.5))
+    for (const block of blocks) {
+      for (const man of men) {
+        meetings += 1
+        if (overlaps(block, man)) clashes.push(tick)
+      }
+    }
+  }
+  expect(meetings > 0).toBe(true)
+  expect(clashes).toEqual([])
+})
+
+const CHAIN_COLORS = ['#6e40c9', '#1f6feb', '#238636'] // purple, blue, green
+
+test('minting: each chain block drops one slot a tick, and meets its next place at the loop', () => {
+  const chain = (tick: number) =>
+    (sprite({ pose: 'minting', tick, helpers: 0, gaze: 0 }) as Box[]).filter(p => near(p.w, 9) && CHAIN_COLORS.includes(p.color))
+  const before = chain(39)
+  const after = chain(40)
+  // The new block falls in at the top: it is the highest box at the start of the loop.
+  const top = Math.min(...after.map(p => p.y))
+  const settled = after.filter(p => p.y !== top)
+  let matched = 0
+  for (const box of before) {
+    const next = settled.find(p => p.color === box.color)
+    if (next === undefined) continue // the one that becomes the new falling block
+    matched += 1
+    const gap = next.y - box.y
+    expect([box.color, gap >= -1e-6 && gap <= 1.5 + 1e-6]).toEqual([box.color, true])
+  }
+  // At tick 39 the purple block is below the stage, so it is not drawn; the other two are.
+  expect(before).toHaveLength(2)
+  expect(matched).toBe(2)
 })

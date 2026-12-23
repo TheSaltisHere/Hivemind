@@ -2,13 +2,13 @@
 import type { Win, Work } from '../../../types'
 
 // What may stand in front of the command itself, and says nothing about it.
-const OPTIONS = String.raw`(?:\s+-{1,2}[\w-]+(?:=\S+)?)*`
+const OPTIONS = String.raw`(?:\s+-{1,2}\w[\w-]*(?:=\S+)?)*`
 const IN_FRONT = [
   String.raw`(?:!|if|then|else|elif|do|while|until|time|exec|command|nohup|env|sudo${OPTIONS}|caffeinate${OPTIONS}|nice(?: -n \S+)?)\s+`,
   String.raw`\w+=(?:"[^"]*"|'[^']*'|[^\s"'])*\s+`,
   String.raw`g?timeout${OPTIONS}\s+\d\S*\s+`,
   String.raw`xargs(?:\s+-\w+(?:\s+(?:\d+|\{\}))?)*\s+`,
-  String.raw`(?:npx|bunx|uvx|pnpm (?:dlx|exec)|yarn dlx|pipx run|bundle exec)${OPTIONS}\s+`,
+  String.raw`(?:npx|bunx|uvx|pnpm (?:dlx|exec)|yarn dlx|pipx run|bundle exec|fvm)${OPTIONS}\s+`,
   String.raw`(?:uv|poetry|pipenv|pdm|hatch|rye) run(?:\s+--(?:with|python|group|extra|package|env-file|directory|project)\s+\S+|\s+-{1,2}[\w-]+(?:=\S+)?)*\s+`,
   String.raw`(?:conda|mamba) run(?:\s+-[np]\s+\S+)?${OPTIONS}\s+`,
   String.raw`docker(?:-|\s+)compose(?:\s+(?:-f|-p|--profile|--env-file)\s+\S+)*\s+(?:exec|run)(?:\s+(?:-[eu]\s+\S+|-\S+))*\s+[\w.-]+\s+`,
@@ -77,15 +77,18 @@ function bare(text: string): string[] {
 }
 
 type Sign = (command: string) => boolean
-const RUN_OPTIONS = String.raw`(?: --?(?:prefix|filter|cwd|dir)[ =]\S+| -[Cw] \S+| -\w+)*`
+const RUN_OPTIONS = String.raw`(?: --?(?:prefix|filter|cwd|dir)[ =][^-\s]\S*| -[Cw] [^-\s]\S*| -\w+)*`
 const RUN = String.raw`(?:npm|pnpm|yarn|bun|deno)${RUN_OPTIONS}(?: workspace \S+)?(?: run${RUN_OPTIONS})?`
 
 /** A command by its first words, called straight or as a Python module. */
 const command = (words: string): Sign => {
-  const known = new RegExp(`^(?:python(?:\\s+-(?!m\\b)\\S+)* -m )?(?:${words})(?![\\w-])`)
+  const known = new RegExp(`^(?:python(?:\\s+-(?!m\\b)\\S+)* -m )?(?:${words})(?![\\w.=-])`)
 
   return text => known.test(text)
 }
+
+// Either of several commands.
+const either = (...signs: Sign[]): Sign => text => signs.some(sign => sign(text))
 
 const SCRIPT = /^(?:(?:python|bash|sh|zsh|node|tsx|ts-node|bun|deno run|go run|accelerate launch|torchrun|deepspeed|modal run|sbatch|make|source|\.)(?:\s+-{1,2}[\w-]+(?:=\S+|\s+\d+)?)*\s+(?:"([^"]+)"|'([^']+)'|([^\s"'<>]+))|([\w.-]+\.(?:sh|py))(?=\s|$))/
 
@@ -101,69 +104,183 @@ const script = (words: string): Sign => {
   }
 }
 
-const TESTS = command(
-  String.raw`${RUN} (?:test|e2e)\S*|(?:cargo|go|swift|dotnet|mix|make|gradle|gradlew|mvn|claude plugin|rails|deno|bun|artisan|forge|deepeval) test|(?:cargo )?nextest|(?:mvn|gradle|gradlew|mvnw)(?: -\S+)* (?:test|verify|check)|mvnw test|php artisan test|node (?:-\S+ )*--test|python (?:\S*/)?manage\.py test|jest|vitest|py\.?test|unittest|tox|nox|mocha|ava|rspec|phpunit|pest|playwright test|cypress run|ctest|newman run|schemathesis|hurl|behave|cucumber`,
+// Some tools run their tests as a script, or a game engine with a flag.
+const runsTests = either(
+  (text: string) => /^(?!.*install\.packages)Rscript\b.*\s-e\s.*(?:testthat|devtools::test)/.test(text),
+  (text: string) => /^julia\b.*Pkg\.test/.test(text),
+  (text: string) => /^godot\S*\b.*(?:-s\s+\S*addons\/gut|--test)/.test(text),
+  (text: string) => /^(?:unity|Unity)\b.*-runTests|^UnrealEditor\S*\b.*Automation/.test(text),
 )
-const LOADS = command(String.raw`k6|locust`)
+
+const TESTS = either(
+  command(String.raw`${RUN} (?:test|e2e)\S*|(?:cargo|go|swift|dotnet|mix|make|gradle|gradlew|mvn|claude plugin|rails|deno|bun|artisan|forge|deepeval) test`),
+  command(String.raw`(?:cargo )?nextest|(?:mvn|gradle|gradlew|mvnw)(?: -\S+)* (?:test|verify|check)|mvnw test|php artisan test|node (?:-\S+ )*--test`),
+  command(String.raw`python (?:\S*/)?manage\.py test|jest|vitest|py\.?test|unittest|tox|nox|mocha|ava|rspec|phpunit|pest|playwright test`),
+  command(String.raw`cypress run|ctest|newman run|schemathesis|hurl|behave|cucumber`),
+  command(String.raw`(?:flutter|dart|sbt|lein|mill|zig|elixir|stack|cabal|dune|bazel|bazelisk|buck2|crystal|nim|truffle|hardhat|zig build) test`),
+  command(String.raw`(?:anchor|brownie|ape|pio|platformio|catkin|molecule|terraform|tofu|helm|dbt|nx|turbo|lerna|moon) test`),
+  command(String.raw`colcon test(?:-result)?|aptos move test|sui move test|xcodebuild\b(?:\s+\S+)*?\s+(?:test|test-without-building)(?=\s|$)`),
+  command(String.raw`detox test|maestro test|patrol test|bats|busted|robot|pabot|wdio|testcafe|karma|jasmine|tap|web-test-runner|wtr`),
+  command(String.raw`stryker|mutmut|pytest-watch|ptw|nosetests|prove`),
+  command(String.raw`gradlew? (?:\S+:)?(?:connected\w*Test|test\w*Test)`),
+  command(String.raw`kitchen (?:test|verify)|inspec exec|conftest test|opa test|(?:west )?twister|R CMD check|echidna|medusa fuzz|codecept|paratest`),
+  runsTests,
+)
+const LOADS = command(String.raw`k6|locust|artillery|gatling|jmeter|siege|h2load|oha|bombardier|autocannon`)
 const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list\w*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
 const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text)
 const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(text)
-const isTest: Sign = text => TESTS(text) && !PRETENDS.test(text)
+// Set-up and dry runs: they run no test, whatever the words say.
+const SET_UP = /^(?:tap|karma|jasmine|codecept|stryker|wdio|mutmut|vitest|tox) (?:init|config|report|results|show|install|help)(?=\s|$)/
+const TESTS_NOTHING = /\s(?:-{1,2}dump-config|-?-dry(?:-?run)?(?:=\S+)?|--build-only|--cmake-only|--without-testing|-help|-showTestPlans)(?=\s|$)/
+const SETUP = either(text => SET_UP.test(text), text => TESTS_NOTHING.test(text), text => /^(?:colcon test-result\b|robot$)/.test(text))
+const isTest: Sign = text => TESTS(text) && !PRETENDS.test(text) && !SETUP(text)
+
+// ImageMagick's convert and identify, only when an image or a PDF is named.
+const IMAGE_TOOL: Sign = text =>
+  /^(?:convert|identify)(?![\w.=-])/.test(text) && /\.(?:png|jpe?g|gif|svg|webp|tiff?|ico|heic|avif|bmp|pdf)(?!\w)/i.test(text)
 
 // Commands that say what the work is. In a line of several the first of these that fits wins, so what says most comes first.
 const COMMANDS: [Sign, Work][] = [
   [script('eval|bench|scor(?:e|ing)|judge'), 'evaluating'],
   [command(String.raw`deepeval|lm_eval|lm-eval|lighteval|inspect eval|promptfoo|ragas|claude plugin eval|tensorboard|wandb|mlflow|wrk|ab|hey|vegeta|hyperfine|py-spy|cProfile|pyinstrument|scalene|memray`), 'evaluating'],
+  [command(String.raw`lighthouse|lhci|${RUN} (?:\S*:)?bench\S*|${RUN} analyze\S*|cargo bench|go tool (?:pprof|trace)|perf|valgrind`), 'evaluating'],
+  [command(String.raw`heaptrack|flamegraph|samply|instruments|xcrun xctrace|clinic|0x`), 'evaluating'],
+  [command(String.raw`source-map-explorer|promtool|logcli|datadog\S*|sentry-cli`), 'evaluating'],
   [TESTS, 'testing'],
   [LOADS, 'testing'],
   [script('train|fine_?-?tun|sft|dpo|grpo|lora(?![a-z])'), 'training'],
   [command(String.raw`accelerate launch|torchrun|deepspeed|torch\.distributed\S*|axolotl|llamafactory-cli train|mlx_lm\.lora`), 'training'],
+  [command(String.raw`sbatch|srun|yolo train|nemo|kohya\S*|autotrain|ludwig train`), 'training'],
   [script('migrat|seed|backfill|init_?-?db|create_?tables|(?:reset|setup)_?db'), 'querying'],
   [script('preprocess|dataset|prepare|tokeni[sz]e|embed|ingest|etl(?![a-z])|clean_|chunk|re_?index|index_|scrap(?:e|ing)|crawl'), 'sorting'],
   [command(String.raw`dvc|airflow|dagster|prefect|spark-submit|kafka-\w+\S*|luigi`), 'sorting'],
+  [command(String.raw`snakemake|nextflow|cwltool|meltano|singer|great_expectations|soda scan|beam|flink|nifi|kedro|metaflow|samtools`), 'sorting'],
+  [command(String.raw`bcftools|bedtools|bwa|bowtie2|STAR|gatk|fastqc|multiqc|blastn|blastp|ogr2ogr|ogrinfo|gdal\S*|tippecanoe`), 'sorting'],
+  [command(String.raw`spark-shell|spark-sql|pyspark|csv\w+|xsv|qsv|mlr`), 'sorting'],
   [script('tests?(?![a-z])|smoke'), 'testing'],
+  // The new kinds: before installing and deploying, so that a security scan is not a download.
+  [command(String.raw`godot\S*(?:\s+\S+)*?\s--export\S*`), 'building'],
+  [command(String.raw`semgrep|trivy|grype|syft|snyk|gitleaks|trufflehog|detect-secrets|git-secrets|bandit|safety (?:check|scan)`), 'securing'],
+  [command(String.raw`pip-audit|(?:npm|pnpm|yarn|bun)(?: run)? audit|cargo (?:audit|deny|vet)|bundle audit|bundler-audit|brakeman|gosec`), 'securing'],
+  [command(String.raw`govulncheck|checkov|tfsec|terrascan|kics|kube-bench|kube-hunter|kubescape|kubesec|docker scout|dockle|cosign`), 'securing'],
+  [command(String.raw`osv-scanner|dependency-check|codeql|sonar-scanner|zap(?:\.sh|-\S+)?|zaproxy|nikto|nuclei|nmap|masscan|sqlmap|ffuf|gobuster|dirb`), 'securing'],
+  [command(String.raw`wfuzz|hydra|john|hashcat|msfconsole|msfvenom|burpsuite|testssl\S*|sslyze|sslscan|lynis`), 'securing'],
+  [command(String.raw`slither|mythril|myth|wireshark|tshark|tcpdump|yara`), 'securing'],
+  [command(String.raw`volatility\S*|vol|radare2|r2|ghidra\S*|analyzeHeadless|binwalk|objdump|claude-security`), 'securing'],
+  [command(String.raw`godot\S*|unity|Unity|unity-editor|unityhub|UnrealEditor\S*|UE4Editor|RunUAT\S*|love|butler|steamcmd|bevy`), 'playing'],
+  [command(String.raw`defold|bob\.jar|gamemaker|igor|pygame\S*|pygbag|renpy|minecraft`), 'playing'],
+  [command(String.raw`arduino|arduino-cli|arduino-ide|pio(?!\s+pkg)|platformio|idf\.py|esptool(?:\.py)?|espflash|probe-rs`), 'wiring'],
+  [command(String.raw`cargo (?:flash|embed)|openocd|west (?:build|flash|debug|update)|avrdude|dfu-util|st-flash|st-info|stm32\S*`), 'wiring'],
+  [command(String.raw`JLinkExe|JLink\S*|nrfjprog|nrfutil|picotool|mpremote|ampy|rshell|circup|tinygo|minicom|picocom|screen /dev/\S+`), 'wiring'],
+  [command(String.raw`kicad-cli|ngspice|yosys|nextpnr\S*|iverilog|verilator|vvp|vivado|quartus\S*|ghdl|openFPGALoader|bitbake`), 'wiring'],
+  [command(String.raw`make menuconfig|ros2|roslaunch|rosrun|roscore|colcon build|catkin_make|catkin build|gazebo|gz|i2cdetect`), 'wiring'],
+  [command(String.raw`gpio\S*`), 'wiring'],
+  [command(String.raw`flutter (?:run|install|drive|attach|emulators|devices|logs)`), 'launching'],
+  [command(String.raw`xcrun (?:simctl|devicectl|altool|notarytool|testflight)|adb|emulator|avdmanager|sdkmanager|bundletool|fastlane`), 'launching'],
+  [command(String.raw`expo (?:start|run:\S+|publish)|eas (?:build|submit|update)|react-native (?:run-\w+|start|log-\w+)`), 'launching'],
+  [command(String.raw`(?:cap|capacitor|ionic capacitor|ionic cordova|cordova|ionic) (?:run|open|sync|emulate)|tauri (?:android|ios)`), 'launching'],
+  [command(String.raw`ios-deploy|idb|scrcpy|shorebird|codepush|appcenter|gradlew? (?:\S+ )*?(?:\S*:)?install(?:Debug|Release)`), 'launching'],
+  [either(command('magick|mogrify|montage'), IMAGE_TOOL), 'designing'],
+  [command(String.raw`inkscape|gimp|blender|openscad|freecad\S*|ffmpeg|ffprobe|svgo|rsvg-convert|cairosvg|cwebp|avifenc|pngquant`), 'designing'],
+  [command(String.raw`optipng|oxipng|jpegoptim|sips|qlmanage|exiftool|potrace|figma\S*|style-dictionary|remotion|manim|sox|lilypond`), 'designing'],
+  [command(String.raw`povray|gltf-\S*|gltfpack|iconutil|svgr|storybook|${RUN} (?:build-)?storybook|chromatic`), 'designing'],
+  [command(String.raw`mkdocs|sphinx-\w+|docusaurus|vitepress|vuepress|mdbook|hugo|jekyll|eleventy|zensical|pandoc|quarto`), 'publishing'],
+  [command(String.raw`jupyter-book|asciidoctor\S*|antora|typst|latexmk|pdflatex|xelatex|lualatex|tectonic|bibtex|biber|latexdiff`), 'publishing'],
+  [command(String.raw`texcount`), 'publishing'],
+  [command(String.raw`typedoc|jsdoc|doxygen|pdoc|rustdoc|cargo doc|go doc|godoc|dart doc|swift package generate-documentation|docc`), 'publishing'],
+  [command(String.raw`redocly|marp|slidev|vale|markdownlint\S*|weasyprint|wkhtmltopdf|${RUN} docs\S*|make (?:docs|html|latexpdf|pdf)`), 'publishing'],
+  [command(String.raw`hardhat(?!\s+node)|truffle(?!\s+test)|forge(?!\s+test)|cast|anvil|chisel|anchor(?!\s+test)|solana\S*|spl-token`), 'minting'],
+  [command(String.raw`solc|vyper|brownie|ape|geth|near|starkli|scarb|sncast|aptos|sui|bitcoin-cli|lightning-cli|lncli|ipfs`), 'minting'],
+  [command(String.raw`ganache\S*|subgraph|graph (?:codegen|build|deploy)|wagmi`), 'minting'],
   [command(String.raw`(?:hf|huggingface-cli|kaggle [\w-]+) download|ollama pull|git (?:lfs pull|clone|submodule)|gh repo clone|wget|aria2c|aws s3 (?:cp|sync)|gsutil|curl(?!.*\s(?:-X|-w|-d|--data\S*|--write-out)\s)(?=.*\s(?:-(?!-)\w*O|--remote-name|(?:-(?!-)\w*o|--output)\s+(?!/dev/null|-(?:\s|$))))`), 'installing'],
   [script('infer|generat|predict|chat|agent|prompt'), 'chatting'],
   [command(String.raw`ollama run|llama-cli|llama-server|vllm|mlx_lm\.generate|llm|claude (?:-p|--print)`), 'chatting'],
   [command(String.raw`python (?:\S*/)?manage\.py (?:\w*migrat\w*|loaddata|dumpdata|dbshell|flush|inspectdb)|(?:rails|rake|php artisan) (?:db|migrate)\S*|flask db|alembic|prisma|drizzle-kit|knex|typeorm|sequelize|flyway|liquibase|goose|dbmate|sqlx|diesel|dbt|psql|pg_\w+|createdb|dropdb|mysql\w*|sqlite3|mongosh?|mongodump|mongorestore|redis-cli|duckdb|clickhouse\S*|bq|snowsql|supabase (?:db|migration)`), 'querying'],
   [command(String.raw`${RUN} (?:\S*:)?(?:migrat\w*|db|seed)(?::\S+)?`), 'querying'],
+  [command(String.raw`cqlsh|influx|cypher-shell|neo4j|etcdctl|sqlcmd|sqlplus|trino|presto|beeline|hive|athena|surreal|cockroach`), 'querying'],
+  [command(String.raw`turso|planetscale|pscale|neonctl|litecli|pgcli|mycli|usql|atlas (?:schema|migrate)|sqlfluff|supabase gen`), 'querying'],
+  [command(String.raw`hasura|dynamodb\S*|aws (?:dynamodb|rds|athena)|meilisearch|opensearch\S*|elasticsearch\S*`), 'querying'],
   [command(String.raw`${RUN} (?:install|add|ci|sync|i|update|upgrade|remove|uninstall)|yarn(?=\s*$)|(?:brew|pip3?|pipx|uv pip|uv|poetry|cargo|gem|bundle|pod|apt|apt-get|conda|mamba|composer|mise|asdf|nvm) (?:install|add|sync|update|upgrade|lock|remove|uninstall|require)|(?:conda|mamba)(?: env)? create|(?:uv |virtual)?venv|go (?:mod|get|install)|dotnet restore|corepack`), 'installing'],
+  [command(String.raw`vcpkg|conan|nix-env|nix (?:develop|shell|profile)|port|choco|winget|scoop|dnf|yum|pacman|apk|zypper|snap`), 'installing'],
+  [command(String.raw`flatpak|opam|luarocks|cpanm?|mix deps\.\S+|rebar3 get-deps|stack setup|cabal update|rustup|pyenv|rbenv|nodenv`), 'installing'],
+  [command(String.raw`volta|sdk install|flutter pub|dart pub|swift package (?:resolve|update)|carthage|tuist install|xcodes|go work|expo install|(?:cap|cordova plugin|cordova platform|ionic cordova plugin) add|pio pkg install|platformio pkg install`), 'installing'],
+  [command(String.raw`renv::restore`), 'installing'],
+  [(text: string) => /^Rscript\b.*(?:install\.packages|renv::restore)/.test(text), 'installing'],
   [command(String.raw`git (?:merge|rebase|cherry-pick|mergetool)`), 'reviewing'],
   [command(String.raw`${RUN} (?:deploy|release)\S*|npm publish|vercel|netlify|fly(?:ctl)?|wrangler|firebase deploy|modal deploy|railway|render|cdk|serverless|sls|supabase functions deploy|terraform|tofu|terragrunt|pulumi|helm|helmfile|kubectl|minikube|kind|k9s|kustomize|skaffold|argocd|eksctl|gcloud|aws|az|heroku|ansible\S*|sam deploy|systemctl|service|nginx|caddy|ssh|scp|rsync(?=.*\s\S+:)|pm2|docker|docker-compose|podman|gh (?:workflow|release)`), 'deploying'],
+  [command(String.raw`nomad|consul|packer|vagrant|chef\S*|knife|puppet|salt\S*|crossplane|flux|istioctl|linkerd|oc|doctl|linode-cli|zapier`), 'deploying'],
+  [command(String.raw`hcloud|oci|ibmcloud|cdktf|sst|amplify|cf|kamal|cap (?:production|staging) deploy|dokku|coolify|surge`), 'deploying'],
+  [command(String.raw`supervisorctl|launchctl|crontab|act|circleci|gitlab-runner|jenkins\S*`), 'deploying'],
+  [command(String.raw`twine upload|cargo publish|gem push|poetry publish|uv publish|${RUN} publish|nuget push|dotnet nuget push`), 'deploying'],
+  [command(String.raw`dotnet publish|mvn deploy|changeset publish|semantic-release|goreleaser|nerdctl|buildah|skopeo|crane|kaniko`), 'deploying'],
+  [command(String.raw`k3d|k3s|virsh|qemu\S*|limactl|colima|multipass`), 'deploying'],
   [script('deploy|release|provision'), 'deploying'],
   [command(String.raw`git (?:diff|show|log|blame)|gh pr`), 'reviewing'],
   [command(String.raw`(?:gradlew?|mvnw?) (?:\S+:)?(?:bootRun|run)`), 'running'],
   [command(String.raw`${RUN} (?:\S*:)?(?:build|compile|typecheck|type-check|tsc)\S*|make(?! -n)|cmake|ninja|meson|bazel|tsc|xcodebuild|gradle|gradlew|mvn|mvnw|(?:cargo|go|swift|next|vite|uv|poetry|hatch|dotnet|sam|turbo|nx) (?:build|run-many)|python setup\.py|build|cargo check|go (?:vet|generate)|protoc|buf|webpack|esbuild|tsup|rollup|maturin|pyinstaller|cython|gcc|clang|g\+\+|rustc|javac`), 'building'],
+  [command(String.raw`flutter build|dart (?:compile|run build_runner)|expo (?:export|prebuild)|swiftc|kotlinc|scalac|sbt|mill`), 'building'],
+  [command(String.raw`zig (?:build|cc|build-exe)|nim c|crystal build|ghc|stack build|cabal build|dune build|ocamlc|ocamlopt|erlc`), 'building'],
+  [command(String.raw`rebar3|mix (?:compile|release)|elm make|gleam build|odin build|fpc|gfortran|nvcc|emcc|em\+\+|wasm-pack`), 'building'],
+  [command(String.raw`wasm-bindgen|trunk build`), 'building'],
+  [command(String.raw`tauri build|electron-builder|electron-forge|electron-packager|msbuild|xcodegen|tuist|xcbeautify|ld|strip`), 'building'],
+  [command(String.raw`arm-none-eabi-(?:gcc|g\+\+|as|ld)`), 'building'],
+  [command(String.raw`lipo|autoreconf|configure|scons|buck2 build|pants|parcel build|rspack|rolldown|swc|babel|sass|postcss`), 'building'],
+  [command(String.raw`tailwindcss|lessc|ng build|nuxt build|astro build|svelte-kit|remix build|gatsby build|ember build`), 'building'],
+  [command(String.raw`${RUN} tauri build|xcrun swift build`), 'building'],
+  [command(String.raw`openapi-generator\S*|orval|graphql-codegen|wails build|cargo (?:ndk|apk)|cargo tauri (?!dev)\S+|(?:ionic|cordova) build|nix build`), 'building'],
+  [command(String.raw`nix-build|R CMD (?:build|INSTALL)|mex|mcc`), 'building'],
 ]
 
 // Commands that come along with nearly any work, so these count only when a line holds none of the above and writes no file.
 const ALONG: [Sign, Work][] = [
   [command(String.raw`${RUN} (?:\S*:)?(?:dev|start|serve|preview)\S*|uvicorn|gunicorn|hypercorn|celery|rq|flask run|fastapi (?:dev|run)|streamlit run|langgraph dev|next (?:dev|start)|vite|http\.server|rails s\w*|jupyter\S*|papermill|marimo|nvidia-smi|nvtop|gpustat|rocm-smi|asitop`), 'running'],
+  [command(String.raw`hardhat node|Rscript|R|julia|matlab|octave|sage|mathematica|wolframscript|stata|sas|spss|ghci|irb|pry|iex`), 'running'],
+  [command(String.raw`scala|lua|perl|php|ruby|java|dart run|deno run|node|python|tauri dev|cargo tauri dev|ionic serve|wails dev|electron|htop`), 'running'],
+  [command(String.raw`top|btop|tmux|watch`), 'running'],
   [command(String.raw`git (?:mv|rm|apply|am)|patch`), 'typing'],
   [command('git grep'), 'searching'],
-  [command('git|gh|hub|glab'), 'reviewing'],
-  [command(String.raw`${RUN} (?:lint|format|fmt)\S*|eslint|prettier|ruff|black|isort|biome|mypy|pyright|cargo (?:fmt|clippy|clean)|gofmt|rm|trash`), 'running'],
-  [command(String.raw`curl|https?|xh|grpcurl|wscat|websocat|open https?:\S*`), 'browsing'],
+  [command('git|gh|hub|glab|jj|svn|hg|p4|gitk|tig|lazygit|delta|difft'), 'reviewing'],
+  [command(String.raw`${RUN} (?:lint|format|fmt)\S*|eslint|prettier|ruff|black|isort|biome|mypy|pyright|cargo (?:fmt|clippy|clean)`), 'running'],
+  [command(String.raw`gofmt|rm|trash|swiftlint|swiftformat|ktlint|detekt|rubocop|golangci-lint|staticcheck|checkstyle|clang-format`), 'running'],
+  [command(String.raw`clang-tidy|cppcheck|shellcheck|shfmt|stylelint|oxlint|dart (?:format|analyze)|flutter analyze|hadolint`), 'running'],
+  [command(String.raw`yamllint|actionlint|tflint|pre-commit|lefthook|husky|expo (?:lint|doctor)|expo-doctor`), 'running'],
+  [command(String.raw`curl|https?|httpie|xh|grpcurl|wscat|websocat|ping|dig|nslookup|host|traceroute|mtr|whois|netstat|ss|ngrok`), 'browsing'],
+  [command(String.raw`cloudflared|lynx|w3m|open (?:https?:\S*|\S+\.html?)|open -a (?:Safari|"Google Chrome"|Firefox)`), 'browsing'],
   [command('cp|mv'), 'typing'],
   [command('sleep|wait'), 'thinking'],
   [command('screencapture'), 'browsing'],
-  [command('grep|egrep|rg|find|fd|ag|ack|which|whereis|locate|mdfind|graphify query'), 'searching'],
+  [command('grep|egrep|rg|find|fd|ag|ack|which|whereis|locate|mdfind|graphify query|ast-grep|sg|ctags|fzf|zoekt'), 'searching'],
   [command('cat|bat|head|tail|less|more|sed|awk|jq|yq|nl|cut|sort|uniq|column|ls|tree|wc|du|df|stat|file|diff|cmp|journalctl'), 'reading'],
+  [command(String.raw`strings|hexdump|xxd|od|readelf|otool|plutil|man|tldr|glow|exa|eza|lsd|stern|kubetail|dmesg`), 'reading'],
   [command('touch|mkdir'), 'typing'],
+  // The side tools of security: only when nothing else in the line says more.
+  [command('gpg|age|sops|vault|certbot|mkcert|ssh-keygen|keytool|codesign|spctl'), 'securing'],
 ]
 
 // Files he knows, by their names: when written, and when only read.
+// Data a script reads, or writes: tables, arrays, genomes, maps.
+const DATA = /\.(?:csv|tsv|jsonl|parquet|feather|arrow|avro|orc|xlsx?|h5|hdf5|npy|npz|ndjson|geojson|fasta|fastq|vcf|bed)$/i
 const WRITES: [RegExp, Work][] = [
-  [/\.(?:csv|tsv|jsonl|parquet)$/i, 'sorting'],
-  [/\.(?:sql|prisma)$|(?:^|\/)(?:migrations?|alembic)\/.*\.\w+$/i, 'querying'],
+  [DATA, 'sorting'],
+  [/\.(?:sql|prisma|cypher|cql|dbml|ddl)$|(?:^|\/)(?:migrations?|alembic)\/.*\.\w+$/i, 'querying'],
+  [/\.(?:tscn|tres|unity|prefab|uasset|umap|rpy)$/i, 'playing'],
+  [/\.(?:kicad_\w+|sch|brd|dts|dtsi|ino|sv|vhdl?)$|(?:^|\/)(?:rtl|hdl|verilog|fpga)\/.*\.v$/i, 'wiring'],
+  [/\.(?:svg|sketch|psd|blend|scad|gltf|stl|afdesign)$/i, 'designing'],
+  [/\.(?:tex|bib|typ|adoc|rst|qmd)$/i, 'publishing'],
+  [/\.(?:sol|vy|cairo)$/i, 'minting'],
+  [/(?:^|\/)(?:\.gitleaks\.toml|\.snyk|\.trivyignore|trivy\.yaml|SECURITY\.md)$|\.semgrep\.ya?ml$|\.rego$/i, 'securing'],
+  [/(?:^|\/)(?:AndroidManifest\.xml|Info\.plist|Podfile|Fastfile|Appfile|eas\.json)$|\.(?:entitlements|storyboard|xib)$/i, 'launching'],
+  [/(?:^|\/)(?:Pulumi\.[\w.-]+\.ya?ml|Vagrantfile|Chart\.yaml|kustomization\.yaml|cloudbuild\.yaml)$/i, 'deploying'],
+  [/(?:^|\/)(?:azure-pipelines\.yml|bitbucket-pipelines\.yml|\.circleci\/config\.yml|playbook[\w.-]*\.ya?ml)$|\.(?:nomad|hcl)$/i, 'deploying'],
   [
     /(?:^|\/)(?:Dockerfile[\w.-]*|[\w.-]+\.dockerfile|(?:docker-)?compose[\w.-]*\.ya?ml|Procfile|Caddyfile|Jenkinsfile|nginx[\w.-]*\.conf|fly\.toml|vercel\.json|netlify\.toml|render\.yaml|railway\.\w+|wrangler\.\w+|serverless\.ya?ml|\.gitlab-ci\.yml)$|(?:^|\/)\.github\/workflows\/|(?:^|\/)(?:k8s|kubernetes|helm|charts)\/.*\.(?:ya?ml|tpl)$|\.(?:tf|tfvars)$/i,
     'deploying',
   ],
 ]
 const READS: [RegExp, Work][] = [
-  [/\.pdf$/i, 'studying'],
-  [/\.(?:csv|tsv|jsonl|parquet)$/i, 'sorting'],
+  [/\.(?:pdf|epub|djvu|bib)$/i, 'studying'],
+  [DATA, 'sorting'],
 ]
 const PAPERS = /arxiv|openreview|aclanthology|semantic_?scholar|papers?\b|\.pdf\b/i
 
@@ -182,14 +299,25 @@ function writtenBy(raw: string, commands: string[]): string | undefined {
 
 // Other tools, by name. Again the first that fits. A word counts where it begins: `list_files`, not `playlist`.
 const word = (words: string) => new RegExp(`(?<![a-zA-Z])(?:${words})|(?<=[a-z])(?:${words.replace(/(^|\|)([a-z])/g, (_all, bar, letter) => bar + letter.toUpperCase())})`)
+// Tool names that carry a product's name, whatever the case: `iOS_Simulator`, `figma`. A word must begin where it says.
+const name = (words: string) => new RegExp(`(?<![a-zA-Z])(?:${words})`, 'i')
 const TOOLS: [RegExp, Work][] = [
   [/^AskUserQuestion$/, 'asking'],
   [/^(?:Agent|Task|Workflow)$|start_session/, 'delegating'],
   [/^(?:Todo|Task(?:Create|Update|List|Get)|EnterPlan|ExitPlan)|update_plan|plan_mode/, 'planning'],
   [/^(?:Monitor|TaskOutput|ScheduleWakeup|Cron)|scheduled_task|wait_for|wrap_up/, 'thinking'],
+  [name('simulator|emulator|xcode|android|ios_|mobile_'), 'launching'],
+  [name('arduino|platformio|esp32|kicad|home_?assistant'), 'wiring'],
+  [name('figma|canva(?!s)|penpot|sketch|blender|photoshop|illustrator'), 'designing'],
+  [name('snyk|semgrep|sonarqube|sonarcloud|vulnerab\\w*|security|trivy'), 'securing'],
+  [name('unity|godot|unreal|roblox'), 'playing'],
+  [name('solana|etherscan|ethereum|web3|onchain|alchemy'), 'minting'],
+  [name('grafana|datadog|prometheus|newrelic|posthog|amplitude|sentry'), 'evaluating'],
+  [name('linear(?!_regression|_algebra)|jira|asana|trello|clickup|shortcut(?=_?story|com)'), 'planning'],
   [/screenshot|computer-use/i, 'browsing'],
   [/browser|chrome|playwright|^Web/i, 'browsing'],
   [/deploy/i, 'deploying'],
+  [name('vercel|netlify|cloudflare|kubernetes|terraform|docker|aws|gcp|azure'), 'deploying'],
   [/github|gitlab|pull_request|merge_request|ccd_pr__/i, 'reviewing'],
   [/^SendMessage$|(?:send|reply|post|draft)_\w*|_send|_reply/i, 'thinking'],
   [/context7.*docs|_docs?__(?:get|read)|^Skill$/i, 'reading'],
@@ -199,6 +327,7 @@ const TOOLS: [RegExp, Work][] = [
   [/show_widget/, 'typing'],
   [word('edit|replace|insert|write|create_text'), 'typing'],
   [word('read|get|list|query'), 'reading'],
+  [name('snowflake|bigquery|postgres|mongo|redis|supabase|neon'), 'querying'],
   [word('run|stop|exec\\w*'), 'running'],
 ]
 
@@ -328,8 +457,13 @@ export function draftOf(tool: string, json: string, isBroken = false): Work | un
 
 type Ran = { deny?: string; isError?: boolean; result?: unknown; text?: string }
 const FAILED = /\b[1-9]\d* (?:fail(?:ed|ures?|ing)?|errors?)\b|\bFAIL(?:ED)?\b|\[rejected\]|^(?:error|fatal):/m
+// Other words that say a run failed, even when a pipe hides its status.
+const FAILED_TOO = [/^not ok /m, /^# fail(?:ed)? [1-9]\d*/mi, /\bfail(?:ures?|ed)?: [1-9]\d*/i, /\[Failed\]/, /\bERROR=[1-9]\d*/, /\b[1-9]\d* control failures?\b/, /Status: [1-9]\d* ERROR/]
+const failed = (text: string) => FAILED.test(text) || FAILED_TOO.some(words => words.test(text))
 // It went well, but nothing was done.
 const NO_TESTS = /no tests? (?:ran|found|to run)|collected 0 items|\bRan 0 tests/i
+const NO_TESTS_TOO = [/^1\.\.0\b/m, /^(?=[^\n]*\b0 successes\b)(?![^\n]*[1-9])/m, /No specs found|No tests were found/i]
+const noTests = (text: string) => NO_TESTS.test(text) || NO_TESTS_TOO.some(words => words.test(text))
 const NO_PUSH = /Everything up-to-date/
 const NO_COMMIT = /nothing (?:added )?to commit|no changes added to commit/
 const CRASHED = /^Traceback \(most recent call last\)|^\w*(?:Error|Exception): /m
@@ -355,7 +489,7 @@ export function winOf(line: string, ran: object): Win | undefined {
   const commands = commandsIn(line)
   const win = commands.some(isPush) ? 'rocket' : commands.some(isTest) ? 'trophy' : undefined
 
-  if (win !== undefined && !FAILED.test(text) && !(win === 'rocket' ? NO_PUSH : NO_TESTS).test(text)) {
+  if (win !== undefined && !failed(text) && !(win === 'rocket' ? NO_PUSH.test(text) : noTests(text))) {
     return win
   }
 
@@ -382,5 +516,5 @@ export function isBrokenAfter(work: Work, ran: object, wasBroken: boolean): bool
     return isCrash || wasBroken
   }
 
-  return isError === true || isCrash || (work === 'testing' && FAILED.test(text))
+  return isError === true || isCrash || (work === 'testing' && failed(text))
 }

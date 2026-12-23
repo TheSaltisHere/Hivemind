@@ -59,16 +59,27 @@ test('a helper still at work stays when you write again; one that is gone does n
   on('turn.start', () => ({ turnId: 't' }))
   on('agent.list', () => ({ value: [{ id: 'a1', status: 'running' }] }) as never)
   const ui = (await $.ui.mount(beside(true))) as unknown as Ui
-  const count = async () => (await ui.findAll({ type: 'Box', in: 'pet' })).length
+  // Each body has one line of its own light color: him, and each little one. A box is listed in its parent too, so the places are counted.
+  const bodies = async () => {
+    const places = new Set<string>()
+    const walk = (node: unknown): void => {
+      if (typeof node !== 'object' || node === null) return
+      const { left, top, backgroundColor } = node as Record<string, unknown>
+      if (typeof left === 'number' && typeof top === 'number' && backgroundColor === '#e58c6e') places.add(`${left},${top}`)
+      Object.values(node).forEach(walk)
+    }
+    walk(await ui.findAll({ type: 'Box', in: 'pet' }))
+    return places.size
+  }
   await ui.advance(125)
-  const alone = await count()
+  const alone = await bodies()
   for (const agentId of ['a1', 'a2']) await $.turn.start({ text: 'go', turnId: 't', agentId } as never)
-  await ui.advance(125)
-  const two = await count()
+  await ui.advance(1500) // both take their seats
+  const two = await bodies()
   await $.turn.start({ text: 'hi', turnId: 't2' } as never)
-  await ui.advance(125)
-  const one = await count()
-  expect([two > one, one > alone + 4]).toEqual([true, true])
+  await ui.advance(4000) // the one that is gone runs off first
+  const one = await bodies()
+  expect([alone, two, one]).toEqual([1, 3, 2])
   await ui.unmount()
 })
 

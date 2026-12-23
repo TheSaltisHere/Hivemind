@@ -8,8 +8,10 @@ GitHub look, light or dark, for the window and the chat.
 ## What you get
 
 - **The pet** stands on the message box. He tells kinds of commands apart, so tests, deploys, model training and
-  database work each get their own scene. In 13 kinds of work he also moves along the box: he jumps hurdles for
-  tests, chases bugs with a net, drives a truck for deploys. Click him for a trick, or pick him up and throw him.
+  database work each get their own scene. So do security scans, games, hardware, mobile apps, design, documents and
+  blockchain. In 13 kinds of work he also moves along the box: he jumps hurdles for tests, chases bugs with a net,
+  drives a truck for deploys. Click him for a trick, or pick him up and throw him. Each running agent gets a little
+  one of its own, which acts out what that agent is doing.
 - **The dashboard** shows your session and its agents. It opens when a session starts; `/hivemind` opens it again.
 - **The look**: GitHub Light on warm paper, or GitHub Dark, for the window, and a GitHub style for the chat. The
   buttons at the top of the dashboard choose Auto (follows the computer), Light or Dark. `/skin` changes the chat's

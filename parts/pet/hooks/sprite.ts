@@ -203,6 +203,13 @@ const note = (at: At, x: number, y: number, color: string): Pixel[] => [
   at(x, y + 4, 3, 2, color),
 ]
 
+/** Blockchain: the chain's blocks, each color with its shade: purple, blue, green. */
+const PAIRS: [string, string][] = [
+  ['#6e40c9', '#4c2889'],
+  ['#1f6feb', '#0d419d'],
+  ['#238636', '#0f5323'],
+]
+
 export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
   idle: () => ({}),
 
@@ -1212,6 +1219,248 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     }
   },
 
+  // Work that belongs to one field.
+
+  /** Security: a shield, looked over from top to bottom, until every spot on it is green. */
+  securing: (tick, at) => {
+    const round = tick % 52
+    const line = Math.min(26, round * 0.8)
+    const isSafe = round >= 34
+    const widths = [18, 18, 18, 18, 16, 13, 9, 4]
+    const spots = [[-10, -5], [-1, -1], [-8, 4], [0, 8], [-5, 12]] as const
+
+    return {
+      dx: 11,
+      arms: [isSafe ? 7 : 3 + beat(tick, 3), 0],
+      gaze: [-2, isSafe ? -1 : -2 + line * 0.15],
+      eyes: isSafe ? 'happy' : undefined,
+      front: [
+        ...widths.map((w, i) => at(-4 - w / 2 - 1, -10 + i * 3.4, w + 2, 3.4, SNOW)),
+        at(-14, -11, 20, 1, WHITE),
+        ...widths.flatMap((w, i) => [at(-4 - w / 2, -9 + i * 3.2, w, 3.2, '#1f6feb'), at(-4 - w / 2, -9 + i * 3.2, w / 2, 3.2, '#388bfd')]),
+        ...(isSafe
+          ? [[-10, 1], [-8, 3], [-6, 5], [-4, 3], [-2, 1], [0, -1], [2, -3]].map(([x = 0, y = 0]) => at(x, y, 2.6, 3, WHITE))
+          : [
+            ...spots.map(([x, y]) => at(x, y, 2, 2, y + 9 < line ? GREEN : RED)),
+            at(-14, -10 + line, 20, 0.8, GREEN),
+          ]),
+        ...(isSafe ? [[-14, -17], [4, -16]].flatMap(([x = 0, y = 0], i) => ((tick + i * 3) % 6 < 3 ? star(at, x, y, GOLD) : [])) : []),
+      ],
+    }
+  },
+
+  /** Games: he plays what was built, on a screen of his own. */
+  playing: (tick, at) => {
+    const round = tick % 24
+    const jump = pick([0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 6, 6, 5, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0], round)
+    const block = 5 - round * 1.1
+    const isPressed = jump > 0
+
+    return {
+      dx: 12,
+      arms: [isPressed ? -1 : -2, isPressed ? -2 : -1],
+      gaze: [-2, -1],
+      eyes: jump === 6 ? 'happy' : undefined,
+      front: [
+        at(-14, -17, 23, 19, COAL),
+        at(-14, -17, 23, 0.6, ASH),
+        at(-13, -16, 21, 16, '#1b3a6b'),
+        at(-10, -14, 5, 1.6, SNOW),
+        at(0, -12.5, 4, 1.4, SNOW),
+        ...[0, 1, 2].map(i => at(2 + i * 2, -15.2, 1.4, 1.4, i <= Math.floor(tick / 24) % 3 ? GOLD : ASH)),
+        at(-13, -3, 21, 3, '#238636'),
+        at(-13, -3, 21, 0.8, GREEN),
+        ...(block > -13 && block < 5.5 ? [at(block, -6, 2.6, 3, BRICK), at(block, -6, 2.6, 0.5, '#ffa198')] : []),
+        at(-8, -6.5 - jump, 3.6, 3.5, CLAY),
+        at(-7.2, -5.7 - jump, 0.7, 1.2, DARK),
+        at(-5.8, -5.7 - jump, 0.7, 1.2, DARK),
+        ...(round % 24 < 10 ? [at(-6.8, -12.5, 1.6, 1.8, GOLD)] : []),
+        at(-7, 2, 9, 2, ASH),
+        at(-11, 4, 17, 15, WOOD),
+        at(-11, 4, 17, 0.8, '#d4a373'),
+        // The pad in his hands.
+        at(19, 9.5, 18, 6, COAL),
+        at(18, 11, 20, 4, COAL),
+        at(21, 12, 3.6, 1.2, SNOW),
+        at(22.2, 10.8, 1.2, 3.6, SNOW),
+        at(31, isPressed ? 12.4 : 11.8, 1.8, 1.8, RED),
+        at(33.8, 11, 1.8, 1.8, GREEN),
+      ],
+    }
+  },
+
+  /** Hardware: he solders a board, and its lights come on one by one. */
+  wiring: (tick, at) => {
+    const round = tick % 60
+    const lit = Math.min(5, Math.floor(round / 10))
+    const isDone = round >= 50
+    const joints = [[-11, -7], [-1, -7], [4, 1], [-1, 9], [-11, 9]] as const
+    const [x, y] = pick(joints, lit)
+    const pulse = (tick % 12) * 1.6
+
+    return {
+      dx: 11,
+      arms: [isDone ? 6 : Math.max(-2, Math.min(9, 7 - y)), 0],
+      gaze: [-2, isDone ? 0 : y * 0.15],
+      eyes: isDone ? 'happy' : undefined,
+      front: [
+        at(-11, 15, 2, 4, EDGE),
+        at(3, 15, 2, 4, EDGE),
+        at(-13, 18.4, 20, 1.6, STEEL),
+        at(-14, -11, 22, 26, '#0f5323'),
+        at(-14, -11, 22, 0.7, '#238636'),
+        ...[[-13, -10], [5.5, -10], [-13, 12.5], [5.5, 12.5]].map(([hx = 0, hy = 0]) => at(hx, hy, 1.5, 1.5, GOLD)),
+        ...[-4, 0, 4, 8].flatMap(row => [at(-12, row + 0.5, 4, 0.7, GOLD), at(1, row + 0.5, 5, 0.7, GOLD)]),
+        at(-8, -4, 9, 14, BLACK),
+        at(-8, -4, 9, 0.7, ASH),
+        at(-6, 1, 5, 0.7, GREY),
+        at(-6, 3, 3.5, 0.7, GREY),
+        ...joints.map(([jx, jy], i) => at(jx, jy, 2.4, 2.4, i < lit || isDone ? pick([GREEN, RED, BLUE, GOLD, GREEN], i) : STEEL)),
+        ...(isDone ? [at(-12 + pulse, 11.8, 2, 0.8, GREEN)] : [
+          at(x + 2.2, y + 0.4, 3, 1, SNOW),
+          at(x + 5, y - 0.4, 6, 2.4, BLUE),
+          ...(beat(tick, 1) === 0 ? [at(x - 0.6, y - 1.6, 1, 1, GOLD), at(x + 2.4, y - 2.2, 0.8, 0.8, WHITE)] : [at(x + 1, y - 2.4, 1, 1, GOLD)]),
+          at(x + 0.6 + beat(tick, 4) * 0.8, y - 5 - (tick % 8) * 0.5, 1.4, 1.4, GREY),
+        ]),
+      ],
+    }
+  },
+
+  /** A mobile app: it lands on the phone, and opens. */
+  launching: (tick, at) => {
+    const round = tick % 56
+    const icons = Math.min(8, Math.floor(round / 3))
+    const drop = Math.min(1, Math.max(0, round - 24) / 6)
+    const isOpen = round >= 36
+    const filled = Math.min(1, Math.max(0, round - 36) / 12)
+    const colors = [BLUE, GREEN, RED, GOLD, '#d2a8ff', GREY, GREEN, BLUE]
+
+    return {
+      dx: 10,
+      arms: [round >= 31 && round < 36 ? 6 : 3, 0],
+      gaze: [-2, isOpen ? 0 : -1],
+      eyes: round > 48 ? 'happy' : undefined,
+      front: [
+        at(-13, -16, 19, 35, COAL),
+        at(-14, -15, 21, 33, COAL),
+        at(-14, -15, 0.6, 33, ASH),
+        at(-12.5, -13.5, 18, 29, isOpen ? CLAY : '#0d1f3c'),
+        at(-6, -15, 5, 0.9, BLACK),
+        at(-6, 16.4, 5, 0.9, ASH),
+        ...(isOpen
+          ? [
+            at(-8.5, -8, 10, 8, WHITE), at(-6.5, -5.5, 1.6, 2.4, DARK), at(-2.1, -5.5, 1.6, 2.4, DARK),
+            at(-10, 5, 13, 1.8, SHADE), at(-10, 5, 13 * filled, 1.8, WHITE),
+          ]
+          : [
+            ...Array.from({ length: icons }, (_, i) => at(-11 + (i % 3) * 5.6, -11 + Math.floor(i / 3) * 6, 3.8, 3.8, pick(colors, i))),
+            ...(round >= 24
+              ? [at(0.2, -22 + drop * 23, 3.8, 3.8, CLAY), at(1, -20.9 + drop * 23, 0.7, 1.2, DARK), at(2.6, -20.9 + drop * 23, 0.7, 1.2, DARK)]
+              : []),
+          ]),
+      ],
+    }
+  },
+
+  /** Design: a picture grows on the easel, stroke by stroke. */
+  designing: (tick, at) => {
+    const round = tick % 64
+    const strokes = [
+      [-12, -13, 18, 7, '#58a6ff'], [-12, -6, 18, 3, '#79c0ff'], [1, -12, 3.6, 3.6, '#f2cc60'], [-12, -3, 7, 6, '#238636'],
+      [-7, -5, 7, 8, '#2ea043'], [-1, -2, 7, 5, '#238636'], [-12, 2, 18, 3, '#7ee787'],
+    ] as const
+    const done = Math.min(strokes.length, Math.floor(round / 8))
+    const along = (round % 8) / 8
+    const [x, y, w, h, color] = pick(strokes, Math.min(done, strokes.length - 1))
+    const isDone = done === strokes.length
+
+    return {
+      dx: 12,
+      arms: [isDone ? 2 : Math.max(0, Math.min(10, 6 - y * 0.6)), -2],
+      gaze: [-2, isDone ? -1 : y * 0.12],
+      eyes: isDone ? 'happy' : undefined,
+      front: [
+        at(-10, 7, 1.6, 12, WOOD),
+        at(3, 7, 1.6, 12, WOOD),
+        at(-4, -18, 1.6, 4, WOOD),
+        at(-13, -14, 20, 20, WHITE),
+        at(-14, 6, 22, 1.6, WOOD),
+        ...strokes.slice(0, done).map(([sx, sy, sw, sh, paint]) => at(sx, sy, sw, sh, paint)),
+        ...(isDone ? [] : [
+          at(x, y, w * along, h, color),
+          at(x + w * along, y + h / 2 - 0.8, 2, 1.8, color),
+          at(x + w * along + 2, y + h / 2 - 0.5, 1.4, 1.2, GREY),
+          at(x + w * along + 3.4, y + h / 2 - 0.4, 5, 1, WOOD),
+        ]),
+        // The palette.
+        at(32, 11, 9, 4.5, '#d4a373'),
+        ...[RED, BLUE, GOLD, GREEN].map((dab, i) => at(33 + (i % 2) * 4, 11.8 + Math.floor(i / 2) * 1.9, 1.8, 1.3, dab)),
+      ],
+    }
+  },
+
+  /** Documents: the press runs, and page after page comes out. */
+  publishing: (tick, at) => {
+    const round = tick % 24
+    const pages = Math.floor(tick / 24) % 5
+    const out = Math.min(12, round * 0.8)
+    const isStamp = round >= 18
+    const shake = beat(tick, 1) * 0.4
+
+    return {
+      dx: 11,
+      arms: [isStamp ? 0 : 3 + beat(tick, 4) * 2, 0],
+      gaze: [-2, 0.5],
+      front: [
+        at(-10, -14 + round * 0.3, 14, 9, SNOW),
+        at(-13, 1, 1.4, 18, EDGE),
+        at(5.6, 1, 1.4, 18, EDGE),
+        at(-14, -7 + shake, 22, 9, STEEL),
+        at(-14, -7 + shake, 22, 0.8, EDGE),
+        at(-12, -4.5 + shake, 8, 3.5, '#0d1117'),
+        ...[0, 1, 2].map(i => at(-11 + i * 2.2, -3.6 + shake, 1.4, 1.6, (tick + i) % 3 === 0 ? GREEN : ASH)),
+        at(4, -4 + shake, 2, 2, isStamp ? GREEN : RED),
+        at(-11, 1 + shake, 16, 1.4, BLACK),
+        at(-10, 2, 14, out, WHITE),
+        ...[0, 1, 2, 3].flatMap(i => (out > 2 + i * 2.4 ? [at(-8.5, 1 + out - i * 2.4 - 1, i === 0 ? 7 : 11 - (i % 2) * 3, 0.8, i === 0 ? BLUE : GREY)] : [])),
+        ...Array.from({ length: pages + 1 }, (_, i) => at(-11 + (i % 2), 18 - i * 0.9, 15, 0.8, i % 2 === 0 ? SNOW : WHITE)),
+        at(-13, 19, 20, 1, WOOD),
+      ],
+    }
+  },
+
+  /** Blockchain: a new block comes down, and the chain takes it. */
+  minting: (tick, at) => {
+    const round = tick % 40
+    const fall = Math.min(1, round / 14)
+    const isLinked = round >= 16
+    const slide = Math.max(0, round - 32) * 1.5
+    // Each loop the three colors move on one place: bottom, middle, top.
+    const loop = Math.floor(tick / 40)
+    const [bottom, middle, top] = [pick(PAIRS, loop), pick(PAIRS, loop + 1), pick(PAIRS, loop + 2)] as const
+    const block = (x: number, y: number, color: string, dark: string) => [
+      at(x, y, 9, 9, color), at(x, y, 9, 1, WHITE), at(x + 8, y + 1, 1, 8, dark), at(x, y + 8, 9, 1, dark),
+      at(x + 2.6, y + 3, 3.8, 0.9, WHITE), at(x + 2.6, y + 5, 3.8, 0.9, WHITE),
+    ]
+    const link = (y: number, color: string) => [
+      at(-4.6, y, 1.2, 3, color), at(-1.6, y, 1.2, 3, color), at(-4.6, y, 4, 0.8, color), at(-4.6, y + 2.2, 4, 0.8, color),
+    ]
+
+    return {
+      dx: 9,
+      arms: [isLinked && round < 24 ? 8 : 3, isLinked && round < 24 ? 8 : 0],
+      gaze: [-2, fall < 1 ? -2 + fall * 2 : 0],
+      eyes: isLinked ? 'happy' : undefined,
+      front: [
+        ...block(-7, 10 + slide, ...bottom),
+        ...link(8 + slide, GOLD),
+        ...block(-7, -2 + slide, ...middle),
+        ...(isLinked ? link(-4 + slide, beat(tick, 2) === 0 && round < 24 ? WHITE : GOLD) : []),
+        ...block(-7, -24 + fall * 10 + slide, ...top),
+        ...(isLinked && round < 22 ? burst(at, -2.5, -4, round - 15, GOLD) : []),
+      ],
+    }
+  },
 }
 
 const star = (at: At, x: number, y: number, color: string): Pixel[] => [at(x + 1.2, y, 1.2, 3.6, color), at(x, y + 1.2, 3.6, 1.2, color)]
@@ -1512,6 +1761,26 @@ const COSTUMES: Partial<Record<Pose, Dress>> = {
     ...[7, 19.5].flatMap(x => [at(x, -1.6, 5.4, 3, WHITE), at(x + 1.8, -1.2, 1.8, 2, BLACK)]),
     at(14.6, -0.6, 2.8, 2.4, GOLD),
     ...[7, 11, 15, 19, 23].map((x, i) => at(x, 12.6 + (i % 2), 2, 0.8, '#94694a')),
+  ],
+  // A guard's cap.
+  securing: at => [
+    at(7, -5, 18, 2.4, '#1f3a5f'), at(5, -3, 22, 3.6, '#1f3a5f'), at(1, 0, 14, 1.4, BLACK), at(14.5, -4, 3, 2.6, GOLD),
+  ],
+  // A headset.
+  playing: at => [at(3, -1.8, 26, 1.8, COAL), at(1.6, 1, 3, 7, COAL), at(27.4, 1, 3, 7, COAL), at(1.6, 2.5, 1, 4, GREEN), at(29.4, 2.5, 1, 4, GREEN)],
+  // Goggles, pushed up.
+  wiring: at => [
+    at(4, -1, 24, 1.4, COAL), at(6.5, -3, 8.5, 4, ASH), at(17, -3, 8.5, 4, ASH), at(7.5, -2.2, 6.5, 2.4, GOLD), at(18, -2.2, 6.5, 2.4, GOLD),
+  ],
+  // A cap, worn backwards.
+  launching: at => [at(5, -4, 22, 4.6, '#1f6feb'), at(8, -5, 16, 1.4, '#1f6feb'), at(25, -0.6, 9, 1.5, '#0d419d'), at(15, -5.8, 2, 1, WHITE)],
+  // A beret.
+  designing: at => [at(3, -3, 25, 3.6, PURPLE), at(6, -5, 18, 2.4, PURPLE), at(14, -6.6, 1.6, 1.8, PURPLE)],
+  // An editor's eyeshade.
+  publishing: at => [at(4, -1.4, 24, 1.6, COAL), at(1, 0, 20, 1.8, '#2ea043')],
+  // A miner's helmet, with its lamp.
+  minting: (at, tick) => [
+    at(8, -5.4, 16, 1.8, GOLD), at(5, -4, 22, 4.4, GOLD), at(3, 0, 26, 1.3, '#bb8009'), at(7, -4, 5, 3.6, beat(tick, 6) === 0 ? WHITE : '#fff3bf'),
   ],
 }
 
