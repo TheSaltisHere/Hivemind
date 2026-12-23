@@ -1,4 +1,4 @@
-import { MOVING, STAGE_H, clearOf, go, isOnHim, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
+import { MOVING, STAGE_H, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
 import type { Going } from '../parts/pet/hooks/moves'
 import type { Pose } from '../parts/pet/hooks/sprite'
 import type { PetProps } from '../types'
@@ -28,13 +28,13 @@ const run = (going: Going, pose: Pose, frames: number, more: More = {}) => {
 const last = (all: Going[]) => all.at(-1) as Going
 const span = (all: Going[]) => Math.max(...all.map(({ x }) => x)) - Math.min(...all.map(({ x }) => x))
 
-test('each kind of work that has a way takes him along the box, and the rest is done where he stands', () => {
+test('each kind of work that has a way takes the pet along the box, and the rest is done where it stands', () => {
   for (const work of MOVING) expect([work, span(run(setOut(WIDTH), work, 900)) > 90]).toEqual([work, true])
   for (const work of ['planning', 'reviewing', 'querying', 'evaluating', 'asking'] as const)
     expect([work, span(run(setOut(WIDTH), work, 300))]).toEqual([work, 0])
 })
 
-test('how much he moves goes by the work: busy work goes far in five seconds, quiet work little', () => {
+test('how much it moves goes by the work: busy work goes far in five seconds, quiet work little', () => {
   const far = (work: Pose) => span(run(setOut(WIDTH), work, 80))
   for (const busy of ['running', 'testing', 'deploying', 'browsing', 'debugging', 'training'] as const) expect([busy, far(busy) > 140]).toEqual([busy, true])
   for (const quiet of ['typing', 'reading', 'thinking'] as const) expect([quiet, far(quiet) < 80]).toEqual([quiet, true])
@@ -59,7 +59,7 @@ test('every way, from anywhere, at any width: drawn within the stage, and light'
   }
 })
 
-test('he never leaps from one place to another, but behind the box', () => {
+test('it never leaps from one place to another, but behind the box', () => {
   const ORDER: Pose[] = [
     'typing', 'testing', 'searching', 'building', 'thinking', 'installing', 'running', 'training', 'deploying',
     'delegating', 'reading', 'debugging', 'planning', 'browsing',
@@ -76,7 +76,7 @@ test('he never leaps from one place to another, but behind the box', () => {
   }
 })
 
-test('he keeps clear of text, and makes way when it comes to him', () => {
+test('it keeps clear of text, and makes way when the text comes to it', () => {
   const text = [line(0, 40)] // to pixel 160
   for (const work of MOVING) {
     const all = run(setOut(WIDTH), work, 900, { beneath: text })
@@ -87,19 +87,19 @@ test('he keeps clear of text, and makes way when it comes to him', () => {
   expect(away.x < 160).toBe(true)
   const pushed = run(away, 'running', 30, { beneath: text })
   expect(last(pushed).x >= 160).toBe(true)
-  // He walks out of its way, he does not leap.
+  // The pet walks out of the way of the text, it does not leap.
   expect(pushed.every(({ x }, i) => Math.abs(x - (pushed[i - 1] ?? away).x) <= 7.01)).toBe(true)
-  // Also when what he does is done on the spot.
+  // Also when what it does is done on the spot.
   expect(last(run(away, 'planning', 30, { beneath: text })).x >= 160).toBe(true)
 })
 
-test('with text all along he stays in his corner; text above his head does not matter', () => {
+test('with text all along it stays in its corner; text above its head does not matter', () => {
   expect(span(run(setOut(WIDTH), 'running', 300, { beneath: [line(0, 90)] }))).toBe(0)
   expect(span(run(setOut(WIDTH), 'running', 300, { beneath: [line(0, 90, 0)] })) > 200).toBe(true)
   expect(clearOf([{ ...line(0, 90), kind: 'interface' as const } as never], WIDTH, false)).toBe(14)
 })
 
-test('when Claude is done he walks home and then rests', () => {
+test('when Claude is done the pet walks home and then rests', () => {
   const away = last(run(setOut(WIDTH), 'running', 100))
   const after = run(away, 'idle', 400, { props: props({ isWorking: false }) })
   const there = last(after)
@@ -113,7 +113,7 @@ test('who asked for less motion gets none', () => {
   expect([span(all), isOnTheMove(last(all))]).toEqual([0, false])
 })
 
-test('grabbed he follows the hand, thrown he flies, lands within the stage and goes on', () => {
+test('grabbed it follows the hand, thrown it flies, lands within the stage and goes on', () => {
   let going = last(run(setOut(WIDTH), 'planning', 5))
   for (let i = 0; i < 10; i += 1) going = go(going, now('planning', { hand: { x: HOME - i * 8, y: 12 + i * 4 } }))
   expect(going.y > 20).toBe(true)
@@ -123,18 +123,18 @@ test('grabbed he follows the hand, thrown he flies, lands within the stage and g
   expect(span(run(last(flight), 'running', 200)) > 90).toBe(true)
 })
 
-test('a click beside him is not one on him', () => {
+test('a click beside the pet is not one on it', () => {
   const going = setOut(WIDTH)
-  expect(isOnHim(going, HOME + 16, 10)).toBe(true)
-  expect(isOnHim(going, HOME - 40, 10)).toBe(false)
-  expect(isOnHim(going, HOME + 16, 60)).toBe(false)
+  expect(isOnPet(going, HOME + 16, 10)).toBe(true)
+  expect(isOnPet(going, HOME - 40, 10)).toBe(false)
+  expect(isOnPet(going, HOME + 16, 60)).toBe(false)
 })
 
-test('a window made narrower takes his corner along', () => {
+test('a window made narrower takes the pet’s corner along', () => {
   expect(last(run(setOut(WIDTH), 'planning', 40, { width: 200 })).x).toBe(158)
 })
 
-test('after three minutes of one turn he is tired; a new turn finds him fresh', () => {
+test('after three minutes of one turn the pet is tired; a new turn finds it fresh', () => {
   const tired = { ...setOut(WIDTH), worked: 3000 }
   expect(last(run(tired, 'thinking', 5)).way).toBe('long')
   expect(last(run(tired, 'typing', 5)).way).toBe('typing')
@@ -163,7 +163,7 @@ test('on screen: tests that pass after failing twice are worth a goal, a plain p
   }
 })
 
-test('on screen: a drag lifts him and is no click, and a click on a hurdle is nothing', async $ => {
+test('on screen: a drag lifts the pet and is no click, and a click on a hurdle is nothing', async $ => {
   const ui = (await $.ui.mount({ ...(BESIDE as object), props: { ...SITE, isWorking: false } } as never)) as unknown as Ui
   const send = (type: string, x: number, y: number) => ui.pointer({ type, x, y, button: 'left' })
   await ui.advance(4000)

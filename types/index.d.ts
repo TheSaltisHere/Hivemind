@@ -221,7 +221,7 @@ export type Roster = { architectTypes: string[] }
 /** How the last turn ended: a count that moves with each one, and whether it ended well. */
 export type Ended = { count: number; isGood: boolean }
 
-/** The kinds of work he acts out. */
+/** The kinds of work the pet acts out. */
 export type Work =
   | 'thinking' | 'planning' | 'reading' | 'searching' | 'typing' | 'debugging' | 'running' | 'testing' | 'installing'
   | 'building' | 'reviewing' | 'deploying' | 'querying' | 'browsing' | 'asking'
@@ -230,7 +230,7 @@ export type Work =
   // Work that belongs to one field: security, games, hardware, mobile apps, design, documents, blockchain.
   | 'securing' | 'playing' | 'wiring' | 'launching' | 'designing' | 'publishing' | 'minting'
 
-/** What he makes a show of: tests that passed, code that was pushed or committed. */
+/** What the pet makes a show of: tests that passed, code that was pushed or committed. */
 export type Win = 'trophy' | 'rocket' | 'commit'
 
 /** The newest win of the main session: a count that moves with each one. */
@@ -254,8 +254,8 @@ export type PetProps = {
   doing: Doing
   won: Won
   helpers: Helper[] // the agents of the session, each with a little one of its own
-  columns: number // of the stage he moves on
-  isLight: boolean // the window behind him
+  columns: number // of the stage the pet moves on
+  isLight: boolean // the window behind the pet
 }
 
 declare module 'claude-code' {

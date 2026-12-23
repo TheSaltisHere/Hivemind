@@ -2,7 +2,7 @@ import type { ClientSurface } from 'claude-code'
 
 import { onLight } from './daylight'
 import type { PetProps, Work } from '../../../types'
-import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnHim, isOnTheMove, scene, setOut } from './moves'
+import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from './moves'
 import { crewPixels, muster, seatsFor, settled } from './crew'
 import type { Crew, Room } from './crew'
 import type { Going } from './moves'
@@ -11,11 +11,11 @@ import type { Pose, Rest, Trick } from './sprite'
 
 const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
 
-/** Whether the timer goes on: he is in focus or at work, held, or his little ones are. */
+/** Whether the timer goes on: the pet is in focus or at work, held, or its little ones are. */
 export const isAwake = (props: PetProps, shown: Shown, isFocused: boolean, isHeld: boolean) =>
   isFocused || props.isWorking || isHeld || isCrewing(props, shown)
 
-/** At rest, with nothing new to act out: he stands, sleeps, or is on a break. */
+/** At rest, with nothing new to act out: it stands, sleeps, or is on a break. */
 const isResting = (state: State, props: PetProps) =>
   (state.pose === 'idle' || state.pose === 'asleep' || state.quiet >= REST_BREAK_EVERY) &&
   props.won.count === state.seenWon && props.ended.count === state.seenEnd && !(props.doing.work === 'asking' && !props.doing.isOver)
@@ -32,7 +32,7 @@ const CLICKS_WITHIN = seconds(1.5) // of each other
 
 const TRICKS: Trick[] = ['hop', 'love', 'backflip', 'magic', 'wave', 'dance']
 
-// All he can act out while Claude works. The same scenes come up when he is idle, all but the question, which would
+// All the pet can act out while Claude works. The same scenes come up when the pet is idle, all but the question, which would
 // look like a real one.
 const WORK: Work[] = [
   ...(['thinking', 'planning', 'reading', 'searching', 'typing', 'debugging', 'running', 'testing', 'installing'] as const),
@@ -42,7 +42,7 @@ const WORK: Work[] = [
 ]
 const WORKING: ReadonlySet<Pose> = new Set<Pose>([...WORK, 'asking'])
 
-/** What he does with nothing to do: his own pastimes, and a bit of everything he knows from work. */
+/** What the pet does with nothing to do: its own pastimes, and a bit of everything it knows from work. */
 export const BREAKS: (Rest | Work)[] = ['coffee', 'football', 'guitar', 'nightowl', ...WORK]
 
 export type State = {
@@ -53,7 +53,7 @@ export type State = {
   seenWon: number
   quiet: number // ticks with nothing to do
   deck: number[] // the breaks still to come, shuffled
-  break: number // the one he is on, or took last
+  break: number // the one it is on, or took last
   sincePoke: number
   pokesInRow: number
   pokes: number
@@ -67,7 +67,7 @@ type Paused = Pick<State, 'pose' | 'tick' | 'quiet'>
 let latest: PetProps | undefined
 let isPoked = false
 let gaze = 0
-// The pointer on him: where it went down, and where it has dragged him since. Points of the stage, y up from the box.
+// The pointer on the pet: where it went down, and where it has dragged the pet since. Points of the stage, y up from the box.
 type Point = { x: number; y: number }
 let pressed: Point | undefined
 let hand: Point | undefined
@@ -75,7 +75,7 @@ let sinceHand = 0 // frames without a word from the pointer
 const DRAG = 4 // pixels, before a click is a grab
 const LET_GO = 80 // frames, in case the end of a grab was never heard
 
-// What he sees through to its end, and how long each takes.
+// What the pet sees through to its end, and how long each takes.
 const SHORT: ReadonlyMap<Pose, number> = new Map<Pose, number>([
   ...(['cheering', 'worried', ...TRICKS] as Pose[]).map((pose): [Pose, number] => [pose, REACT_FOR]),
   ['magic', seconds(4.5)],
@@ -148,7 +148,7 @@ export function step(last: State, props: PetProps, isClicked = false): State {
   return isActive ? work({ ...now, quiet: 0 }, doing) : rest(now)
 }
 
-/** After a click, back to where he was, unless that is over by now. */
+/** After a click, back to where the pet was, unless that is over by now. */
 function resumed(state: State, paused: Paused, doing: PetProps['doing'], isActive: boolean): State {
   const isShowing = paused.tick < (SHORT.get(paused.pose) ?? 0)
   const isSameWork = isActive && WORKING.has(paused.pose) && doing.count === state.seenDoing && !doing.isOver
@@ -173,7 +173,7 @@ function work(state: State, doing: PetProps['doing']): State {
     return to(state, 'building')
   }
 
-  // With no tool in hand he turns it over in his mind: thinks a while, then draws up a plan.
+  // With no tool in hand it turns the work over in its mind: thinks a while, then draws up a plan.
   if (doing.isOver && (state.pose === 'thinking' || state.pose === 'planning')) {
     return state.tick < MUSES_FOR ? state : to(state, state.pose === 'thinking' ? 'planning' : 'thinking')
   }
@@ -188,7 +188,7 @@ function rest(state: State): State {
     return to(state, 'asleep')
   }
 
-  // Mostly he just stands there; now and then he takes a short break, each one once before any comes again.
+  // Mostly it just stands there; now and then it takes a short break, each one once before any comes again.
   const isBreakDue = state.quiet > 0 && state.quiet % REST_BREAK_EVERY === 0
   const [next = 0, ...deck] = isBreakDue ? (state.deck.length > 0 ? state.deck : shuffled(state.break)) : [state.break, ...state.deck]
   const pose = BREAKS[next] ?? 'idle'
@@ -245,13 +245,13 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
     surface.every(FRAME_MS, () => {
       const last = surface.state ?? first
 
-      // At rest he keeps still while you are in another window, and his own ticks stop; at work he goes on, as you may be watching.
-      // His little ones go on too while an agent works or one of them is still on the stage, on their own steps.
+      // At rest it keeps still while you are in another window, and its own ticks stop; at work it goes on, as you may be watching.
+      // Its little ones go on too while an agent works or one of them is still on the stage, on their own steps.
       if (latest === undefined || !isAwake(latest, last, surface.isWindowFocused, hand !== undefined)) {
         return
       }
 
-      // A scene has a tick every other frame; between them only his way goes on, if he is on one.
+      // A scene has a tick every other frame; between them only its way goes on, if it is on one.
       isTick = !isTick
       const isClicked = isTick && isPoked
       isPoked = isPoked && !isClicked
@@ -267,12 +267,12 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       const wide = (surface.columns > 0 ? surface.columns : latest.columns) / PIXEL_W
       const going = go(last.going, { pose: next.pose, props: latest, width: wide, beneath: surface.beneath ?? [], isStill: surface.isMotionReduced, hand })
 
-      // Each tick the little ones take their seats again, as many as the text beside him leaves room for; the seats
+      // Each tick the little ones take their seats again, as many as the text beside the pet leaves room for; the seats
       // only give way when the text has been in the way for a while, and come back when it has been clear for a while.
       const low = clearOf(surface.beneath ?? [], wide, false)
       const room = isTick ? settled(last.room, seatsFor(going.end, low), seatsFor(going.end, clearOf([], wide, false))) : last.room
       const crew = isTick
-        ? muster(crewOf(last), latest.helpers, { home: going.end, him: going.x, seats: room?.seats ?? 0, isStill: surface.isMotionReduced })
+        ? muster(crewOf(last), latest.helpers, { home: going.end, pet: going.x, seats: room?.seats ?? 0, isStill: surface.isMotionReduced })
         : crewOf(last)
 
       if (isTick || isOnTheMove(going) || isOnTheMove(last.going)) {
@@ -284,24 +284,24 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       const going = (surface.state ?? first).going
       sinceHand = 0
 
-      if (event.type === 'down' && isOnHim(going, point.x, point.y)) {
+      if (event.type === 'down' && isOnPet(going, point.x, point.y)) {
         pressed = point
       } else if (event.type === 'move' && pressed !== undefined && (hand !== undefined || Math.hypot(point.x - pressed.x, point.y - pressed.y) > DRAG)) {
         hand = point
       } else if (event.type === 'up') {
-        // Let go without having moved him, it was a click.
+        // Let go without having moved the pet: it was a click.
         isPoked ||= pressed !== undefined && hand === undefined
         pressed = undefined
         hand = undefined
       }
 
-      // His eyes follow the pointer while it is on him.
+      // The pet's eyes follow the pointer while the pointer is on the pet.
       gaze = event.type === 'leave' ? 0 : Math.max(-2, Math.min(2, Math.round((point.x - going.x - 16) / 8)))
     })
   }
 
   const { Box } = surface.elements
-  // With no seat for them he carries up to two, as before; with seats each little one stands at its own.
+  // With no seat for them it carries up to two, as before; with seats each little one stands at its own.
   const seats = state.room?.seats ?? seatsFor(state.going.end, clearOf(surface.beneath ?? [], width, false))
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
   const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced, STAGE_H)

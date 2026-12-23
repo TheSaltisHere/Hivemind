@@ -24,7 +24,7 @@ export function deeper(color: string): string {
   return deep
 }
 
-// Only what lies on the window itself: a glint in his eye has something dark behind it already.
+// Only what lies on the window itself: a glint in the pet's eye has something dark behind it already.
 export function onLight(pixels: readonly Pixel[]): Pixel[] {
   return pixels.map((pixel, i) => {
     if (pixel.color === HOLE) {

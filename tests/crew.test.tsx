@@ -17,8 +17,8 @@ const WORK: Work[] = [
 ]
 const FLOOR = STAGE_H
 const WIDTH = 380
-const HOME = WIDTH - 42 // his corner
-const ENV = { home: HOME, him: HOME, seats: 4, isStill: false }
+const HOME = WIDTH - 42 // the pet's corner
+const ENV = { home: HOME, pet: HOME, seats: 4, isStill: false }
 const NONE: Crew = { mates: [], more: 0 }
 
 // An agent's little one as the pet is told: its newest call, how many it has made, and whether that call is over.
@@ -75,7 +75,7 @@ const boxesOf = (found: unknown): Drawn[] => {
 
 const BLUE_LINE = '#1158c7' // the reading act's lines: a dark blue, which reads on the page in both looks
 
-test('every kind of work has an act of its own, in its place beside him', () => {
+test('every kind of work has an act of its own, in its place beside the little one', () => {
   // The body alone, standing where the act puts it: the pixels that are not an act.
   const body = new Set(crewPixels({ mates: [mate('a', 0, 'thinking', 'in')].map(m => ({ ...m, x: 20 })), more: 0 }, 0, false, FLOOR).map(key))
   const at = (work: Work, since: number) =>
@@ -230,7 +230,7 @@ test('six agents: four mates and two waiting; one leaves, the fifth takes its se
   expect([fifth?.seat, left.crew.mates.map(m => m.id).sort()]).toEqual([0, ['b', 'c', 'd', 'e']])
 })
 
-test('a narrow stage has fewer seats; none, and he carries up to two as before; text close by, nobody left of it', () => {
+test('a narrow stage has fewer seats; none, and the pet carries up to two as before; text close by, nobody left of it', () => {
   expect([seatsFor(HOME, 14), seatsFor(60, 14), seatsFor(40, 14)]).toEqual([4, 1, 0])
   expect(seatsFor(HOME, 250)).toBe(3)
 
@@ -256,7 +256,7 @@ test('a mate whose seat goes away while its agent works leaves; its agent waits 
   expect(now.mates.length).toBe(4)
 })
 
-test('on a narrow window he carries up to two of the agents still', async ($, on) => {
+test('on a narrow window the pet carries up to two of the agents still', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   const ui = (await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 22,
     view: {}, isWorking: true } } as never)) as unknown as Ui
@@ -284,7 +284,7 @@ test('reduced motion: they stand at their seats at once, and nothing moves over 
   }
 })
 
-test('a tool call of an agent passes through him unchanged, and its result too', async ($, on) => {
+test('a tool call of an agent passes through the pet unchanged, and the result too', async ($, on) => {
   const result = { result: 'ok', detail: [1, 2] }
   let agent = ''
   on('tool.call', (_$, e) => {
@@ -295,7 +295,7 @@ test('a tool call of an agent passes through him unchanged, and its result too',
   expect(agent).toBe('a9')
 })
 
-test('his own scene and four mates stay under 400 pixels at any tick, for every kind of work', () => {
+test('the pet’s own scene and four mates stay under 400 pixels at any tick, for every kind of work', () => {
   for (const work of WORK) {
     for (let tick = 0; tick < 120; tick += 1) {
       const four: Crew = { mates: [0, 1, 2, 3].map(n => ({ ...mate(`m${n}`, n, work), since: tick })), more: 0 }
@@ -388,7 +388,7 @@ test('a quick call that ends beside a long one takes the long one back up', asyn
   expect(greens > 0).toBe(true)
 })
 
-test('on a narrow window he carries two of the agents, as before: one body, then three', async ($, on) => {
+test('on a narrow window the pet carries two of the agents, as before: one body, then three', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   const ui = (await $.ui.mount(NARROW)) as unknown as Ui
   await ui.advance(250)
@@ -412,7 +412,7 @@ test('the timer runs while an agent works or a mate is on the stage, and stops a
   ]).toEqual([true, true, false, true])
 })
 
-test('standing still he acts out the work at its tick 14, the prop in its place', () => {
+test('standing still a little one acts out the work at its tick 14, the prop in its place', () => {
   const at = (work: Work, since: number, isStill: boolean) =>
     JSON.stringify(crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, isStill, FLOOR))
   for (const work of WORK) expect([work, at(work, 3, true) === at(work, 14, false)]).toEqual([work, true])
@@ -420,7 +420,7 @@ test('standing still he acts out the work at its tick 14, the prop in its place'
 
 test('a mate outside the window after it narrows comes back to its side at once', () => {
   let now = until(NONE, [h('a', 'thinking', 0, true)], c => c.mates[0]?.phase === 'at').crew
-  now = muster(now, [h('a', 'thinking', 0, true)], { ...ENV, home: 150, him: 150 })
+  now = muster(now, [h('a', 'thinking', 0, true)], { ...ENV, home: 150, pet: 150 })
   expect(now.mates[0]?.x).toBeLessThanOrEqual(150 + 11)
 })
 
@@ -483,7 +483,7 @@ test('an agent that has ended does not come back when a call of it returns late'
   await ui.unmount()
 })
 
-test('when his turn ends, an agent that waits keeps its little one, and one that is gone does not', async ($, on) => {
+test('when Claude’s turn ends, an agent that waits keeps its little one, and one that is gone does not', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   on('turn.complete', () => ({ text: '' }))
   on('agent.list', () => ({ value: [{ id: 'a1', status: 'waiting' }, { id: 'a2', status: 'pending' }, { id: 'a3', status: 'completed' }] }) as never)
@@ -506,7 +506,7 @@ test('an agent met in the middle of its work gets a little one too', async ($, o
   await ui.unmount()
 })
 
-test('text beside him takes the seats only after a while, not at every passing line', async ($, on) => {
+test('text beside the pet takes the seats only after a while, not at every passing line', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   const ui = await $.ui.mount(BESIDE_80) as unknown as {
     advance: (ms: number) => Promise<void>

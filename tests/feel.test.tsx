@@ -49,7 +49,7 @@ test('a scene stays up long enough to see, then the newest one follows', async (
   await ui.unmount()
 })
 
-test('there are thirty-seven scenes, and idle he shows them all but the ones that would mislead', () => {
+test('there are thirty-seven scenes, and idle it shows them all but the ones that would mislead', () => {
   const OTHER = ['idle', 'asleep', 'hop', 'love', 'backflip', 'magic', 'wave', 'dance', 'dizzy', 'grumpy']
   const scenes = Object.keys(POSES).filter(pose => !OTHER.includes(pose))
   expect(scenes).toHaveLength(37)
@@ -115,7 +115,7 @@ type Box = { x: number; y: number; w: number; h: number; color: string }
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-test('playing: the block goes through the little man only while he is up over it', () => {
+test('playing: the block goes through the little figure only while the figure is up over it', () => {
   const clashes: number[] = []
   let meetings = 0
   for (let tick = 0; tick < 72; tick += 1) {

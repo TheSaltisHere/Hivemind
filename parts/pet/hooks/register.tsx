@@ -12,11 +12,11 @@ const won = atom({ plugin: 'hivemind', key: 'won' } as const, { count: 0, win: '
 // Each running agent's little one: the work it does now, and how it ended once it is over.
 export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Helper[])
 
-// How much of a call's arguments he looks at while Claude writes them, and how often.
+// How much of a call's arguments the pet looks at while Claude writes them, and how often.
 const LOOK_UP_TO = 4000
 const LOOK_EVERY = 80
 const MANY_FAILURES = 2 // test runs in a row; the one that then passes is worth a goal
-const WIDEST = 130 // columns of the message box he uses
+const WIDEST = 130 // columns of the message box the pet uses
 
 /** No call runs any more, whatever was heard of the last one: a question's sign must not stay up. */
 async function settle($: EngineInterface): Promise<void> {
@@ -60,11 +60,11 @@ export const register: Register = on => {
   let isBroken = false // the last run failed, and nothing has passed since
   let failures = 0 // test runs failed since the last that passed
   let calls = 0
-  let shown = 0 // the call he acts out now
-  const running = new Map<number, Doing['work']>() // several can run at a time; he acts out the newest
+  let shown = 0 // the call it acts out now
+  const running = new Map<number, Doing['work']>() // several can run at a time; it acts out the newest
   const agentCalls = new Map<string, Map<number, Work>>() // each agent's calls still running, by number, with their kind
 
-  // He only watches: every call goes on exactly as it came.
+  // The pet only watches: every call goes on exactly as it came.
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
     if (e.agentId !== undefined) {
       const { agentId } = e
@@ -134,7 +134,7 @@ export const register: Register = on => {
     }
   })
 
-  // Most of the time goes into writing the next step, so he acts it out from there on. Every piece goes on as it came.
+  // Most of the time goes into writing the next step, so the pet acts it out from there on. Every piece goes on as it came.
   on('turn.step', { turnId: /$/ }, async function* ($, e, next) {
     if (e.agentId !== undefined) {
       return yield* next(e)
@@ -235,7 +235,7 @@ export const register: Register = on => {
     }
 
     const { Box, Client } = $.ui.resolve(e)
-    // The message box lies between two gutters alike; he has its whole length, a little short of the far end.
+    // The message box lies between two gutters alike; the pet has its whole length, a little short of the far end.
     const { floatColumns, maxColumns } = e.props
     const columns = Math.max(COLUMNS, Math.min(WIDEST, Math.floor(floatColumns - 2 * maxColumns - 4)))
     const props: PetProps = {

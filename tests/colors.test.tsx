@@ -75,7 +75,7 @@ test('the light half is GitHub Light on paper, and reads well', () => {
     expect([role, seen >= 4.4]).toEqual([role, true])
   }
 
-  // The palest things he carries still show on paper.
+  // The palest things it carries still show on paper.
   for (const color of ['#e6edf3', '#c9d1d9', '#f2e36b', '#d8ff6b', '#ffffff', '#7ee787']) {
     expect([color, contrast(deeper(color), '#f4ecdd') >= 1.9]).toEqual([color, true])
   }
