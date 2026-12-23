@@ -138,9 +138,6 @@ export function forTheme(skin: Skin, isLight: boolean, isPaper = false): Skin {
   return { ...skin, palette, ...(skin.ansi === undefined ? {} : { ansi: lightAnsi(skin.ansi, palette) }) }
 }
 
-// Claude Code's theme names say light or dark in them: `light`, `light-daltonized`, ...
-export const isLightTheme = (value: unknown): boolean => typeof value === 'string' && value.includes('light')
-
 // Light, dark, or undefined when the name says neither (`auto`).
 const named = (value: unknown): boolean | undefined => {
   const name = typeof value === 'string' ? value.trim().toLowerCase() : ''

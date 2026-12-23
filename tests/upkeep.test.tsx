@@ -1,5 +1,5 @@
 import { isAwake } from '../parts/pet/hooks/pet'
-import { WHITE } from '../parts/pet/hooks/sprite'
+import { WHITE } from '../parts/pet/hooks/pixels'
 import { amid, conflictAfter, isMergeCall, winOf, workOf } from '../parts/pet/hooks/work'
 import { expect, test } from 'claude-code/testing'
 
@@ -77,7 +77,6 @@ const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }
 const beside = (isWorking: boolean) =>
   ({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, isWorking } }) as never
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
-const drawn = async (ui: Ui) => JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
 
 type Drawn = { props: { width: number; height: number; backgroundColor: string } }
 const boxes = async (ui: Ui) => ((await ui.findAll({ type: 'Box', in: 'pet' })) as Drawn[]).map(({ props }) => props)

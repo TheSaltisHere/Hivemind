@@ -1,5 +1,5 @@
-import { HOLE } from './sprite'
-import type { Pixel } from './sprite'
+import { HOLE } from './pixels'
+import type { Pixel } from './pixels'
 
 const channels = (hex: string) => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
 const known = new Map<string, string>()

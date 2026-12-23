@@ -1,5 +1,7 @@
 import { BREAKS } from '../parts/pet/hooks/pet'
-import { BRICK, CLAY, GRID_H, GRID_W, POSES, sprite } from '../parts/pet/hooks/sprite'
+import { BRICK, CLAY, GRID_H, GRID_W } from '../parts/pet/hooks/pixels'
+import { POSES } from '../parts/pet/hooks/poses'
+import { sprite } from '../parts/pet/hooks/sprite'
 import { workOf } from '../parts/pet/hooks/work'
 import { expect, test } from 'claude-code/testing'
 

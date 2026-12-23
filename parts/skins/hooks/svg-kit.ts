@@ -136,7 +136,7 @@ export const tint = (palette: Palette, y: number, width: number, height: number,
   `<rect y="${y}" width="${width}" height="${height}" fill="${palette.fg}" fill-opacity="${opacity}"/>`
 
 // A small rounded label, such as `exit 0` or `new file`, right-aligned at `right`.
-export function pill(right: number, y: number, text: string, color: string, palette: Palette): string {
+export function pill(right: number, y: number, text: string, color: string): string {
   const width = Math.ceil(measure(text, true, 11) + 16)
   const left = right - width
 

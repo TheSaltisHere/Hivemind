@@ -1,13 +1,13 @@
 import type { ClientSurface } from 'claude-code'
 
-import { onLight } from './daylight'
 import type { PetProps, Work } from '../../../types'
-import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from './moves'
 import { crewPixels, muster, seatsFor, settled } from './crew'
 import type { Crew, Room } from './crew'
+import { onLight } from './daylight'
+import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from './moves'
 import type { Going } from './moves'
-import { PIXEL_H, PIXEL_W, TICK_MS } from './sprite'
-import type { Pose, Rest, Trick } from './sprite'
+import { PIXEL_H, PIXEL_W, TICK_MS } from './pixels'
+import type { Pose, Rest, Trick } from './pixels'
 
 const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
 

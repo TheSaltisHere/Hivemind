@@ -95,7 +95,7 @@ export function terminalSvg(
   const header = [
     strokeIcon(PROMPT, 16, HEADER_MID - 9, 18, palette.fg),
     `<text x="42" y="${HEADER_MID + 4}" font-size="12" style="fill:${palette.muted};letter-spacing:.04em">${escape(note)}</text>`,
-    pill(width - 16 - (hasControl ? CONTROL_SLOT : 0), HEADER_MID - 10, status.text, status.color, palette),
+    pill(width - 16 - (hasControl ? CONTROL_SLOT : 0), HEADER_MID - 10, status.text, status.color),
     `<line x1="0" y1="${HEADER_H - 0.5}" x2="${width}" y2="${HEADER_H - 0.5}" stroke="${palette.muted}" stroke-opacity=".3"/>`,
   ].join('')
 

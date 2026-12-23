@@ -2,11 +2,10 @@
 import type { Beneath } from 'claude-code'
 
 import type { PetProps, Work } from '../../../types'
-import {
-  BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD,
-  beat, bow, broom, maker, pick, rope, sprite,
-} from './sprite'
-import type { Body, Pixel, Pose } from './sprite'
+import { BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD, beat, maker, pick } from './pixels'
+import type { Body, Pixel, Pose } from './pixels'
+import { bow, broom, rope } from './props'
+import { sprite } from './sprite'
 
 export const FRAME_MS = 62.5 // two to a tick: on the move the pet is drawn twice as often
 export const STAGE_ROWS = 7.2
