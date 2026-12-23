@@ -27,8 +27,9 @@ GitHub look, light or dark, for the window and the chat.
 
 *A simplified drawing of the dashboard, with example data.*
 
-It was made for the Code tab of the Claude desktop app on macOS, and tested with Claude Code 2.1.354.
-The terminal and other systems are not tested.
+**The pet needs the Claude desktop app:** he appears in its Code tab, not in a terminal. Hivemind was made for the
+desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal, and
+nothing is tested on Windows or Linux.
 
 ## Install
 
