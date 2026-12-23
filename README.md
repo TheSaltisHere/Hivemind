@@ -1,9 +1,9 @@
 # Hivemind
 
-A mod for Claude Code: a small pixel pet that acts out what Claude is doing, a live agent dashboard, and a
-GitHub look, light or dark, for the window and the chat.
+A mod for Claude Code in the Claude desktop app: a small pixel pet that lives on the message box and acts out what
+Claude is doing, a live agent dashboard, and a GitHub look, light or dark, for the window and the chat.
 
-![The pet at work: it jumps hurdles for tests, hunts a bug, drives a deploy truck, skates, builds stairs, trains a model, works in eight fields, gets four helpers, scores a goal and is thrown; then light mode, the dashboard and the address of this page](docs/demo.gif)
+![The pet on the message box of the Claude desktop app, in a simplified drawing: it jumps hurdles while Claude runs tests, hunts a bug, drives a deploy truck, skates, builds stairs, trains a model, works in eight fields, gets four helpers, scores a goal and is thrown; then light mode, the dashboard and the address of this page](docs/demo-desktop.gif)
 
 ![Twelve of the pet's scenes](docs/pet.svg)
 
