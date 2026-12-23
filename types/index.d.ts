@@ -227,6 +227,8 @@ export type Work =
   | 'building' | 'reviewing' | 'deploying' | 'querying' | 'browsing' | 'asking'
   // Work on models.
   | 'training' | 'evaluating' | 'sorting' | 'chatting' | 'studying' | 'delegating'
+  // Work that belongs to one field: security, games, hardware, mobile apps, design, documents, blockchain.
+  | 'securing' | 'playing' | 'wiring' | 'launching' | 'designing' | 'publishing' | 'minting'
 
 /** What he makes a show of: tests that passed, code that was pushed or committed. */
 export type Win = 'trophy' | 'rocket' | 'commit'
@@ -237,12 +239,21 @@ export type Won = { count: number; win: Win; isComeback?: boolean } // `isComeba
 /** The newest tool call of the main session: a count that moves with each one. */
 export type Doing = { count: number; work: Work; isOver: boolean }
 
+/** One agent at work: the kind of work it does now, and how it ended once it is over. */
+export type Helper = {
+  id: string
+  work: Work // the kind of the agent's newest call
+  count: number // how many calls the agent has made; each new call counts one more
+  isOver: boolean // whether that newest call is over
+  end?: 'good' | 'bad'
+}
+
 export type PetProps = {
   isWorking: boolean
   ended: Ended
   doing: Doing
   won: Won
-  helpers: number
+  helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage he moves on
   isLight: boolean // the window behind him
 }
@@ -312,7 +323,7 @@ declare module 'claude-code' {
       ended: Ended
       doing: Doing
       won: Won
-      helpers: string[]
+      crew: Helper[]
     }
   }
 }

@@ -204,7 +204,7 @@ const LINES: [string, string][] = [
   ["cat > Dockerfile <<'EOF2'\nFROM python\nEOF2",'deploying'],
   ["cat > migrations/002_users.sql <<'EOF2'\ncreate table x();\nEOF2",'querying'],
   ["cat > tests/test_a.py <<'EOF2'\nimport pytest\nEOF2\npytest -q tests/test_a.py",'testing'],
-  ['npm audit','running'], ['npm view react version','running'], ['openssl rand -hex 32','running'],
+  ['npm audit','securing'], ['npm view react version','running'], ['openssl rand -hex 32','running'],
   ['mkdir -p logs && pytest -q | tee logs/t.txt','testing'], ['rm -rf build && make build','building'],
   ['make migrate','querying'], ['make lint','building'], ['make deploy','deploying'],
   ['cd api && go run cmd/server/main.go','running'], ['ruff check --fix . && mypy . && pytest','testing'],

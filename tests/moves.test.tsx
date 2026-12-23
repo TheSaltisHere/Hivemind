@@ -8,7 +8,7 @@ const WIDTH = 380
 const HOME = WIDTH - 42
 const props = (over: object = {}) => ({
   isWorking: true,
-  helpers: 0,
+  helpers: [] as PetProps['helpers'],
   columns: 95,
   ended: { count: 0, isGood: true },
   doing: { count: 0, work: 'thinking', isOver: false },

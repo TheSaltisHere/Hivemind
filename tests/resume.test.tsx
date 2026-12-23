@@ -19,7 +19,7 @@ const START: State = {
 }
 const props = (over: object = {}) => ({
   isWorking: false,
-  helpers: 0,
+  helpers: [] as PetProps['helpers'],
   ended: { count: 0, isGood: true },
   doing: { count: 0, work: 'thinking', isOver: true },
   won: { count: 0, win: 'trophy' },

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Doing, PetProps, Won } from '../../../types'
+import type { Doing, Helper, PetProps, Won, Work } from '../../../types'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './sprite'
 import { commandOf, draftOf, isBrokenAfter, winOf, workOf } from './work'
@@ -9,7 +9,8 @@ import { commandOf, draftOf, isBrokenAfter, winOf, workOf } from './work'
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
 const won = atom({ plugin: 'hivemind', key: 'won' } as const, { count: 0, win: 'trophy' } as Won)
-const helpers = atom({ plugin: 'hivemind', key: 'helpers' } as const, [] as string[])
+// Each running agent's little one: the work it does now, and how it ended once it is over.
+export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Helper[])
 
 // How much of a call's arguments he looks at while Claude writes them, and how often.
 const LOOK_UP_TO = 4000
@@ -22,7 +23,31 @@ async function settle($: EngineInterface): Promise<void> {
   await update($, doing, last => (last.isOver ? last : { ...last, isOver: true })).catch(() => undefined)
 }
 
+/** Changes the crew only when the change alters it: an unchanged crew is not written again. Nothing here may throw. */
+async function alter($: EngineInterface, edit: (list: Helper[]) => Helper[]): Promise<void> {
+  const before = await read($, crew).catch(() => undefined)
+
+  if (before === undefined || JSON.stringify(edit(before)) === JSON.stringify(before)) {
+    return
+  }
+
+  await update($, crew, list => edit(list)).catch(() => undefined)
+}
+
+// A call of the agent begins: its kind is the newest work, one more call is counted, and it is not over.
+const callBegins = (id: string, work: Work) => (list: Helper[]): Helper[] =>
+  list.some(helper => helper.id === id)
+    ? list.map(helper => (helper.id === id && helper.end === undefined ? { ...helper, work, count: (helper.count ?? 0) + 1, isOver: false } : helper))
+    : [...list, { id, work, count: 1, isOver: false }]
+
+// A call of the agent is over; its kind stays until the pet has shown it.
+const callEnds = (id: string) => (list: Helper[]): Helper[] =>
+  list.map(helper => (helper.id === id && helper.end === undefined ? { ...helper, isOver: true } : helper))
+
 const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+
+/** An agent that waits, for an approval or for one of its own, is still at work. */
+const isAtWork = ({ status }: { status: string }) => ['running', 'waiting', 'pending'].includes(status)
 
 export const register: Register = on => {
   let isBroken = false // the last run failed, and nothing has passed since
@@ -30,11 +55,38 @@ export const register: Register = on => {
   let calls = 0
   let shown = 0 // the call he acts out now
   const running = new Map<number, Doing['work']>() // several can run at a time; he acts out the newest
+  const agentCalls = new Map<string, Map<number, Work>>() // each agent's calls still running, by number, with their kind
 
   // He only watches: every call goes on exactly as it came.
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
     if (e.agentId !== undefined) {
-      return next(e)
+      const { agentId } = e
+      const open = agentCalls.get(agentId) ?? new Map<number, Work>()
+      agentCalls.set(agentId, open)
+      calls += 1 // one counter for every call: the main session's keys stay unique too
+      const mine = calls
+      const work = workOf(e.tool, e)
+      open.set(mine, work)
+      await alter($, callBegins(agentId, work))
+
+      try {
+        return await next(e)
+      } finally {
+        // Back to the agent's newest call that still runs, or over when none does.
+        const wasNewest = [...open.keys()].at(-1) === mine
+        open.delete(mine)
+        const other = [...open.values()].at(-1)
+
+        if (other === undefined) {
+          if (agentCalls.get(agentId) === open) {
+            agentCalls.delete(agentId)
+          }
+
+          await alter($, callEnds(agentId))
+        } else if (wasNewest && agentCalls.get(agentId) === open) {
+          await alter($, callBegins(agentId, other))
+        }
+      }
     }
 
     const command = commandOf(e.tool, e)
@@ -124,11 +176,23 @@ export const register: Register = on => {
 
     if (agentId === undefined) {
       // A main turn starts clean: only the helpers that truly still work stay, and no call is left over from before.
-      const working = await $.agent.list().then(all => all.filter(agent => agent.status === 'running').map(agent => agent.id)).catch((): string[] => [])
-      await update($, helpers, ids => ids.filter(id => working.includes(id))).catch(() => undefined)
+      const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id)).catch((): string[] => [])
+      // The ended ones stay, so the pet can play their end: the last eight of them.
+      await alter($, list => {
+        const kept = new Set(list.filter(helper => helper.end !== undefined).slice(-8))
+
+        return list.filter(helper => (helper.end === undefined ? working.includes(helper.id) : kept.has(helper)))
+      })
       await settle($)
     } else {
-      await update($, helpers, ids => [...ids.filter(id => id !== agentId), agentId]).catch(() => undefined)
+      // The agent's entry comes in place if it is there, else at the end; the ones that have ended go.
+      await alter($, list => {
+        const entry: Helper = { id: agentId, work: 'thinking', count: 0, isOver: true }
+
+        return list.some(helper => helper.id === agentId)
+          ? list.filter(helper => helper.id === agentId || helper.end === undefined).map(helper => (helper.id === agentId ? entry : helper))
+          : [...list.filter(helper => helper.end === undefined), entry]
+      })
     }
 
     return next(e)
@@ -138,11 +202,21 @@ export const register: Register = on => {
     const { agentId } = e
 
     if (agentId !== undefined) {
-      await update($, helpers, ids => ids.filter(id => id !== agentId)).catch(() => undefined)
+      const end: Helper['end'] = e.reason === 'answer' ? 'good' : 'bad'
+      agentCalls.delete(agentId)
+      // The entry stays, so that the pet can play the end, until the next agent or the next main turn.
+      await alter($, list => list.map(helper => (helper.id === agentId && helper.end === undefined ? { ...helper, end } : helper)))
     } else {
       running.clear()
       shown = 0
       await settle($)
+
+      // An agent that ended without a word leaves now; only if the agent list can be read.
+      const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id)).catch(() => undefined)
+
+      if (working !== undefined) {
+        await alter($, list => list.filter(helper => helper.end !== undefined || working.includes(helper.id)))
+      }
 
       // A stopped turn is no reason to cheer.
       if (e.reason !== 'aborted') {
@@ -167,7 +241,7 @@ export const register: Register = on => {
       ended: await read($, ended),
       doing: await read($, doing),
       won: await read($, won),
-      helpers: (await read($, helpers)).length,
+      helpers: await read($, crew),
       columns,
       isLight: (await read($, windowMode)) === 'light',
     }
