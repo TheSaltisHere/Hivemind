@@ -13,18 +13,21 @@ const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
 
 /** Whether the timer goes on: the pet is in focus or at work, held, or its little ones are. */
 export const isAwake = (props: PetProps, shown: Shown, isFocused: boolean, isHeld: boolean) =>
-  isFocused || props.isWorking || isHeld || isCrewing(props, shown)
+  isFocused || props.isWorking || isPending(props.doing) || shown.pose === 'packing' || isHeld || isCrewing(props, shown)
+
+/** A question waits for an answer, and a compaction runs until it is over: both stay up while they are pending. */
+const isPending = ({ work, isOver }: PetProps['doing']) => !isOver && (work === 'asking' || work === 'packing')
 
 /** At rest, with nothing new to act out: it stands, sleeps, or is on a break. */
 const isResting = (state: State, props: PetProps) =>
   (state.pose === 'idle' || state.pose === 'asleep' || state.quiet >= REST_BREAK_EVERY) &&
-  props.won.count === state.seenWon && props.ended.count === state.seenEnd && !(props.doing.work === 'asking' && !props.doing.isOver)
+  props.won.count === state.seenWon && props.ended.count === state.seenEnd && !isPending(props.doing)
 
 const REACT_FOR = seconds(3)
 const HOLD_WORK_FOR = seconds(1.5) // so a quick tool call can still be seen
 const REST_BREAK_EVERY = seconds(15)
 const BREAK_LASTS = seconds(8)
-const NAP_AFTER = seconds(480) // when every break has had its turn
+const NAP_AFTER = seconds(495) // when every break has had its turn
 const LONG_RUN = seconds(20)
 const MUSES_FOR = seconds(10) // on one thought, then on the other
 const TOO_MANY_CLICKS = 5
@@ -32,15 +35,15 @@ const CLICKS_WITHIN = seconds(1.5) // of each other
 
 const TRICKS: Trick[] = ['hop', 'love', 'backflip', 'magic', 'wave', 'dance']
 
-// All the pet can act out while Claude works. The same scenes come up when the pet is idle, all but the question, which would
-// look like a real one.
+// All the pet can act out while Claude works. The same scenes come up when the pet is idle, all but a question, a deletion,
+// a merge conflict and a compaction, which would look like real ones.
 const WORK: Work[] = [
   ...(['thinking', 'planning', 'reading', 'searching', 'typing', 'debugging', 'running', 'testing', 'installing'] as const),
-  ...(['building', 'reviewing', 'deploying', 'querying', 'browsing'] as const),
+  ...(['building', 'reviewing', 'deploying', 'querying', 'browsing', 'tidying'] as const),
   ...(['training', 'evaluating', 'sorting', 'chatting', 'studying', 'delegating'] as const),
   ...(['securing', 'playing', 'wiring', 'launching', 'designing', 'publishing', 'minting'] as const),
 ]
-const WORKING: ReadonlySet<Pose> = new Set<Pose>([...WORK, 'asking'])
+const WORKING: ReadonlySet<Pose> = new Set<Pose>([...WORK, 'asking', 'deleting', 'untangling', 'packing'])
 
 /** What the pet does with nothing to do: its own pastimes, and a bit of everything it knows from work. */
 export const BREAKS: (Rest | Work)[] = ['coffee', 'football', 'guitar', 'nightowl', ...WORK]
@@ -84,10 +87,12 @@ const SHORT: ReadonlyMap<Pose, number> = new Map<Pose, number>([
   ['commit', seconds(3.5)],
   ['dizzy', seconds(4)],
   ['grumpy', seconds(3)],
+  ['merged', seconds(5)],
+  ['refused', seconds(3)],
 ])
 // What a click sets off. A click on one of these interrupts nothing new.
 const REACTIONS: ReadonlySet<Pose> = new Set<Pose>([...TRICKS, 'dizzy', 'grumpy'])
-const isShow = (pose: Pose) => pose === 'trophy' || pose === 'rocket' || pose === 'commit'
+const isShow = (pose: Pose) => pose === 'trophy' || pose === 'rocket' || pose === 'commit' || pose === 'merged' || pose === 'refused'
 
 const to = (state: State, pose: Pose): State => (state.pose === pose ? state : { ...state, pose, tick: 0 })
 
@@ -135,10 +140,8 @@ export function step(last: State, props: PetProps, isClicked = false): State {
     return state
   }
 
-  // A question stays up until it is answered.
-  const isAsking = doing.work === 'asking' && !doing.isOver
-
-  const isActive = isWorking || isAsking
+  // A question stays up until it is answered, a compaction until it is over.
+  const isActive = isWorking || isPending(doing)
   const now = state.paused ? resumed(state, state.paused, doing, isActive) : state
 
   if (now.pose !== state.pose) {

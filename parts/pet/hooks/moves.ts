@@ -4,7 +4,7 @@ import type { Beneath } from 'claude-code'
 import type { PetProps, Work } from '../../../types'
 import {
   BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD,
-  beat, maker, pick, sprite,
+  beat, bow, broom, maker, pick, rope, sprite,
 } from './sprite'
 import type { Body, Pixel, Pose } from './sprite'
 
@@ -19,10 +19,10 @@ const TEXT_GAP = 8
 const FASTEST = 7 // pixels a frame, when it has to make way
 const TIRED_AFTER = 2880 // frames of one turn: three minutes
 
-type Gait = 'walk' | 'jog' | 'jump' | 'ride' | 'push' | 'drive' | 'net' | 'bookwalk' | 'sweaty' | 'held' | 'dazed'
+type Gait = 'walk' | 'jog' | 'jump' | 'ride' | 'push' | 'drive' | 'net' | 'bookwalk' | 'sweaty' | 'held' | 'dazed' | 'sweep' | 'tugged' | 'tied'
 type Way =
   | 'typing' | 'reading' | 'searching' | 'running' | 'testing' | 'debugging' | 'installing' | 'building' | 'browsing'
-  | 'deploying' | 'training' | 'delegating' | 'thinking' | 'long' | 'goal' | 'home'
+  | 'deploying' | 'training' | 'delegating' | 'thinking' | 'long' | 'goal' | 'tidying' | 'untangling' | 'home'
 
 /** Where the pet is, and how it goes. */
 export type Going = {
@@ -82,6 +82,11 @@ const GAITS: Record<Gait, (tick: number) => Body> = {
   }),
   held: tick => ({ arms: beat(tick, 1) === 1 ? [6, 3] : [3, 6], legs: beat(tick, 1) === 1 ? [2, 0] : [0, 2], eyes: 'wide' }),
   dazed: tick => ({ arms: [-1, -1], eyes: beat(tick, 2) === 1 ? 'swirl' : 'swirlBack' }),
+  sweep: tick => ({ legs: legs(tick >> 1), arms: [0, 1], gaze: [1.5, 1.5], front: broom(at0, 29 + pick([0, 1.5, 3, 1.5], tick >> 1)) }),
+  tugged: tick => ({ arms: [1, 1], legs: legs(tick), lift: beat(tick, 1) * 0.6, eyes: beat(tick, 10) === 1 ? 'cross' : 'wide', front: [at0(29, -1 + (tick % 6),
+    1.6, 2.2, '#79c0ff')] }),
+  tied: () => ({ arms: [-2, -2], eyes: 'happy', gaze: [0, 1.5], front: [...rope(at0, 0, 14, 9.4, RED), ...rope(at0, 18, 14, 9.4, BLUE), ...bow(at0, 16,
+    9.4)] }),
 }
 
 const box = (x: number, y: number, w: number, h: number, color: string): Pixel => ({ x, y, w, h, color })
@@ -396,6 +401,42 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
         box(ball + (frame % 4), -7 - up, 1.5, 1.5, DARK),
         ...(isIn ? confetti(post, frame) : []),
       ],
+    }
+  },
+
+  /** Sweeps its way along: dust ahead, a shine behind. */
+  tidying: (frame, end, from) => {
+    const where = trip(frame * 1.5, end, from)
+    const things: Pixel[] = []
+
+    for (let spot = 8, i = 0; spot < end + PET_W; spot += 23, i += 1) {
+      const isAhead = (spot - where.x - PET_W / 2) * where.dir > 18
+
+      if (isAhead) {
+        things.push(box(spot, -2, 3, 2, EDGE), box(spot + 4, -1.4, 1.6, 1.4, GREY), box(spot + 1, -3, 1.4, 1, GREY))
+      } else if ((frame + i * 9) % 40 < 14) {
+        things.push(box(spot + 1, -7, 1, 4, WHITE), box(spot - 0.5, -5.5, 4, 1, WHITE))
+      }
+    }
+
+    return { ...where, gait: 'sweep', dress: 'tidying', things }
+  },
+
+  /** Two ropes drag it to and fro, until it ties them together. */
+  untangling: (frame, end, from) => {
+    const TUG = 176
+    const far = Math.min(60, end / 2)
+    const middle = Math.max(far, Math.min(end - far, from))
+    const isTied = frame >= TUG
+    const x = isTied ? middle : middle + far * Math.sin((frame * Math.PI) / 44)
+    const at = maker(0, 0)
+    const y = -10.6
+
+    return {
+      x,
+      gait: isTied ? 'tied' : 'tugged',
+      things: [...rope(at, 0, x + 2, y, RED), ...rope(at, x + PET_W - 2, end + 10 - x, y, BLUE)],
+      isOver: frame >= TUG + 44,
     }
   },
 

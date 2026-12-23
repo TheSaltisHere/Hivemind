@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Doing, Helper, PetProps, Won, Work } from '../../../types'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './sprite'
-import { commandOf, draftOf, isBrokenAfter, winOf, workOf } from './work'
+import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
@@ -44,6 +44,63 @@ const callBegins = (id: string, work: Work) => (list: Helper[]): Helper[] =>
 const callEnds = (id: string) => (list: Helper[]): Helper[] =>
   list.map(helper => (helper.id === id && helper.end === undefined ? { ...helper, isOver: true } : helper))
 
+// The counters of one session's calls: the call it acts out, the calls still running, and each agent's calls by number.
+type Track = {
+  calls: number
+  shown: number
+  running: Map<number, Work>
+  agentCalls: Map<string, Map<number, Work>>
+}
+
+// A call of an agent begins: its work shows on the agent's little one, and the call stays open until its end runs.
+const beginAgent = async ($: EngineInterface, track: Track, agentId: string, work: Work): Promise<() => Promise<void>> => {
+  const open = track.agentCalls.get(agentId) ?? new Map<number, Work>()
+  track.agentCalls.set(agentId, open)
+  track.calls += 1 // one counter for every call: the main session's keys stay unique too
+  const mine = track.calls
+  open.set(mine, work)
+  await alter($, callBegins(agentId, work))
+
+  return async () => {
+    // Back to the agent's newest call that still runs, or over when none does.
+    const wasNewest = [...open.keys()].at(-1) === mine
+    open.delete(mine)
+    const other = [...open.values()].at(-1)
+
+    if (other === undefined) {
+      // A call of an earlier run says nothing of this one: only the run that owns the calls ends them.
+      if (track.agentCalls.get(agentId) === open) {
+        track.agentCalls.delete(agentId)
+        await alter($, callEnds(agentId))
+      }
+    } else if (wasNewest && track.agentCalls.get(agentId) === open) {
+      await alter($, callBegins(agentId, other))
+    }
+  }
+}
+
+// A call of the main session begins: its work is the newest, and the pet acts it out.
+const beginMain = async ($: EngineInterface, track: Track, work: Work): Promise<() => Promise<void>> => {
+  track.calls += 1
+  const mine = track.calls
+  track.running.set(mine, work)
+  track.shown = mine
+  await update($, doing, last => ({ count: last.count + 1, work, isOver: false })).catch(() => undefined)
+
+  return async () => {
+    track.running.delete(mine)
+
+    if (track.shown === mine) {
+      // Back to what still runs beside it, if anything does.
+      const [newest, other] = [...track.running].at(-1) ?? [0, undefined]
+      track.shown = newest
+      await update($, doing, last =>
+        other === undefined ? { ...last, isOver: true } : { count: last.count + 1, work: other, isOver: false },
+      ).catch(() => undefined)
+    }
+  }
+}
+
 // The agents that have ended stay, so the pet can play their end: the last eight of them; the older ones go.
 const withLastEnded = (list: Helper[]): Helper[] => {
   const kept = new Set(list.filter(helper => helper.end !== undefined).slice(-8))
@@ -59,56 +116,40 @@ const isAtWork = ({ status }: { status: string }) => ['running', 'waiting', 'pen
 export const register: Register = on => {
   let isBroken = false // the last run failed, and nothing has passed since
   let failures = 0 // test runs failed since the last that passed
-  let calls = 0
-  let shown = 0 // the call it acts out now
-  const running = new Map<number, Doing['work']>() // several can run at a time; it acts out the newest
-  const agentCalls = new Map<string, Map<number, Work>>() // each agent's calls still running, by number, with their kind
+  const conflicts = new Map<string, number>() // open merge conflicts, by agent: for how many turns more; '' for the main session
+  const track: Track = { calls: 0, shown: 0, running: new Map(), agentCalls: new Map() } // several can run at a time; it acts out the newest
 
   // The pet only watches: every call goes on exactly as it came.
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
     if (e.agentId !== undefined) {
       const { agentId } = e
-      const open = agentCalls.get(agentId) ?? new Map<number, Work>()
-      agentCalls.set(agentId, open)
-      calls += 1 // one counter for every call: the main session's keys stay unique too
-      const mine = calls
-      const work = workOf(e.tool, e)
-      open.set(mine, work)
-      await alter($, callBegins(agentId, work))
+      const end = await beginAgent($, track, agentId, amid(workOf(e.tool, e), conflicts.get(agentId) ?? 0))
 
       try {
-        return await next(e)
-      } finally {
-        // Back to the agent's newest call that still runs, or over when none does.
-        const wasNewest = [...open.keys()].at(-1) === mine
-        open.delete(mine)
-        const other = [...open.values()].at(-1)
+        const ran = await next(e)
+        const command = commandOf(e.tool, e)
 
-        if (other === undefined) {
-          // A call of an earlier run says nothing of this one: only the run that owns the calls ends them.
-          if (agentCalls.get(agentId) === open) {
-            agentCalls.delete(agentId)
-            await alter($, callEnds(agentId))
-          }
-        } else if (wasNewest && agentCalls.get(agentId) === open) {
-          await alter($, callBegins(agentId, other))
+        if (command !== '') {
+          conflicts.set(agentId, conflictAfter(command, ran, conflicts.get(agentId) ?? 0))
         }
+
+        return ran
+      } finally {
+        await end()
       }
     }
 
     const command = commandOf(e.tool, e)
-    const work = workOf(e.tool, e, isBroken)
-    calls += 1
-    const mine = calls
-    running.set(mine, work)
-    shown = mine
-    await update($, doing, last => ({ count: last.count + 1, work, isOver: false })).catch(() => undefined)
+    const work = amid(workOf(e.tool, e, isBroken), conflicts.get('') ?? 0)
+    const end = await beginMain($, track, work)
 
     try {
       const ran = await next(e)
-      const win = command === '' ? undefined : winOf(command, ran)
+      // A refused call is shown as such, and counts for nothing else.
+      const win = ran.deny !== undefined ? 'refused' : command !== '' ? winOf(command, ran) : isMergeCall(e.tool, ran) ? 'merged' : undefined
 
       if (command !== '') {
+        conflicts.set('', conflictAfter(command, ran, conflicts.get('') ?? 0))
         isBroken = isBrokenAfter(work, ran, isBroken)
         failures += work === 'testing' && isBrokenAfter(work, ran, false) ? 1 : 0
       }
@@ -121,16 +162,22 @@ export const register: Register = on => {
 
       return ran
     } finally {
-      running.delete(mine)
+      await end()
+    }
+  })
 
-      if (shown === mine) {
-        // Back to what still runs beside it, if anything does.
-        const [newest, other] = [...running].at(-1) ?? [0, undefined]
-        shown = newest
-        await update($, doing, last =>
-          other === undefined ? { ...last, isOver: true } : { count: last.count + 1, work: other, isOver: false },
-        ).catch(() => undefined)
-      }
+  // The chat is made shorter. Ahead of time (`precompute`) nothing changes yet, so there is nothing to show.
+  on('session.compact', { trigger: /$/ }, async ($, e, next) => {
+    if (e.trigger === 'precompute') {
+      return next(e)
+    }
+
+    const end = e.agentId !== undefined ? await beginAgent($, track, e.agentId, 'packing') : await beginMain($, track, 'packing')
+
+    try {
+      return await next(e)
+    } finally {
+      await end()
     }
   })
 
@@ -158,7 +205,8 @@ export const register: Register = on => {
 
         if ((chunk.kind === 'tool' || chunk.kind === 'input') && looked < LOOK_UP_TO && json.length - looked >= LOOK_EVERY) {
           looked = json.length
-          const work = draftOf(tool, json, isBroken)
+          const found = draftOf(tool, json, isBroken)
+          const work = found && amid(found, conflicts.get('') ?? 0)
 
           if (work !== undefined && work !== draft?.work) {
             draft = await update($, doing, last => ({ count: last.count + 1, work, isOver: false })).catch(() => draft)
@@ -183,6 +231,7 @@ export const register: Register = on => {
 
     if (agentId === undefined) {
       // A main turn starts clean: only the helpers that truly still work stay, and no call is left over from before.
+      conflicts.set('', Math.max(0, (conflicts.get('') ?? 0) - 1))
       const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id)).catch((): string[] => [])
       await alter($, list => withLastEnded(list).filter(helper => helper.end !== undefined || working.includes(helper.id)))
       await settle($)
@@ -205,12 +254,13 @@ export const register: Register = on => {
 
     if (agentId !== undefined) {
       const end: Helper['end'] = e.reason === 'answer' ? 'good' : 'bad'
-      agentCalls.delete(agentId)
+      track.agentCalls.delete(agentId)
+      conflicts.delete(agentId)
       // The entry stays, so that the pet can play the end, until the next agent or the next main turn.
       await alter($, list => list.map(helper => (helper.id === agentId && helper.end === undefined ? { ...helper, end } : helper)))
     } else {
-      running.clear()
-      shown = 0
+      track.running.clear()
+      track.shown = 0
       await settle($)
 
       // An agent that ended without a word leaves now; only if the agent list can be read.

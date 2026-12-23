@@ -11,7 +11,7 @@ const WEB: [string, string][] = [
   ['npx tailwindcss -i in.css -o out.css', 'building'], ['npx postcss a.css -o b.css', 'building'],
   ['npx sass a.scss a.css', 'building'], ['npx lessc a.less a.css', 'building'], ['npx tsc --noEmit', 'building'],
   ['npx playwright test', 'testing'], ['npx cypress run', 'testing'], ['npm test', 'testing'],
-  ['npx prettier --check .', 'running'], ['npx eslint .', 'running'], ['npx biome check .', 'running'],
+  ['npx prettier --check .', 'tidying'], ['npx eslint .', 'tidying'], ['npx biome check .', 'tidying'],
 ]
 
 const BACKEND: [string, string][] = [
@@ -25,7 +25,7 @@ const MOBILE: [string, string][] = [
   ['flutter run -d chrome', 'launching'], ['flutter install', 'launching'], ['flutter devices', 'launching'],
   ['flutter emulators --launch pixel', 'launching'], ['flutter drive --target test_driver/app.dart', 'launching'],
   ['flutter logs', 'launching'], ['flutter build apk', 'building'], ['flutter build ios', 'building'],
-  ['flutter test', 'testing'], ['flutter analyze', 'running'], ['flutter pub get', 'installing'],
+  ['flutter test', 'testing'], ['flutter analyze', 'tidying'], ['flutter pub get', 'installing'],
   ['xcrun simctl boot "iPhone 15"', 'launching'], ['xcrun simctl launch booted com.x.app', 'launching'],
   ['xcrun altool --upload-app -f a.ipa', 'launching'], ['xcrun notarytool submit a.zip', 'launching'],
   ['xcrun xctrace record --template Time', 'evaluating'], ['xcodebuild -scheme App build', 'building'],

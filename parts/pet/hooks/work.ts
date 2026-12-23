@@ -133,6 +133,10 @@ const LOADS = command(String.raw`k6|locust|artillery|gatling|jmeter|siege|h2load
 const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list[\w-]*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
 const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text)
 const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(text)
+// A merge that is only queued for later (`--auto`) has not merged anything yet.
+const isMerge: Sign = text =>
+  /^(?:gh pr|glab mr) merge\b/.test(text) && !PRETENDS.test(text) && !/\s--(?:auto|disable-auto)\b/.test(text)
+const NO_MERGE = /not mergeable|already merged|merge queue|^GraphQL:|HTTP [45]\d\d|^X /m
 // Set-up and dry runs: they run no test, whatever the words say.
 const SET_UP = /^(?:tap|karma|jasmine|codecept|stryker|wdio|mutmut|vitest|tox) (?:init|config|report|results|show|install|help|stop|list)(?=\s|$)/
 const TESTS_NOTHING = /\s(?:-{1,2}dump-config|-?-dry(?:-?run)?(?:=\S+)?|--build-only|--cmake-only|--without-testing|-help|-showTestPlans)(?=\s|$)/
@@ -253,13 +257,15 @@ const SCRIPT_RUN = new RegExp(
 const ALONG: [Sign, Work][] = [
   [command(String.raw`${RUN} (?:\S*:)?(?:dev|start|serve|preview)\S*|uvicorn|gunicorn|hypercorn|celery|rq|flask run|fastapi (?:dev|run)|streamlit run|langgraph dev|next (?:dev|start)|vite|http\.server|rails s\w*|jupyter\S*|papermill|marimo|nvidia-smi|nvtop|gpustat|rocm-smi|asitop`), 'running'],
   [text => SCRIPT_RUN.test(text), 'running'],
-  [command(String.raw`git (?:mv|rm|apply|am)|patch`), 'typing'],
+  [command(String.raw`git (?:mv|apply|am)|patch`), 'typing'],
   [command('git grep'), 'searching'],
+  [command(String.raw`rm|rmdir|unlink|shred|trash|git (?:rm|clean)|cargo clean|${RUN} clean\S*`), 'deleting'],
   [command('git|gh|hub|glab|jj|svn|hg|p4|gitk|tig|lazygit|delta|difft'), 'reviewing'],
-  [command(String.raw`${RUN} (?:lint|format|fmt)\S*|eslint|prettier|ruff|black|isort|biome|mypy|pyright|cargo (?:fmt|clippy|clean)`), 'running'],
-  [command(String.raw`gofmt|rm|trash|swiftlint|swiftformat|ktlint|detekt|rubocop|golangci-lint|staticcheck|checkstyle|clang-format`), 'running'],
-  [command(String.raw`clang-tidy|cppcheck|shellcheck|shfmt|stylelint|oxlint|dart (?:format|analyze)|flutter analyze|hadolint`), 'running'],
-  [command(String.raw`yamllint|actionlint|tflint|pre-commit|lefthook|husky|expo (?:lint|doctor)|expo-doctor`), 'running'],
+  [command(String.raw`${RUN} (?:lint|format|fmt)\S*|eslint|prettier|ruff|black|isort|biome|cargo (?:fmt|clippy)|gofmt|swiftlint|swiftformat|ktlint|detekt`), 'tidying'],
+  [command(String.raw`rubocop|golangci-lint|staticcheck|checkstyle|clang-format|clang-tidy|cppcheck|shellcheck|shfmt|stylelint|oxlint|dart (?:format|analyze)`), 'tidying'],
+  [command(String.raw`flutter analyze|hadolint|yamllint|actionlint|tflint|pre-commit`), 'tidying'],
+  // Type checkers and git hooks run no fixes: they stay plain running.
+  [command(String.raw`mypy|pyright|lefthook|husky|expo (?:lint|doctor)|expo-doctor`), 'running'],
   [command(String.raw`curl|https?|httpie|xh|grpcurl|wscat|websocat|ping|dig|nslookup|host|traceroute|mtr|whois|netstat|ss|ngrok`), 'browsing'],
   [command(String.raw`cloudflared|lynx|w3m|open (?:https?:\S*|\S+\.html?)|open -a (?:Safari|"Google Chrome"|Firefox)`), 'browsing'],
   [command('cp|mv'), 'typing'],
@@ -349,6 +355,7 @@ const TOOLS: [RegExp, Work][] = [
   [/show_widget/, 'typing'],
   [word('edit|replace|insert|write|create_text'), 'typing'],
   [word('read|get|list|query'), 'reading'],
+  [word('delete|trash'), 'deleting'],
   [name('snowflake|bigquery|postgres|mongo|redis|supabase|neon'), 'querying'],
   [word('run|stop|exec\\w*'), 'running'],
 ]
@@ -526,9 +533,9 @@ export function winOf(line: string, ran: object): Win | undefined {
   }
 
   const commands = commandsIn(line)
-  const win = commands.some(isPush) ? 'rocket' : commands.some(isTest) ? 'trophy' : undefined
+  const win = commands.some(isMerge) && !NO_MERGE.test(text) ? 'merged' : commands.some(isPush) ? 'rocket' : commands.some(isTest) ? 'trophy' : undefined
 
-  if (win !== undefined && !failed(text) && !(win === 'rocket' ? NO_PUSH.test(text) : noTests(text))) {
+  if (win !== undefined && !failed(text) && !(win === 'rocket' ? NO_PUSH.test(text) : win === 'trophy' && noTests(text))) {
     return win
   }
 
@@ -557,3 +564,64 @@ export function isBrokenAfter(work: Work, ran: object, wasBroken: boolean): bool
 
   return isError === true || isCrash || (work === 'testing' && failed(text))
 }
+
+const JOINS: Sign = text => /^git (?:merge|rebase|cherry-pick|revert|pull|am|stash (?:pop|apply))(?![\w-])/.test(text)
+const CONFLICT = /^CONFLICT \(|^Automatic merge failed|could not (?:apply|revert)/m
+const GIVES_UP: Sign = text => /^git (?:\S+ --(?:abort|quit)\b|reset --(?:hard|merge)\b)/.test(text)
+const UNMERGED = /^(?:UU|AA|DD|DU|UD|AU|UA) |[Uu]nmerged|fix conflicts/m
+// What git says when it refuses to go on, even where a pipe hides its status.
+const STILL_OPEN = /^(?:error|fatal):|needs merge|You must edit all merge conflicts/m
+// Only a status that shows its lists can say that no unmerged path is left; its first lines alone say nothing.
+const LISTED = /^(?:nothing to commit|Changes to be committed|Changes not staged|Untracked files|All conflicts fixed|[ MADRC?!]{2} \S)/m
+const CONFLICT_LASTS = 2 // main turns: the one it came up in, and the next, in case you settle it by hand
+
+/** For how many turns a merge conflict is still open after a command: 0 when there is none, or when it is settled. */
+export function conflictAfter(line: string, ran: object, was: number): number {
+  const { deny, isError } = ran as Ran
+  const { text } = outputOf(ran as Ran)
+  const commands = commandsIn(line)
+
+  if (deny !== undefined) {
+    return was
+  }
+
+  // In a line of several, the last word counts: given up after the merge, or a new merge after giving up.
+  const givenUp = commands.findLastIndex(GIVES_UP)
+  const joined = commands.findLastIndex(one => JOINS(one) && !GIVES_UP(one))
+
+  if (joined > givenUp && CONFLICT.test(text)) {
+    return CONFLICT_LASTS
+  }
+
+  if (givenUp >= 0) {
+    return 0
+  }
+
+  if (was === 0) {
+    return 0
+  }
+
+  if (isError === true || STILL_OPEN.test(text)) {
+    return was
+  }
+
+  // Carried on or skipped, or committed: the merge is over.
+  if (commands.some(one => JOINS(one) && /\s--(?:continue|skip)\b/.test(one)) || (commands.some(isCommit) && !NO_COMMIT.test(text))) {
+    return 0
+  }
+
+  // A status that lists no unmerged path any more says the conflict is settled.
+  if (commands.some(one => /^git status\b/.test(one)) && LISTED.test(text) && !UNMERGED.test(text)) {
+    return 0
+  }
+
+  return was
+}
+
+// With a conflict open, going through the code is untangling it.
+const AT_THE_KNOT: ReadonlySet<Work> = new Set<Work>(['reading', 'typing', 'debugging', 'searching', 'reviewing'])
+export const amid = (work: Work, conflict: number): Work => (conflict > 0 && AT_THE_KNOT.has(work) ? 'untangling' : work)
+
+/** A finished call of another tool that merged a pull request: GitHub's or GitLab's own. */
+export const isMergeCall = (tool: string, ran: object): boolean =>
+  /merge_(?:pull|merge)_request$/i.test(tool) && (ran as Ran).deny === undefined && (ran as Ran).isError !== true

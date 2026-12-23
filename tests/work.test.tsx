@@ -37,7 +37,7 @@ const COMMANDS: [string, string][] = [
   ['npm run dev', 'running'],
   ['uvicorn app:app --reload', 'running'],
   ['npm run build', 'building'],
-  ['ruff check .', 'running'],
+  ['ruff check .', 'tidying'],
   ['sleep 30', 'thinking'],
   ['cd app && rg -n "npm test"', 'searching'],
   ['cat train.py', 'reading'],
