@@ -3,7 +3,7 @@
 A mod for Claude Code: a small pixel pet that acts out what Claude is doing, a live agent dashboard, and a
 GitHub look, light or dark, for the window and the chat.
 
-![The pet jumps hurdles while the tests run, chases a bug with a net, is joined by four helpers, and lifts a trophy](docs/demo.gif)
+![The pet at work: he jumps hurdles for tests, hunts a bug, drives a deploy truck, skates, builds stairs, trains a model, works in eight fields, gets four helpers, scores a goal and is thrown; then light mode, the dashboard and the address of this page](docs/demo.gif)
 
 ![Twelve of the pet's scenes](docs/pet.svg)
 
