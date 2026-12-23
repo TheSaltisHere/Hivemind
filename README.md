@@ -1,7 +1,8 @@
 # Hivemind
 
-A mod for Claude Code in the Claude desktop app: a small pixel pet that lives on the message box and acts out what
-Claude is doing, a live agent dashboard, and a GitHub look, light or dark, for the window and the chat.
+A makeover for Claude Code in the Claude desktop app, in one mod: a live dashboard of your session and its agents, a
+chat that draws diagrams, charts and tables, a GitHub look in light or dark, and a pixel pet that acts out what Claude
+is doing.
 
 ![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers and runs in light mode](docs/demo-real.gif)
 
@@ -11,15 +12,17 @@ Claude is doing, a live agent dashboard, and a GitHub look, light or dark, for t
 
 ## What you get
 
+- **The dashboard** shows your session live: the running agents, how full the context is, cost and usage, every
+  permission decision and a log. It opens when a session starts; `/hivemind` opens it again.
+- **The chat style** gives each tool call its own icon and color, highlights code, and draws tables, diagrams and charts
+  right in the chat. There are 16 styles; `/skin` changes yours, or ask Claude to make you one.
+- **The look**: GitHub Light on warm paper, or GitHub Dark, for the window. The buttons at the top of the dashboard
+  choose Auto (follows the computer), Light or Dark.
 - **The pet** stands on the message box. It tells kinds of commands apart, so tests, deploys, model training and
   database work each get their own scene. So do security scans, games, hardware, mobile apps, design, documents and
   blockchain. In 13 kinds of work the pet also moves along the box: it jumps hurdles for tests, chases bugs with
   a net, drives a truck for deploys. Click the pet for a trick, or pick it up and throw it. Up to four running
   agents each get a little helper of their own, which acts out what that agent is doing; more show as a count.
-- **The dashboard** shows your session and its agents. It opens when a session starts; `/hivemind` opens it again.
-- **The look**: GitHub Light on warm paper, or GitHub Dark, for the window, and a GitHub style for the chat. The
-  buttons at the top of the dashboard choose Auto (follows the computer), Light or Dark. `/skin` changes the chat's
-  style.
 
 ![The pet with four helpers, each acting out what its agent does](docs/helpers.svg)
 
@@ -35,20 +38,22 @@ nothing is tested on Windows or Linux.
 
 ## Install
 
-At the prompt of a terminal session:
-
-```
-/plugin install hivemind --marketplace TheSaltisHere/Hivemind
-```
-
-From a shell:
+Paste this in a terminal window (it needs the `claude` command), then restart the Claude desktop app:
 
 ```
 claude plugin install hivemind --marketplace TheSaltisHere/Hivemind
 ```
 
-In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `TheSaltisHere/Hivemind`,
-then Add plugin. Restart the app if the look does not change at once.
+The desktop app and the terminal share their plugins, so Hivemind is then on in every new local session on the Code tab.
+
+Without a terminal: on the Code tab, click + next to the prompt box and open the plugin browser (Add plugins, or Plugins
+and then Browse plugins). Add the marketplace `TheSaltisHere/Hivemind`, pick Hivemind and install it for your user account.
+
+In a terminal session of Claude Code, this does the same:
+
+```
+/plugin install hivemind --marketplace TheSaltisHere/Hivemind
+```
 
 To turn it off, disable the plugin. Everything goes back to how it was. To remove it:
 
