@@ -119,8 +119,9 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
   (`APPEARANCE_MS` in `parts/skins/hooks/register.tsx`). It uses macOS `defaults`, Windows `reg` and Linux
   `gsettings` (`parts/window/system.ts`).
 - It reads the session's own events: prompts, tool calls and their results, permission decisions, turns, usage
-  and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The dashboard tries to mask things that look like keys or passwords before it
-  shows them in its log (`redact` in `parts/flightdeck/hooks/core.ts`).
+  and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The
+  dashboard tries to mask things that look like keys or passwords before it shows them in its log (`redact` in
+  `parts/flightdeck/hooks/core.ts`).
 - It reads Claude Code's theme setting, the session's folder and a few environment variables about the
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.
