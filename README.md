@@ -60,6 +60,16 @@ claude plugin marketplace update hivemind-mods
 claude plugin update hivemind@hivemind-mods
 ```
 
+## Try it
+
+Type these to Claude in a session:
+
+- "Run the tests." The pet puts on a lab coat while they run, and holds up a trophy when they pass.
+- "Use three agents at once: one to read the docs, one to search for TODOs and one to run the tests." Each agent gets
+  a helper, and the dashboard lists all three.
+- "Draw a flowchart of how a request moves through this app." The diagram is drawn in the chat.
+- "Make me a skin that feels like a sunset." Claude designs a chat style and switches to it.
+
 ## Commands
 
 | Command | What it does |
@@ -80,8 +90,6 @@ claude plugin update hivemind@hivemind-mods
 The built-in styles are `noir`, `tokyo-night`, `dracula`, `nord`, `gruvbox`, `catppuccin`, `rose-pine`,
 `everforest`, `one-dark`, `solarized`, `github`, `kanagawa`, `ayu`, `night-owl`, `mono` and `terminal`. `github` is
 the default.
-
-You can also ask Claude to make a skin, for example "make me a skin that feels like a sunset".
 
 ## Settings
 
@@ -110,18 +118,29 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 - It asks the system whether it is in light or dark mode when a session starts, and every 5 seconds after that
   (`APPEARANCE_MS` in `parts/skins/hooks/register.tsx`). It uses macOS `defaults`, Windows `reg` and Linux
   `gsettings` (`parts/window/system.ts`).
-- It reads the session's own events: prompts, tool calls and their results, turns, usage and agents, to draw
-  the pet and the dashboard. The dashboard tries to mask things that look like keys or passwords before it
+- It reads the session's own events: prompts, tool calls and their results, permission decisions, turns, usage
+  and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The dashboard tries to mask things that look like keys or passwords before it
   shows them in its log (`redact` in `parts/flightdeck/hooks/core.ts`).
 - It reads Claude Code's theme setting, the session's folder and a few environment variables about the
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.
+- The usage bar (`/skin band`, off by default) has a button that runs `/compact` when you press it.
+- If you also have a mod called `skin-code`, it is given a reply's text and asked whether it draws that reply.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
   styles you made, and styles pinned to folders (with the folder's path).
 - The mod makes no network requests of its own.
 - With charts on, it adds a short note to Claude's instructions that charts draw here. `/skin hints off` stops it
   (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also gives Claude one tool, `design`, for making
   skins. Claude gets that tool in every session, whatever the charts setting is.
+
+## If something is wrong
+
+- **The look did not change:** quit Claude Code and open it again.
+- **The dashboard is gone:** type `/hivemind`, or click its button in the bottom bar.
+- **The chat looks odd:** `/skin off` turns the chat style off. The window keeps its colors; disabling the plugin brings
+  everything back to how it was.
+- **Anything else:** [open an issue](https://github.com/TheSaltisHere/Hivemind/issues). For a security problem, open one
+  that only asks for a private contact, without the details.
 
 ## Build on it
 
@@ -145,8 +164,6 @@ Check your changes with:
 claude plugin test .
 claude plugin validate .
 ```
-
-`claude plugin validate` shows warnings about `advance` and `setWindowFocused` in the test files; they are expected.
 
 ## Credits
 

@@ -144,7 +144,7 @@ test('after three minutes of one turn he is tired; a new turn finds him fresh', 
 
 const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 120, view: {} }
 const BESIDE = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, isWorking: true } } as never
-type Ui = { findAll: (query: object) => Promise<unknown[]>; pointer: (e: object) => Promise<void> }
+type Ui = { findAll: (query: object) => Promise<unknown[]>; pointer: (e: object) => Promise<void>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
 const drawn = async (ui: unknown) => JSON.stringify(await (ui as Ui).findAll({ type: 'Box', in: 'pet' }))
 const GOAL_NET = '"height":3,"backgroundColor":"#e6edf3"'
 
@@ -155,7 +155,7 @@ test('on screen: tests that pass after failing twice are worth a goal, a plain p
   on('tool.call', () => ({ result: { stdout, stderr: '' } }) as never)
 
   for (const [runs, isGoal] of [[['2 failed', '1 failed', '9 passed'], true], [['9 passed'], false], [['1 failed', '9 passed'], false]] as const) {
-    const ui = await $.ui.mount(BESIDE)
+    const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
     for (stdout of runs) await $.tool.call({ tool: 'Bash', command: 'pytest' } as never)
     await ui.advance(1500)
     expect([runs, (await drawn(ui)).includes(GOAL_NET)]).toEqual([runs, isGoal])
@@ -164,8 +164,8 @@ test('on screen: tests that pass after failing twice are worth a goal, a plain p
 })
 
 test('on screen: a drag lifts him and is no click, and a click on a hurdle is nothing', async $ => {
-  const ui = await $.ui.mount({ ...(BESIDE as object), props: { ...SITE, isWorking: false } } as never)
-  const send = (type: string, x: number, y: number) => (ui as unknown as Ui).pointer({ type, x, y, button: 'left' })
+  const ui = (await $.ui.mount({ ...(BESIDE as object), props: { ...SITE, isWorking: false } } as never)) as unknown as Ui
+  const send = (type: string, x: number, y: number) => ui.pointer({ type, x, y, button: 'left' })
   await ui.advance(4000)
   const calm = await drawn(ui)
   await send('down', 10, 6)
