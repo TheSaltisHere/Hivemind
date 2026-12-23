@@ -1,28 +1,32 @@
 # Hivemind
 
-A makeover for Claude Code in the Claude desktop app, in one mod: a live dashboard of your session and its agents, a
-chat that draws diagrams, charts and tables, a GitHub look in light or dark, and a pixel pet that acts out what Claude
-is doing.
+**Makes Claude Code nicer to look at and easier to follow.**
+
+- **See what Claude is doing.** A side panel shows what's running, what it costs and how full the chat's memory is.
+- **Pick your look.** Light or dark, with 16 chat styles.
+- **Meet the pet.** It acts out what Claude is doing, like jumping hurdles while your tests run. You can throw it, too.
+
+Free, for the Claude desktop app. Tested on Mac.
 
 ![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers and runs in light mode](docs/demo-real.gif)
 
-*First a real session, partly sped up; then drawn scenes of what else the pet does.*
-
-![Twelve of the pet's scenes](docs/pet.svg)
+*First a real session, partly sped up, then a few animated extras.*
 
 ## What you get
 
-- **The dashboard** shows your session live: the running agents, how full the context is, cost and usage, every
-  permission decision and a log. It opens when a session starts; `/hivemind` opens it again.
-- **The chat style** gives each tool call its own icon and color, highlights code, and draws tables, diagrams and charts
-  right in the chat. There are 16 styles; `/skin` changes yours, or ask Claude to make you one.
-- **The look**: GitHub Light on warm paper, or GitHub Dark, for the window. The buttons at the top of the dashboard
-  choose Auto (follows the computer), Light or Dark.
-- **The pet** stands on the message box. It tells kinds of commands apart, so tests, deploys, model training and
-  database work each get their own scene. So do security scans, games, hardware, mobile apps, design, documents and
-  blockchain. In 13 kinds of work the pet also moves along the box: it jumps hurdles for tests, chases bugs with
-  a net, drives a truck for deploys. Click the pet for a trick, or pick it up and throw it. Up to four running
-  agents each get a little helper of their own, which acts out what that agent is doing; more show as a count.
+- **The dashboard** is a panel beside the chat. It shows the agents that are running, how full the chat's memory is,
+  cost and usage, what Claude was and wasn't allowed to do, and a log. It opens with every session; `/hivemind` opens it
+  again.
+- **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
+  buttons at the top of the dashboard.
+- **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
+  and makes code and tables easier to read. `/skin` changes the style, or ask Claude to make you one.
+- **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net and
+  drives a truck for deploys. There are 37 scenes, from training models to security scans and games. Click it for a
+  trick, or pick it up and throw it.
+- **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
+
+![Twelve of the pet's scenes](docs/pet.svg)
 
 ![The pet with four helpers, each acting out what its agent does](docs/helpers.svg)
 
@@ -77,7 +81,6 @@ Type these to Claude in a session:
 - "Run the tests." The pet puts on a lab coat while they run, and holds up a trophy when they pass.
 - "Use three agents at once: one to read the docs, one to search for TODOs and one to run the tests." Each agent gets
   a helper, and the dashboard lists all three.
-- "Draw a flowchart of how a request moves through this app." The diagram is drawn in the chat.
 - "Make me a skin that feels like a sunset." Claude designs a chat style and switches to it.
 
 ## Commands
@@ -140,9 +143,10 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
   styles you made, and styles pinned to folders (with the folder's path).
 - The mod makes no network requests of its own.
-- With charts on, it adds a short note to Claude's instructions that charts draw here. `/skin hints off` stops it
-  (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also gives Claude one tool, `design`, for making
-  skins. Claude gets that tool in every session, whatever the charts setting is.
+- The chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
+  Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also
+  gives Claude one tool, `design`, for making skins. Claude gets that tool in every session, whatever the charts setting
+  is.
 
 ## If something is wrong
 
