@@ -23,12 +23,12 @@ export const isAwake = (props: PetProps, shown: Shown, isFocused: boolean, isHel
   isCrewing(props, shown) ||
   // A signal is on its way, or a flag has not waited long enough yet; once it has, the timer stops until you are back.
   (props.ended?.count ?? shown.seenEnd) !== shown.seenEnd ||
-  // A sign is on its way, or still up.
-  (props.sign?.count ?? 0) !== (shown.seenSign ?? 0) ||
-  (shown.pose === 'limit' && shown.tick < (SHORT.get('limit') ?? 0)) ||
   shown.flag !== undefined ||
   ((shown.pose === 'cheering' || shown.pose === 'worried') && shown.tick < REACT_FOR) ||
   (isFlag(shown.pose) && shown.tick < FLAG_WAITS_AT)
+
+/** A sign waits to be shown: a count the pet has not raised yet. Away, it waits for the person to come back. */
+const isWaiting = (props: PetProps, seen = 0) => props.sign !== undefined && props.sign.count !== seen
 
 /** A question waits for an answer, and a compaction runs until it is over: both stay up while they are pending. */
 const isPending = ({ work, isOver }: PetProps['doing']) => !isOver && (work === 'asking' || work === 'packing')
@@ -40,7 +40,7 @@ const isDirecting = (props: PetProps) => !props.isWorking && props.helpers.some(
 const isResting = (state: State, props: PetProps) =>
   (state.pose === 'idle' || state.pose === 'asleep' || state.quiet >= REST_BREAK_EVERY) &&
   props.won.count === state.seenWon && props.ended.count === state.seenEnd && !isPending(props.doing) && state.flag === undefined &&
-  !isDirecting(props) && (props.sign?.count ?? 0) === (state.seenSign ?? 0)
+  !isDirecting(props) && !isWaiting(props, state.seenSign)
 
 const REACT_FOR = seconds(3)
 const FLAG_WAITS_AT = seconds(2) // while you are away its time stands still here, so it stays up a while once you are back
@@ -137,14 +137,21 @@ const isMoot = (pose: Pose, props: PetProps) =>
 export function step(last: State, props: PetProps, isClicked = false, isAway = false): State {
   const { doing, ended, isWorking, won } = props
 
+  // A sign stands still while you are in another window: it goes on when you are back, so it is seen in full.
+  if (isAway && last.pose === 'limit') {
+    return { ...last, gaze }
+  }
+
   // A flag waits while you are away: its time stands still, until you are back.
   const tick = isAway && isFlag(last.pose) ? Math.min(last.tick + 1, FLAG_WAITS_AT) : last.tick + 1
-  const state = {
+  const state: State = {
     ...last,
     tick,
     gaze,
     quiet: isWorking || isDirecting(props) || isFlag(last.pose) ? 0 : last.quiet + 1,
     sincePoke: last.sincePoke + 1,
+    // A question takes a sign down before it is shown: the sign is due again once the question is answered.
+    ...(last.pose === 'limit' && isPending(doing) ? { seenSign: props.sign?.shown ?? 0 } : {}),
   }
   const isBusy = state.tick < (SHORT.get(state.pose) ?? 0) && !isMoot(state.pose, props)
 
@@ -179,10 +186,10 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
     state.seenStuck = stuckCount
   }
 
-  // A usage limit nearly spent is held up once for each new sign. It waits for a question to be answered.
-  const signCount = props.sign?.count ?? 0
-  if (signCount !== (state.seenSign ?? 0) && !isPending(doing) && !isBusy) {
-    return { ...state, pose: 'limit', tick: 0, quiet: 0, seenSign: signCount, paused: undefined }
+  // A usage limit nearly spent is held up once for each new sign. It waits for a question to be answered, and for the
+  // person to be in this window.
+  if (isWaiting(props, state.seenSign) && !isPending(doing) && !isBusy && !isAway && props.sign !== undefined) {
+    return { ...state, pose: 'limit', tick: 0, quiet: 0, seenSign: props.sign.count, paused: undefined }
   }
 
   if (isClicked) {
@@ -313,7 +320,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
     pokes: 0,
     gaze: 0,
     seenStuck: props.stuck?.count ?? 0,
-    seenSign: props.sign?.count ?? 0,
+    seenSign: props.sign?.shown ?? 0,
     going: setOut(width),
     crew: { mates: [], more: 0 },
   }
@@ -360,6 +367,11 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
 
       if (isTick || isOnTheMove(going) || isOnTheMove(last.going)) {
         surface.setState({ ...last, ...next, going, crew, room, steps: (last.steps ?? 0) + (isTick ? 1 : 0) })
+      }
+
+      // The sign has stood its full time: it counts as shown, and its window is saved as warned of.
+      if (last.pose === 'limit' && next.pose !== 'limit' && last.tick + 1 >= (SHORT.get('limit') ?? 0)) {
+        surface.post({ shown: last.seenSign ?? 0 })
       }
     })
     surface.onPointer(event => {
