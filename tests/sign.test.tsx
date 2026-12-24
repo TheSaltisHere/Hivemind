@@ -467,6 +467,25 @@ test('a sign waiting for one limit keeps its lines when another limit of the mea
   await ui.unmount()
 })
 
+// A sign that another session has shown meanwhile is not waiting any more: it must not hold up the sign for another limit.
+test('a waiting sign that another session has shown does not hold up the sign for another limit', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const saved = kept(on)
+  const resetsAt = soon(60)
+  const fiveHour = { kind: 'five_hour', percentUsed: 85, resetsAt }
+  await $.session.measure({ ...MEASURE, rateLimits: [fiveHour] } as never)
+  saved.set('warned', { five_hour: Date.parse(resetsAt) })
+
+  const seven = { kind: 'seven_day', percentUsed: 92, resetsAt: soon(2880) }
+  await $.session.measure({ ...MEASURE, rateLimits: [fiveHour, seven] } as never)
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  expect(await drawn(ui)).toContain(POLE)
+  await ui.unmount()
+})
+
 // A window shown here is done here too, when the store cannot save it: the next measure does not raise it again.
 test('a sign shown here is not raised again here when the store cannot save it', async ($, on) => {
   on('session.measure', () => ({ changed: ['rateLimits'] }) as never)

@@ -426,13 +426,14 @@ export const register: Register = on => {
 
         if (due !== undefined) {
           const limit = { kind: due.kind, pct: due.pct, resetsAt: due.resetsAt }
+          const held = await waitingSign($, shownSigns)
 
           await update($, limitSign, last => {
             const sign = signOf(last)
             // A sign waiting for its limit keeps its count and lines: only its own figures are renewed, if this measure has them.
-            const waiting = sign.count !== sign.shown && sign.limit !== null && sign.limit.resetsAt > now ? sign.limit : undefined
+            const waiting = held?.count === sign.count && sign.count !== sign.shown ? sign.limit : null
 
-            if (waiting !== undefined) {
+            if (waiting !== null) {
               const own = limits.find(
                 other => other.kind === waiting.kind && other.resetsAt !== null && isSameWindow(other.resetsAt, waiting.resetsAt),
               )
