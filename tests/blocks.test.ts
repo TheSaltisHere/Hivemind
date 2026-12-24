@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { blocksSvg } from '../parts/flightdeck/hooks/blocks'
+import { BLOCKS_HEIGHT, blocksSvg } from '../parts/flightdeck/hooks/blocks'
 import { WINDOW_COLORS } from '../parts/flightdeck/hooks/core'
 import type { Bar } from '../parts/flightdeck/hooks/stats'
 
@@ -35,4 +35,9 @@ test('no block runs past the width, and two colour sets draw different fills', (
   const rects = rectsOf(LIST)
   expect(rects.every(r => r.x + r.width <= 600)).toBe(true)
   expect(blocksSvg(LIST, WINDOW_COLORS.dark)).not.toBe(blocksSvg(LIST, WINDOW_COLORS.light))
+})
+
+test('the blocks are as tall in a narrow box as in a wide one', () => {
+  const svg = blocksSvg([{ level: 1, glyph: '▁', calls: 1, errors: 0 }], WINDOW_COLORS.dark)
+  expect(svg).toContain(`height="${BLOCKS_HEIGHT}" preserveAspectRatio="none"`)
 })
