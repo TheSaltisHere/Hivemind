@@ -61,7 +61,8 @@ export function ticksOf(min: number, max: number, width: number): Tick[] {
 }
 
 function lengthOf(ms: number): string {
-  const [unit, size] = ms >= DAY ? ['d', DAY] : ms >= HOUR ? ['h', HOUR] : ['m', MINUTE]
+  // Short tasks say seconds or milliseconds, so a 500 ms task does not read as 0m.
+  const [unit, size] = ms >= DAY ? ['d', DAY] : ms >= HOUR ? ['h', HOUR] : ms >= MINUTE ? ['m', MINUTE] : ms >= 1000 ? ['s', 1000] : ['ms', 1]
   const count = ms / size
 
   return `${Number(count.toFixed(count < 10 && count % 1 !== 0 ? 1 : 0))}${unit}`
@@ -77,10 +78,6 @@ const BAR_H = 14
 
 export function ganttBody(chart: Gantt, palette: Palette, width: number): Body | null {
   const tasks = chart.tasks
-
-  if (tasks.length === 0) {
-    return null
-  }
 
   const min = Math.min(...tasks.map(task => task.start))
   const max = Math.max(min + HOUR, ...tasks.map(task => task.end))
@@ -258,7 +255,7 @@ export function timelineBody(chart: Timeline, palette: Palette, width: number): 
 const MOOD_H = 150
 const DOT_R = 11
 
-const scoreSlot = (score: number): 'ok' | 'warn' | 'err' => (score >= 4 ? 'ok' : score === 3 ? 'warn' : 'err')
+const scoreSlot = (score: number): 'ok' | 'warn' | 'err' => (score >= 4 ? 'ok' : score >= 3 ? 'warn' : 'err')
 
 export function journeyBody(chart: Journey, palette: Palette, width: number): Body | null {
   const steps = chart.steps
