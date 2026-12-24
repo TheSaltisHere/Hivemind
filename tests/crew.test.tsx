@@ -88,9 +88,9 @@ const drawnCrew = (pixels: Pixel[]): Pixel[] => {
 
 test('every kind of work has an act of its own, in its place beside the little one', () => {
   // The body alone, standing where the act puts it: the pixels that are not an act.
-  const body = new Set(drawnCrew(crewPixels({ mates: [mate('a', 0, 'thinking', 'in')].map(m => ({ ...m, x: 20 })), more: 0 }, 0, false, FLOOR)).map(key))
+  const body = new Set(drawnCrew(crewPixels({ mates: [mate('a', 0, 'thinking', 'in')].map(m => ({ ...m, x: 20 })), more: 0 }, 0, false)).map(key))
   const at = (work: Work, since: number) =>
-    drawnCrew(crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, false, FLOOR))
+    drawnCrew(crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, false))
 
   for (const work of WORK) {
     let most = 0
@@ -213,7 +213,7 @@ test('done: a green check, then gone and its seat free; failed: no check, gone; 
   for (const end of ['good', 'bad'] as const) {
     const busy = run(NONE, [h('a', 'reading', 1, false)], 10)
     const ended = run(busy, [h('a', 'reading', 1, true, end)], 1)
-    const checks = crewPixels(ended, 0, false, FLOOR).filter(p => p.color === GREEN).length
+    const checks = crewPixels(ended, 0, false).filter(p => p.color === GREEN).length
     expect([end, checks > 0]).toEqual([end, end === 'good'])
 
     const gone = until(ended, [h('a', 'reading', 1, true, end)], c => c.mates.length === 0)
@@ -287,10 +287,10 @@ test('reduced motion: they stand at their seats at once, and nothing moves over 
   let now = run(NONE, helpers, 1, still)
   expect(now.mates.map(m => [m.phase, m.x])).toEqual([['at', seat(0)], ['at', seat(1)]])
 
-  const first = JSON.stringify(crewPixels(now, 0, true, FLOOR))
+  const first = JSON.stringify(crewPixels(now, 0, true))
   for (let i = 1; i <= 20; i += 1) {
     now = muster(now, helpers, still)
-    expect(JSON.stringify(crewPixels(now, i, true, FLOOR))).toBe(first)
+    expect(JSON.stringify(crewPixels(now, i, true))).toBe(first)
   }
 })
 
@@ -309,7 +309,7 @@ test('the pet’s own scene and four mates stay under 400 pixels at any tick, fo
   for (const work of WORK) {
     for (let tick = 0; tick < 120; tick += 1) {
       const four: Crew = { mates: [0, 1, 2, 3].map(n => ({ ...mate(`m${n}`, n, work), since: tick })), more: 0 }
-      const pixels = scene(setOut(WIDTH), { pose: work, tick, helpers: 0, gaze: 0 }, crewPixels(four, tick, false, FLOOR))
+      const pixels = scene(setOut(WIDTH), { pose: work, tick, helpers: 0, gaze: 0 }, crewPixels(four, tick, false))
       expect([work, tick, pixels.length < 400]).toEqual([work, tick, true])
     }
   }
@@ -424,7 +424,7 @@ test('the timer runs while an agent works or a mate is on the stage, and stops a
 
 test('standing still a little one acts out the work at its tick 14, the prop in its place', () => {
   const at = (work: Work, since: number, isStill: boolean) =>
-    JSON.stringify(crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, isStill, FLOOR))
+    JSON.stringify(crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, isStill))
   for (const work of WORK) expect([work, at(work, 3, true) === at(work, 14, false)]).toEqual([work, true])
 })
 
@@ -451,7 +451,7 @@ test('every mark on a page or a screen reads on it, in the dark and on the light
   const failures: string[] = []
   for (const work of WORK) {
     for (let since = 0; since < 48; since += 1) {
-      const raw = crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, false, FLOOR)
+      const raw = crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, false)
       const lit = onLight(raw)
       // Marks: the act's own pixels, after the body (seven boxes) and on a surface drawn earlier.
       raw.forEach((mark, i) => {

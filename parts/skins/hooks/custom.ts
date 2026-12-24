@@ -1,5 +1,6 @@
 import type { CustomSkin, SkinSlot } from '../../../types'
-import type { Skin } from './skin'
+import type { Palette, Skin } from './skin'
+import { toLight } from './light'
 import { SKINS } from './themes'
 
 export const SLOTS: readonly SkinSlot[] = [
@@ -70,12 +71,18 @@ export function resolveSkin(name: string, custom: Customs): Skin | undefined {
     return undefined
   }
 
+  const palette = { ...base.palette, ...made.palette }
+  // The base's hand-made light colours stay; only the painted ones get a light version, derived as light.ts does.
+  const derived = toLight(palette)
+  const light = Object.fromEntries(Object.keys(made.palette).map(slot => [slot, derived[slot as keyof Palette]]))
+
   return {
     name: made.name,
     label: made.label,
-    palette: { ...base.palette, ...made.palette },
+    palette,
     spinner: made.spinner.length > 0 ? made.spinner : base.spinner,
     done: made.done.length > 0 ? made.done : base.done,
+    ...(base.light === undefined ? {} : { light: { ...base.light, ...light } as Palette }),
     ...(base.ansi === undefined ? {} : { ansi: { ...base.ansi, ...made.palette } }),
   }
 }

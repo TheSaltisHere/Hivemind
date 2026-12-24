@@ -326,7 +326,7 @@ export const charWidth = (char: string): number => {
 export const widthOf = (text: string): number => [...text].reduce((sum, char) => sum + charWidth(char), 0)
 
 // `text` cut to `width` cells, marked with an ellipsis where it lost text.
-export function cutCell(text: string, width: number): string {
+function cutCell(text: string, width: number): string {
   if (widthOf(text) <= width) {
     return text
   }

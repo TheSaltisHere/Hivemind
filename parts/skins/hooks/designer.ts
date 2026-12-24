@@ -1,7 +1,12 @@
 import type { CustomSkin, Prefs } from '../../../types'
-import { DEFAULT_PREFS, tablesOr } from './command'
+import { DEFAULT_PREFS, TOGGLES, tablesOr } from './command'
+import type { ToggleWord } from './command'
 import { buildCustom, resolveSkin, SLOT_HELP, skinNames } from './custom'
 import { SKINS } from './themes'
+
+// Every setting "settings" takes, by the word the /skin command uses for it.
+const SETTING_WORDS = [...Object.keys(TOGGLES), 'tables', 'icons']
+const BOOLEAN_SETTINGS = Object.fromEntries(Object.keys(TOGGLES).map(word => [word, { type: 'boolean' }]))
 
 // The tool the person's own agent calls to design a skin with them.
 export const DESIGN_TOOL = {
@@ -14,7 +19,7 @@ export const DESIGN_TOOL = {
     'palette ({slot: "#rrggbb"}, only the slots to change), spinner (gerunds, like "Brewing"),',
     'done (past tense, like "Brewed"), apply (default true).',
     '"apply" switches to a skin by name, "delete" removes a made one,',
-    '"settings" switches rail, shimmer, band, clip, markdown, quiet, charts (booleans), tables ("on", "text" or "off") and icons ("unicode" or "ascii").',
+    `"settings" switches ${Object.keys(TOGGLES).join(', ')} (booleans), tables ("on", "text" or "off") and icons ("unicode" or "ascii").`,
     'Good skins keep fg and muted readable on a dark background, and surface and zebra one small step off it.',
   ].join(' '),
   inputSchema: {
@@ -31,14 +36,8 @@ export const DESIGN_TOOL = {
       settings: {
         type: 'object',
         properties: {
-          rail: { type: 'boolean' },
+          ...BOOLEAN_SETTINGS,
           tables: { enum: [true, false, 'on', 'text', 'off'] },
-          shimmer: { type: 'boolean' },
-          band: { type: 'boolean' },
-          clip: { type: 'boolean' },
-          markdown: { type: 'boolean' },
-          quiet: { type: 'boolean' },
-          charts: { type: 'boolean' },
           icons: { type: 'string', enum: ['unicode', 'ascii'] },
         },
       },
@@ -91,18 +90,22 @@ function save(input: Input, state: DesignState): DesignOutcome {
 
 function settings(input: Input, state: DesignState): DesignOutcome {
   const asked = (typeof input.settings === 'object' && input.settings !== null ? input.settings : {}) as Input
+  // A name the tool does not know must not pass as done.
+  const unknown = Object.keys(asked).find(name => !SETTING_WORDS.includes(name))
+
+  if (unknown !== undefined) {
+    return fail(state, `unknown setting "${unknown}"; the settings are ${SETTING_WORDS.join(', ')}`)
+  }
+
   const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback)
   const icons = asked.icons === 'ascii' || asked.icons === 'unicode' ? asked.icons : state.prefs.icons
+  const flags = Object.fromEntries(
+    (Object.keys(TOGGLES) as ToggleWord[]).map(word => [TOGGLES[word], flag(asked[word], state.prefs[TOGGLES[word]])]),
+  )
   const prefs: Prefs = {
     ...state.prefs,
-    rail: flag(asked.rail, state.prefs.rail),
+    ...flags,
     tables: tablesOr(asked.tables, state.prefs.tables),
-    shimmer: flag(asked.shimmer, state.prefs.shimmer),
-    band: flag(asked.band, state.prefs.band),
-    clipOutput: flag(asked.clip, state.prefs.clipOutput),
-    markdown: flag(asked.markdown, state.prefs.markdown),
-    quiet: flag(asked.quiet, state.prefs.quiet),
-    charts: flag(asked.charts, state.prefs.charts),
     icons,
   }
 

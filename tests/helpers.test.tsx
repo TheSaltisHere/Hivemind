@@ -1,11 +1,9 @@
 import { PITCH, crewPixels, settled } from '../parts/pet/hooks/crew'
 import type { Crew, Mate, Room } from '../parts/pet/hooks/crew'
-import { STAGE_H } from '../parts/pet/hooks/moves'
 import { GREEN } from '../parts/pet/hooks/pixels'
 import type { Work } from '../types'
 import { expect, test } from 'claude-code/testing'
 
-const FLOOR = STAGE_H
 const HOME = 380 - 42 // the pet's corner, as the crew tests have it
 const seat = (n: number) => HOME - 28 - n * PITCH
 const mate = (id: string, n: number, work: Work, phase: Mate['phase'] = 'at', since = 0): Mate => ({
@@ -197,13 +195,13 @@ test('a little one that has its check or its puff shows no +N', () => {
   const withMore = (crew: Crew): Crew => ({ ...crew, more: 2 })
 
   const good = four('good')
-  expect(JSON.stringify(crewPixels(withMore(good), 0, false, FLOOR))).toEqual(JSON.stringify(crewPixels(good, 0, false, FLOOR)))
+  expect(JSON.stringify(crewPixels(withMore(good), 0, false))).toEqual(JSON.stringify(crewPixels(good, 0, false)))
 
   const bad = four('bad')
-  expect(JSON.stringify(crewPixels(withMore(bad), 0, false, FLOOR))).toEqual(JSON.stringify(crewPixels(bad, 0, false, FLOOR)))
+  expect(JSON.stringify(crewPixels(withMore(bad), 0, false))).toEqual(JSON.stringify(crewPixels(bad, 0, false)))
 
   const at = four('at')
-  expect(JSON.stringify(crewPixels(withMore(at), 0, false, FLOOR)) === JSON.stringify(crewPixels(at, 0, false, FLOOR))).toBe(false)
+  expect(JSON.stringify(crewPixels(withMore(at), 0, false)) === JSON.stringify(crewPixels(at, 0, false))).toBe(false)
 })
 
 test('on a narrow window, with nothing at work, its two little ones go on while the pet rests', async ($, on) => {

@@ -1,5 +1,5 @@
 import type { Palette } from './skin'
-import { escape, fitText, MONO, pill, riseDelay, staggerEnd, staggerStep, strokeIcon, svgCard } from './svg-kit'
+import { altText, escape, fitText, MONO, pill, riseDelay, staggerEnd, staggerStep, strokeIcon, svgCard } from './svg-kit'
 
 // An edit as a card: the file, how many lines it added and removed, and the changed
 // lines with their numbers, green and red, rising in one after another.
@@ -126,7 +126,7 @@ export function diffSvg(
   return {
     source: svgCard(width, height, palette, '', header + rows.join('') + footer),
     height,
-    alt: `${shownPath}: +${added} −${removed}`,
+    alt: altText(`${shownPath}: +${added} −${removed}`),
     entranceMs: staggerEnd(shown.length, step),
   }
 }

@@ -557,6 +557,11 @@ export function contextPercent(context: SessionContextUsage): number | null {
 }
 
 export async function refreshUsage($: EngineInterface): Promise<void> {
+  // Only the band draws the usage, and its breakdown is costly: nothing is asked while it is off.
+  if (!(await read($, prefsAtom)).band) {
+    return
+  }
+
   // A summary breakdown is counted locally; it is asked for only for its window.
   const usage = await $.session.usage({ breakdown: 'summary' })
   const snap: UsageSnap = {
@@ -597,11 +602,34 @@ async function tickCountdowns($: EngineInterface): Promise<void> {
   await update($, countdownsAtom, () => next)
 }
 
-async function commit($: EngineInterface, state: DesignState): Promise<void> {
-  await update($, customAtom, () => state.custom)
+// The made skins are one map for every session, so a write applies only the skins this action
+// changed to the store's map as it is now: another session's skins stay.
+async function commit($: EngineInterface, state: DesignState, before: Record<string, CustomSkin> = state.custom): Promise<void> {
+  const names = [...new Set([...Object.keys(before), ...Object.keys(state.custom)])].filter(name => before[name] !== state.custom[name])
+
+  if (names.length > 0) {
+    const merged = parseCustom(await $.store.get('custom'))
+
+    for (const name of names) {
+      if (state.custom[name] === undefined) {
+        delete merged[name]
+      } else {
+        merged[name] = state.custom[name]
+      }
+    }
+
+    await $.store.set('custom', merged)
+    await update($, customAtom, () => merged)
+  }
+
+  const wasBand = (await read($, prefsAtom)).band
   await update($, prefsAtom, () => state.prefs)
-  await $.store.set('custom', state.custom)
   await savePrefs($, state.prefs)
+
+  // The band fills at once when it is turned on, since nothing was measured while it was off.
+  if (state.prefs.band && !wasBand) {
+    await refreshUsage($)
+  }
 }
 
 async function designState($: EngineInterface): Promise<DesignState> {
@@ -733,6 +761,9 @@ export const register: Register = on => {
   })
 
   on('turn.start', async ($, e, next) => {
+    // A helper's turn is not the main turn: its start must not reset the main turn's footer.
+    if (e.agentId !== undefined) return next(e)
+
     await calmly($, async () => {
       stats = NO_STATS
       isWorking = true
@@ -839,13 +870,14 @@ export const register: Register = on => {
   })
 
   on('tool.call', { tool: DESIGN_MATCH }, async ($, e) => {
-    const outcome = runDesign(e, await designState($))
+    const before = await designState($)
+    const outcome = runDesign(e, before)
 
     if (outcome.isError) {
       return { deny: outcome.text }
     }
 
-    await commit($, outcome.state)
+    await commit($, outcome.state, before.custom)
 
     return { result: outcome.text }
   })
@@ -949,7 +981,7 @@ export const register: Register = on => {
           return
         }
 
-        void commit($, { prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } })
+        void commit($, { prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } }, custom)
       },
     })
   })

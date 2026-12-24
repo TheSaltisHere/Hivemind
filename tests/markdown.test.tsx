@@ -1,14 +1,19 @@
 import { expect, test } from 'claude-code/testing'
 
 import { splitBlocks } from '../parts/skins/hooks/blocks'
-import { ticksOf } from '../parts/skins/hooks/chart-art'
+import { ticksOf } from '../parts/skins/hooks/svg-chart-plan'
 import { inputFields } from '../parts/skins/hooks/detail'
 import { cellsOf, fenceEnd, hardBreaks, plainText, splitReply } from '../parts/skins/hooks/markdown'
 import type { Code, Table } from '../parts/skins/hooks/markdown'
 import { highlight, outputTokens } from '../parts/skins/hooks/highlight'
 import { parseMermaid } from '../parts/skins/hooks/mermaid'
+import type { Chart } from '../parts/skins/hooks/mermaid'
 import { tableMarkdown } from '../parts/skins/hooks/rows'
 import { codeSvg } from '../parts/skins/hooks/svg-code'
+import { chartSvg } from '../parts/skins/hooks/svg-chart'
+import { diffSvg } from '../parts/skins/hooks/svg-diff'
+import { mathSvg } from '../parts/skins/hooks/svg-math'
+import { terminalSvg } from '../parts/skins/hooks/svg-terminal'
 import { escape } from '../parts/skins/hooks/svg-kit'
 import { tableSvg } from '../parts/skins/hooks/svg-table'
 import { usageSvg } from '../parts/skins/hooks/svg-usage'
@@ -73,6 +78,18 @@ test('a code card has no control characters in its source or its alt text', () =
 
   expect(CONTROL.test(card.source)).toBe(false)
   expect(CONTROL.test(card.alt)).toBe(false)
+})
+
+test('a diff, terminal, math and chart card have no control characters in their alt text', () => {
+  const chart = parseMermaid('pie\n  "a\u0007b" : 3') as Chart
+  const alts = [
+    diffSvg({ path: 'a', hunks: [], isNewFile: false }, 'a\u0007', palette, 480).alt,
+    terminalSvg({ stdout: 'x\u0007', stderr: '', interrupted: false }, false, palette, 480).alt,
+    mathSvg('x^2\u0007', palette, 480).alt,
+    chartSvg(chart, palette, 480)?.alt ?? '',
+  ]
+
+  expect(alts.map(alt => CONTROL.test(alt))).toEqual([false, false, false, false])
 })
 
 test('a table card and a usage card have no control characters in their alt text', () => {
@@ -158,6 +175,13 @@ test('ticks over the longest span a task may take are few and quick', () => {
 
   expect(ticks.length).toBeLessThan(200)
   expect(Date.now() - started).toBeLessThan(500)
+})
+
+test('ticks end at the edge of time and at an invalid date', () => {
+  const start = Date.UTC(2000, 0, 1)
+
+  expect(ticksOf(start, 8.64e15, 800).length).toBeLessThan(200)
+  expect(ticksOf(start, Number.NaN, 800)).toEqual([])
 })
 
 // Fences: a fence closes on a line of the same character, at least as long, and nothing else.

@@ -116,11 +116,12 @@ test('on the desktop a gantt chart still draws as a vector', async ($, on) => {
   expect(drawn.text.includes('stock row')).toBe(false)
 })
 
-test('a formula past the cap keeps its text rows, and the reply is not dropped', async ($, on) => {
+test('a formula past the cap shows its source, and the reply is not dropped', async ($, on) => {
   await started($, on, 'on')
   const drawn = await reply($, DESKTOP, `$$${'x+'.repeat(4400)}$$`)
 
   expect(drawn.text.includes('stock row')).toBe(false)
   expect(drawn.svgs).toHaveLength(0)
-  expect(drawn.text.includes('MATH')).toBe(true)
+  expect(drawn.text.includes('MATH')).toBe(false)
+  expect(drawn.text.includes('x+x+')).toBe(true)
 })

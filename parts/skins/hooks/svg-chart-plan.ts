@@ -25,7 +25,7 @@ const dayOf = (at: number): string => {
 
 // Ticks a label apart at most every eight columns: hours, days, weeks, then whole
 // calendar months.
-function ticksOf(min: number, max: number, width: number): Tick[] {
+export function ticksOf(min: number, max: number, width: number): Tick[] {
   const most = Math.max(2, Math.floor(width / 8))
   const step = STEPS.find(candidate => (max - min) / candidate <= most)
   const ticks: Tick[] = []
@@ -49,7 +49,8 @@ function ticksOf(min: number, max: number, width: number): Tick[] {
     const year = Math.floor(month / 12)
     const at = Date.UTC(year, month % 12, 1)
 
-    if (at > max) {
+    // An invalid date (NaN) must end the loop too.
+    if (!(at <= max)) {
       break
     }
 

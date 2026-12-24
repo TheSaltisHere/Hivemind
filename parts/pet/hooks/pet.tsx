@@ -371,7 +371,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
   // With no seat for them it carries up to two, as before; with seats each little one stands at its own.
   const seats = state.room?.seats ?? seatsFor(state.going.end, clearOf(surface.beneath ?? [], width, false))
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
-  const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced, STAGE_H)
+  const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced)
   const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps }, crewDrawn)
   const pixels = props.isLight ? onLight(drawn) : drawn
 
