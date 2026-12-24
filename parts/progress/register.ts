@@ -1,5 +1,5 @@
 import { atom, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import { commandOf, isMergeCall, winOf } from '../pet/hooks/work'
 import type { Win } from '../../types'
@@ -15,16 +15,35 @@ const levelUp = (level: number, isPetOn: boolean): string => {
   return extra === undefined ? `Level ${level}` : `Level ${level}: the pet earned a ${extra.name}`
 }
 
+/** Reads the saved points into the atom. Never throws: points that cannot be read start again from zero. */
+async function loadScore($: EngineInterface): Promise<void> {
+  try {
+    const stored = await $.store.get('score')
+    await update($, score, () => scoreFrom(stored))
+  } catch {
+    // Points that cannot be read start again from zero: the session goes on.
+  }
+}
+
 export const register: Register = (on, options) => {
   const isPetOn = options.pet !== false
 
   on('session.start', { cwd: /./ }, async ($, e, next) => {
-    try {
-      const stored = await $.store.get('score')
-      await update($, score, () => scoreFrom(stored))
-    } catch {
-      // Points that cannot be read start again from zero: the session goes on.
-    }
+    await loadScore($)
+
+    return next(e)
+  })
+
+  // /clear, /resume and /branch empty the state and skip session.start: the saved points are read again there, and on each turn.
+  on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
+    await loadScore($)
+
+    return next(e)
+  })
+
+  on('turn.start', { turnId: /^/ }, async ($, e, next) => {
+    // A subagent's turn is not the main turn's, and its points are the main session's.
+    if (e.agentId === undefined) await loadScore($)
 
     return next(e)
   })

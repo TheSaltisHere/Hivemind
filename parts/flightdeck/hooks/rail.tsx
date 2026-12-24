@@ -28,12 +28,15 @@ const Rail: ClientModule<Props, State> = (props, surface) => {
   ref.active = props.active
   if (surface.state === undefined) {
     surface.setState({ ref })
-    surface.every(STEP_MS, () => {
-      if (ref.active) {
-        ref.phase += 1
-        surface.setState({ ref })
-      }
-    })
+    // Reduced motion draws the line still, so no timer runs.
+    if (!surface.isMotionReduced) {
+      surface.every(STEP_MS, () => {
+        if (ref.active) {
+          ref.phase += 1
+          surface.setState({ ref })
+        }
+      })
+    }
   }
 
   const width = Math.max(1, surface.columns || props.width)
@@ -52,7 +55,7 @@ const Rail: ClientModule<Props, State> = (props, surface) => {
   )
   const face = props.mono ? { mono: true } : {}
 
-  if (!props.active) {
+  if (!props.active || surface.isMotionReduced) {
     return line(
       <Text color={props.dim} {...face}>
         {cells.join('')}

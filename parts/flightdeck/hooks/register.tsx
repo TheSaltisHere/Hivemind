@@ -109,7 +109,6 @@ const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 const pulse = atom({ plugin: 'hivemind', key: 'pulse' } as const, [])
 const waiting = atom({ plugin: 'hivemind', key: 'waiting' } as const, null)
 const spend = atom({ plugin: 'hivemind', key: 'spend' } as const, {})
-const costSeen = atom({ plugin: 'hivemind', key: 'costSeen' } as const, null)
 
 type ServerBlock = { type: string; id?: string; name?: string; tool_use_id?: string }
 
@@ -164,13 +163,23 @@ async function getSpend($: EngineInterface): Promise<Spend> {
   return spendFrom(await read($, spend))
 }
 
+/** Reads the saved week's spend into the panel. Never throws: nothing saved starts the panel empty. */
+async function loadSpend($: EngineInterface): Promise<void> {
+  try {
+    const stored = await $.store.get('spend')
+    await update($, spend, () => spendFrom(stored))
+  } catch {
+    // Nothing saved, or no store: the panel starts empty.
+  }
+}
+
 async function say($: EngineInterface, who: string, text: string, kind: LogLine['kind'] = 'info', agentId: string | null = null) {
   const line: LogLine = { at: await $.clock.now(), who, text, kind, agentId }
   await update($, log, list => [...normalizeLog(list), line].slice(-60))
 }
 
 async function refreshStatus($: EngineInterface, cfg: Config) {
-  if (!cfg.statusLine) return $.ui.status(undefined)
+  if (!cfg.statusLine) return
   const [u, a, g, cards] = await Promise.all([getUsage($), getArchitect($), getGate($), getCards($)])
   const running = cards.filter(c => c.status === 'running').length
   const s = gateSummary(g)
@@ -204,8 +213,7 @@ async function consultStarted($: EngineInterface, cfg: Config, id: string, via: 
 
 async function consultEnded($: EngineInterface, cfg: Config, advice: string | null, id?: string) {
   const at = await $.clock.now()
-  const first = advice ? (redact(advice).split('\n').find(l => l.trim()) ?? null) : null
-  const text = first ? shorten(first.replace(/^[#>*\s-]+/, ''), 160) : null
+  const text = advice ? adviceLine(advice) || null : null
   await update($, architect, a => endConsult(normalize(DEFAULT_ARCHITECT, a), at, text, id))
   await update($, turn, t => ({ ...normalize(DEFAULT_TURN, t), isReviewing: false }))
   await say($, cfg.architectLabel.toLowerCase(), text ? `advice: ${shorten(text, 60)}` : 'advice returned', 'consult')
@@ -270,26 +278,25 @@ const CENT = 0.01
  * Adds the cost the session has run up since the last saved amount to today's spend. The count moves in the same
  * write that checks it, so two measures at once never add the same cost twice.
  */
-async function recordSpend($: EngineInterface, usd: number | undefined) {
+async function recordSpend($: EngineInterface, seen: { usd: number | null }, usd: number | undefined) {
   if (usd === undefined) return
-  let added = 0
-  let claimed = false
+  // The check and the move happen with no await between them, so two measures at once never add the same cost twice.
+  // The first reading since a resume is only a start: nothing is added for what the session cost before it.
+  if (seen.usd === null) {
+    seen.usd = usd
+    return
+  }
+  const added = costAdded(seen.usd, usd)
+  if (added < CENT) return
+  seen.usd = usd
   try {
-    await update($, costSeen, seen => {
-      // The first reading since a resume is only a start: nothing is added for what the session cost before it.
-      if (seen === null) return usd
-      added = costAdded(seen, usd)
-      return added >= CENT ? usd : seen
-    })
-    if (added < CENT) return
-    claimed = true
     const now = await $.clock.now()
     const day = dayKey(now)
     const saved = await changeSaved($, 'spend', spendFrom, s => spent(s, day, added, now))
     await update($, spend, () => saved)
   } catch {
     // The panel is a view: a save that fails leaves the spend as it was, and the claimed cost is counted again next time.
-    if (claimed) await update($, costSeen, () => usd - added).catch(() => undefined)
+    seen.usd = usd - added
   }
 }
 
@@ -304,6 +311,9 @@ export const register: Register = (on, options) => {
   const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
+  // The session's cost at the last count: null until the first reading, which is only a start. Kept here, not in the
+  // state, because a /clear empties the state and the count must survive it.
+  const costSeen = { usd: null as number | null }
 
   on('session.start', { cwd: /^/ }, async ($, e, next) => {
     await $.command.register({
@@ -329,17 +339,8 @@ export const register: Register = (on, options) => {
       }))
     }
     // The week's spend is kept across sessions; the session's cost is read from here on, so its first measure adds only what comes after.
-    try {
-      const stored = await $.store.get('spend')
-      await update($, spend, () => spendFrom(stored))
-    } catch {
-      // Nothing saved, or no store: the panel starts empty.
-    }
-    try {
-      await update($, costSeen, seen => seen ?? u?.cost?.usd ?? 0)
-    } catch {
-      // Without a start reading the session's spend is not recorded (costAdded reads null as nothing to add).
-    }
+    await loadSpend($)
+    costSeen.usd ??= u?.cost?.usd ?? 0
     if (cfg.openOnStart) void openPane($, cfg).catch(() => undefined)
     await refreshStatus($, cfg)
     const done = await next(e)
@@ -358,7 +359,7 @@ export const register: Register = (on, options) => {
     // The process goes on in another conversation, whose first request may find no fill: no compaction.
     if (e.reason === 'clear' || e.reason === 'resume') await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), hasFill: false }))
     // The cost count starts again: after a clear from zero, after a resume from the first reading that follows.
-    if (e.reason === 'clear' || e.reason === 'resume') await update($, costSeen, () => (e.reason === 'clear' ? 0 : null))
+    if (e.reason === 'clear' || e.reason === 'resume') costSeen.usd = e.reason === 'clear' ? 0 : null
     return next(e)
   })
 
@@ -440,6 +441,12 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // /clear, /resume and /branch empty the state and skip session.start: the saved week is read again there, and on each turn.
+  on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
+    await loadSpend($)
+    return next(e)
+  })
+
   on('agent.offer', async ($, e, next) => {
     const offered = await next(e)
     if (cfg.architect.test(e.agent) || (cfg.matchDescriptions && cfg.architect.test(e.description))) {
@@ -454,6 +461,7 @@ export const register: Register = (on, options) => {
   on('turn.start', { turnId: /^/ }, async ($, e, next) => {
     // A subagent's turn (its spawn, or a resume by SendMessage) is its card's, not the main turn's.
     if (e.agentId !== undefined) return next(e)
+    await loadSpend($)
     const [now, cost] = await Promise.all([$.clock.now(), costNow($)])
     await update($, turn, () => ({ ...DEFAULT_TURN, startedAt: now, costAtStart: cost }))
     await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: true }))
@@ -565,7 +573,7 @@ export const register: Register = (on, options) => {
       }
     })
     if (e.changed.includes('context')) await refreshStatus($, cfg)
-    await recordSpend($, e.cost?.usd)
+    await recordSpend($, costSeen, e.cost?.usd)
     const done = await next(e)
     if (isStale) {
       await readCompactWindow($, e.context.window)

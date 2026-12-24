@@ -143,3 +143,43 @@ test('levelOf: 0 points is level 1, 100 starts level 2, 300 starts level 3', () 
   expect(levelOf(299)).toEqual({ level: 2, into: 199, needs: 200 })
   expect(levelOf(300)).toEqual({ level: 3, into: 0, needs: 300 })
 })
+
+// A /clear empties the state, and the session's points with it: the saved points are read again on the next turn.
+test('a clear empties the state, and the next turn reads the saved points back', async ($, on) => {
+  const clock = mock.clock(on, { now: 10_000 })
+  const saved = store(on, { score: { xp: 90, tests: 9, commits: 0, merges: 0 } })
+  const state = new Map<string, unknown>()
+  const toasts: string[] = []
+  on('session.cwd', () => ({ value: '/work' }))
+  on('session.start', () => ({ cwd: '/work' }))
+  on('env.get', () => ({ value: undefined }))
+  on('config.list', () => ({ value: [] }) as never)
+  on('state.get', (_$, e) => ({ value: { value: state.get(e.key), version: state.has(e.key) ? 1 : 0 } }) as never)
+  on('state.set', (_$, e) => (state.set(e.key, e.value), { value: { isSet: true, version: 1 } }) as never)
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }) as never)
+  on('ui.log', () => ({ value: undefined }) as never)
+  on('ui.status', () => ({ value: undefined }) as never)
+  on('ui.open', () => ({ value: { isPlaced: true as const } }) as never)
+  on('command.register', (_$, e) => ({ value: { command: e.name } }) as never)
+  on('tool.register', () => ({ value: { tool: 'mcp__hivemind__design' } }) as never)
+  on('turn.start', () => ({ turnId: 't1' }) as never)
+  on('ui.toast', (_$, e) => {
+    toasts.push(String((e as { text?: string }).text ?? ''))
+    return { value: undefined } as never
+  })
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock row'] }) as never)
+  on('tool.call', () => PASSED as never)
+
+  const start = $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  await clock.advance(1000)
+  await start
+  // The state a clear leaves: nothing held yet, while the saved points stay where they were.
+  state.clear()
+  await $.turn.start({ text: 'again', turnId: 't1' } as never)
+
+  expect((state.get('score') as { xp: number }).xp).toBe(90)
+  await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+
+  expect(scoreOf(saved)?.xp).toBe(100)
+  expect(toasts.some(text => text.includes('Level 2'))).toBe(true)
+})

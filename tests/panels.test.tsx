@@ -249,3 +249,22 @@ test('a cost whose save fails is counted again when a later save works', { optio
   await measured($, 0.8)
   expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.8) < 1e-9).toBe(true)
 })
+
+test('a clear empties the state, and the next turn reads the week\'s spend back from the store', { options: { panels: ALL } }, async ($, on) => {
+  on('turn.start', () => ({ turnId: 't1' }) as never)
+  const { store, state } = await started($, on, {})
+  store.set('spend', { [dayKey(NOW)]: 4.8 })
+  state.clear()
+  await $.turn.start({ text: 'again', turnId: 't1' } as never)
+
+  expect(Math.abs((state.get('spend') as Record<string, number>)[dayKey(NOW)]! - 4.8) < 1e-9).toBe(true)
+})
+
+test('a clear empties the state, yet the first cost after it is counted from zero', { options: { panels: ALL } }, async ($, on) => {
+  const { store, state } = await started($, on, {})
+  await measured($, 0.04)
+  await $.session.end({ reason: 'clear' } as never)
+  state.clear() // what the clear leaves of the state: the count is not in it
+  await measured($, 0.3)
+  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.34) < 1e-9).toBe(true)
+})
