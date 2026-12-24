@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-// With the status line off, the dashboard writes no status at all, so a reason another part set stays up.
+// The dashboard writes no status of its own, so a reason another part set stays up.
 function computer(on: On) {
   const clock = mock.clock(on, { now: 10_000 })
   const statuses: unknown[] = []
@@ -23,7 +23,7 @@ function computer(on: On) {
   return { clock, statuses }
 }
 
-test('with the status line off, starting a session writes no status', async ($: Engine, on) => {
+test('the dashboard writes no status of its own', async ($: Engine, on) => {
   const { clock, statuses } = computer(on)
   const started = $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await clock.advance(1000)

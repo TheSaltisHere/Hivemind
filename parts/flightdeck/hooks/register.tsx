@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import { refreshUsage as refreshSkinUsage } from '../../skins/hooks/register'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Roster, Score, Spend, Turn, Usage, View, Waiting } from '../../../types'
+import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Spend, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
 import { changeSaved } from '../../progress/saved'
 import { beat, bars, costAdded, dayKey, emptyAt, fmtHour, lastDays, spendFrom, spent } from './stats'
@@ -12,7 +12,6 @@ import {
   resumeCard,
   DEFAULT_GATE,
   DEFAULT_MAIN,
-  DEFAULT_ROSTER,
   DEFAULT_TURN,
   DEFAULT_USAGE,
   DEFAULT_VIEW,
@@ -49,6 +48,8 @@ import {
   gauge,
   isAdvising,
   isLoopActive,
+  ARCHITECT,
+  MAX_CARDS,
   colorsFor,
   kTokens,
   lanes,
@@ -79,7 +80,7 @@ import {
   stepSpeed,
   stepLoop,
 } from './core'
-import type { Config, Panel } from './core'
+import type { Panel } from './core'
 import { LOOKS, chooseLook } from '../../window/register'
 
 // The pane's id keeps its first name, so that the app still knows the pane.
@@ -99,7 +100,6 @@ const log = atom({ plugin: 'hivemind', key: 'log' } as const, [])
 const turn = atom({ plugin: 'hivemind', key: 'turn' } as const, DEFAULT_TURN)
 const receipt = atom({ plugin: 'hivemind', key: 'receipt' } as const, null)
 const view = atom({ plugin: 'hivemind', key: 'view' } as const, DEFAULT_VIEW)
-const roster = atom({ plugin: 'hivemind', key: 'roster' } as const, DEFAULT_ROSTER)
 const LOOK_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
 const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
@@ -149,10 +149,6 @@ async function getTurn($: EngineInterface): Promise<Turn> {
 async function getView($: EngineInterface): Promise<View> {
   return normalize(DEFAULT_VIEW, await read($, view))
 }
-async function getRoster($: EngineInterface): Promise<Roster> {
-  const r = normalize(DEFAULT_ROSTER, await read($, roster))
-  return { architectTypes: listOf(r.architectTypes) }
-}
 async function getScore($: EngineInterface): Promise<Score> {
   return scoreFrom(await read($, score))
 }
@@ -178,64 +174,41 @@ async function say($: EngineInterface, who: string, text: string, kind: LogLine[
   await update($, log, list => [...normalizeLog(list), line].slice(-60))
 }
 
-async function refreshStatus($: EngineInterface, cfg: Config) {
-  if (!cfg.statusLine) return
-  const [u, a, g, cards] = await Promise.all([getUsage($), getArchitect($), getGate($), getCards($)])
-  const running = cards.filter(c => c.status === 'running').length
-  const s = gateSummary(g)
-  const ctxFill = contextFill(u)
-  const parts = [
-    ctxFill.pct !== null ? `ctx ${Math.round(ctxFill.pct)}%` : null,
-    cards.length > 0 ? `agents ${running}/${cards.length}` : null,
-    a.consults.length > 0 || a.ids.length > 0 ? `${cfg.architectLabel.toLowerCase()} ${isAdvising(a) ? 'advising' : a.consults.length}` : null,
-    s.deny > 0 ? `denied ${s.deny}` : null,
-  ]
-  // Only fields with something to say; with none, no status entry at all.
-  const shown = parts.filter(Boolean)
-  $.ui.status(shown.length > 0 ? shown.join(' · ') : undefined)
-}
-
 async function whoIs($: EngineInterface, agentId: string | undefined) {
   if (!agentId) return 'main'
   const card = (await getCards($)).find(c => c.id === agentId)
   return card ? shorten(cardTitle(card), 14) : 'agent'
 }
 
-async function consultStarted($: EngineInterface, cfg: Config, id: string, via: string) {
+async function consultStarted($: EngineInterface, id: string, via: string) {
   const t = await getTurn($)
   const moment = momentOf(t)
   const at = await $.clock.now()
   await update($, architect, a => startConsult(normalize(DEFAULT_ARCHITECT, a), { id, at, moment }))
   if (moment === 'before done') await update($, turn, x => ({ ...normalize(DEFAULT_TURN, x), isReviewing: true }))
-  await say($, cfg.architectLabel.toLowerCase(), cfg.moments ? `${moment} · ${via}` : `consulted · ${via}`, 'consult')
-  await refreshStatus($, cfg)
+  await say($, 'architect', `${moment} · ${via}`, 'consult')
 }
 
-async function consultEnded($: EngineInterface, cfg: Config, advice: string | null, id?: string) {
+async function consultEnded($: EngineInterface, advice: string | null, id?: string) {
   const at = await $.clock.now()
   const text = advice ? adviceLine(advice) || null : null
   await update($, architect, a => endConsult(normalize(DEFAULT_ARCHITECT, a), at, text, id))
   await update($, turn, t => ({ ...normalize(DEFAULT_TURN, t), isReviewing: false }))
-  await say($, cfg.architectLabel.toLowerCase(), text ? `advice: ${shorten(text, 60)}` : 'advice returned', 'consult')
-  await refreshStatus($, cfg)
+  await say($, 'architect', text ? `advice: ${shorten(text, 60)}` : 'advice returned', 'consult')
 }
 
-async function noteAdvice($: EngineInterface, cfg: Config, advice: string) {
+async function noteAdvice($: EngineInterface, advice: string) {
   await update($, architect, x => ({ ...normalize(DEFAULT_ARCHITECT, x), lastAdvice: advice }))
-  await say($, cfg.architectLabel.toLowerCase(), `advice: ${shorten(advice, 60)}`, 'consult')
+  await say($, 'architect', `advice: ${shorten(advice, 60)}`, 'consult')
 }
 
-async function isArchitectType($: EngineInterface, cfg: Config, type: string) {
-  return cfg.architect.test(type) || (await getRoster($)).architectTypes.includes(type)
-}
-
-async function openPane($: EngineInterface, cfg: Config) {
+async function openPane($: EngineInterface) {
   // columns apply when docked beside the transcript, rows when seated inline above the prompt.
-  return $.ui.open({ id: PANE, title: TITLE, columns: cfg.paneColumns, rows: 8 })
+  return $.ui.open({ id: PANE, title: TITLE, columns: 66, rows: 8 })
 }
 
-async function reopen($: EngineInterface, cfg: Config) {
-  const opened = await openPane($, cfg)
+async function reopen($: EngineInterface) {
+  const opened = await openPane($)
   await update($, deckClosed, () => false)
   if (!opened.isPlaced) $.ui.toast(`Hivemind is not shown yet: ${opened.reason}`)
 }
@@ -341,21 +314,14 @@ export const register: Register = (on, options) => {
     // The week's spend is kept across sessions; the session's cost is read from here on, so its first measure adds only what comes after.
     await loadSpend($)
     costSeen.usd ??= u?.cost?.usd ?? 0
-    if (cfg.openOnStart) void openPane($, cfg).catch(() => undefined)
-    await refreshStatus($, cfg)
+    if (cfg.openOnStart) void openPane($).catch(() => undefined)
     const done = await next(e)
-    if (resumedWindow > 0) {
-      await readCompactWindow($, resumedWindow)
-      await refreshStatus($, cfg)
-    }
+    if (resumedWindow > 0) await readCompactWindow($, resumedWindow)
     return done
   })
 
   on('session.end', async ($, e, next) => {
-    if (e.reason === 'clear') {
-      await resetAll($)
-      await refreshStatus($, cfg)
-    }
+    if (e.reason === 'clear') await resetAll($)
     // The process goes on in another conversation, whose first request may find no fill: no compaction.
     if (e.reason === 'clear' || e.reason === 'resume') await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), hasFill: false }))
     // The cost count starts again: after a clear from zero, after a resume from the first reading that follows.
@@ -396,7 +362,7 @@ export const register: Register = (on, options) => {
     const { Box, Button } = $.ui.resolve(e)
     return (
       <Box flexDirection="row" alignItems="center" gap={1}>
-        <Button key="reopen" onPress={() => reopen($, cfg)}>
+        <Button key="reopen" onPress={() => reopen($)}>
           Hivemind ▸
         </Button>
         {modes}
@@ -407,7 +373,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'ContextMenu' }, async ($, e) => {
     const { Button } = $.ui.resolve(e)
     return (
-      <Button key="hivemind" onPress={() => reopen($, cfg)}>
+      <Button key="hivemind" onPress={() => reopen($)}>
         Open Hivemind
       </Button>
     )
@@ -421,17 +387,16 @@ export const register: Register = (on, options) => {
     }
     if (verb === 'reset') {
       await resetAll($)
-      await refreshStatus($, cfg)
       return { text: 'Hivemind reset.' }
     }
     if (verb === 'layout') {
       const layout: Layout | null = arg === 'compact' || arg === 'wide' || arg === 'auto' || arg === 'mini' ? arg : null
       if (!layout) return { text: 'Usage: /hivemind layout auto|compact|wide|mini' }
       await update($, view, v => ({ ...normalize(DEFAULT_VIEW, v), layout }))
-      const opened = await openPane($, cfg)
+      const opened = await openPane($)
       return { text: opened.isPlaced ? `Hivemind layout: ${layout}.` : `Layout set to ${layout}; the pane is not shown yet: ${opened.reason}` }
     }
-    const opened = await openPane($, cfg)
+    const opened = await openPane($)
     if (!opened.isPlaced) return { text: `Hivemind is not shown yet: ${opened.reason}` }
     return { text: 'Hivemind opened. Focus it with ctrl+x tab; 1-6 expand cards, f/s/o open the gate rows.' }
   })
@@ -447,17 +412,6 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('agent.offer', async ($, e, next) => {
-    const offered = await next(e)
-    if (cfg.architect.test(e.agent) || (cfg.matchDescriptions && cfg.architect.test(e.description))) {
-      await update($, roster, r => {
-        const x = normalize(DEFAULT_ROSTER, r)
-        return x.architectTypes.includes(e.agent) ? x : { architectTypes: [...listOf<string>(x.architectTypes), e.agent].slice(-20) }
-      })
-    }
-    return offered
-  })
-
   on('turn.start', { turnId: /^/ }, async ($, e, next) => {
     // A subagent's turn (its spawn, or a resume by SendMessage) is its card's, not the main turn's.
     if (e.agentId !== undefined) return next(e)
@@ -471,7 +425,7 @@ export const register: Register = (on, options) => {
     const a = back ? await getArchitect($) : null
     if (back && a && a.ids.includes(back.from)) {
       const advice = adviceLine(back.body)
-      if (advice && advice !== a.lastAdvice) await noteAdvice($, cfg, advice)
+      if (advice && advice !== a.lastAdvice) await noteAdvice($, advice)
     } else if (e.text) {
       // Masked before the cut, so a key the cut would split is masked whole.
       const p = promptLine(redact(e.text))
@@ -538,10 +492,7 @@ export const register: Register = (on, options) => {
             return resumeCard(c)
           }),
       )
-      if (isResumed) {
-        await say($, await whoIs($, id), 'resumed', 'info', id)
-        await refreshStatus($, cfg)
-      }
+      if (isResumed) await say($, await whoIs($, id), 'resumed', 'info', id)
     }
     const result = yield* next(e)
     const [cards, a] = await Promise.all([getCards($), getArchitect($)])
@@ -572,13 +523,9 @@ export const register: Register = (on, options) => {
         limits: e.rateLimits.map(limitOf),
       }
     })
-    if (e.changed.includes('context')) await refreshStatus($, cfg)
     await recordSpend($, costSeen, e.cost?.usd)
     const done = await next(e)
-    if (isStale) {
-      await readCompactWindow($, e.context.window)
-      await refreshStatus($, cfg)
-    }
+    if (isStale) await readCompactWindow($, e.context.window)
     return done
   })
 
@@ -608,11 +555,7 @@ export const register: Register = (on, options) => {
         detail: shorten(describeInput(e.tool, e.input), 90),
       }
       await update($, gate, g => recordCheck(normalizeGate(g), check))
-      // The status line updates when the call settles; only a refusal ends here.
-      if (verdict.decision === 'deny') {
-        await say($, 'gate', `denied by rule · ${check.detail}`, 'error')
-        await refreshStatus($, cfg)
-      }
+      if (verdict.decision === 'deny') await say($, 'gate', `denied by rule · ${check.detail}`, 'error')
     }
     return verdict
   })
@@ -640,14 +583,11 @@ export const register: Register = (on, options) => {
       const a = e.agentId ? await getArchitect($) : null
       if (a && e.agentId && a.ids.includes(e.agentId) && typeof message === 'string') {
         const advice = adviceLine(message)
-        if (advice && advice !== a.lastAdvice) await noteAdvice($, cfg, advice)
+        if (advice && advice !== a.lastAdvice) await noteAdvice($, advice)
       }
       return ran
     }
-    if (e.tool === 'Agent') {
-      if (isSettled) await refreshStatus($, cfg)
-      return ran
-    }
+    if (e.tool === 'Agent') return ran
     const hasFailed = didRun && ran.isError === true
     const isEdit = !hasFailed && didRun && EDIT_TOOLS.has(e.tool)
     const t0 = await getTurn($)
@@ -667,7 +607,6 @@ export const register: Register = (on, options) => {
     if (ran.deny !== undefined) await say($, await whoIs($, e.agentId), `${text}  denied`, 'error', e.agentId ?? null)
     else if (hasFailed) await say($, await whoIs($, e.agentId), `${text}  ✗`, 'error', e.agentId ?? null)
     else if (isEdit) await say($, await whoIs($, e.agentId), text, 'info', e.agentId ?? null)
-    if (isSettled || !didRun) await refreshStatus($, cfg)
     return ran
   })
 
@@ -679,7 +618,7 @@ export const register: Register = (on, options) => {
       // Consults this row opened: their result may be in the same row, after the stale read above.
       const opened = new Set<string>()
       for (const block of e.message.content as unknown as readonly ServerBlock[]) {
-        if (block.type === 'server_tool_use' && block.name && block.id && cfg.architect.test(block.name)) {
+        if (block.type === 'server_tool_use' && block.name && block.id && ARCHITECT.test(block.name)) {
           if (a.seen.includes(block.id)) continue
           const id = block.id
           await update($, architect, x => {
@@ -687,11 +626,11 @@ export const register: Register = (on, options) => {
             return { ...y, seen: [...listOf<string>(y.seen), id].slice(-60) }
           })
           opened.add(id)
-          await consultStarted($, cfg, id, `${block.name} tool`)
+          await consultStarted($, id, `${block.name} tool`)
         } else if (block.type.endsWith('_tool_result') && block.tool_use_id) {
           const id = block.tool_use_id
           const isOpen = opened.has(id) || (await getArchitect($)).consults.some(c => c.id === id && c.endAt === null)
-          if (isOpen) await consultEnded($, cfg, null, id)
+          if (isOpen) await consultEnded($, null, id)
         }
       }
     }
@@ -703,13 +642,13 @@ export const register: Register = (on, options) => {
     if (!e.parentAgentId) await noteMode($, e.permissionMode)
     if (started.deny !== undefined || !started.agentId) return started
     const id = started.agentId
-    if (await isArchitectType($, cfg, e.subagentType)) {
+    if (ARCHITECT.test(e.subagentType)) {
       await update($, architect, a => {
         const x = normalize(DEFAULT_ARCHITECT, a)
         return { ...x, ids: [...listOf<string>(x.ids), id].slice(-40) }
       })
       await update($, loops, l => listOf<Loop>(l).filter(x => x.id !== id))
-      await consultStarted($, cfg, id, e.subagentType.split(':').pop() ?? 'agent')
+      await consultStarted($, id, e.subagentType.split(':').pop() ?? 'agent')
       return started
     }
     const card: AgentCard = {
@@ -733,7 +672,6 @@ export const register: Register = (on, options) => {
     })
     await update($, loops, l => listOf<Loop>(l).filter(x => x.id !== id))
     if (isNew || isResumed) await say($, shorten(cardTitle(card), 12), isNew ? `spawned · ${card.type}` : 'resumed', 'info', id)
-    await refreshStatus($, cfg)
     return started
   })
 
@@ -751,11 +689,10 @@ export const register: Register = (on, options) => {
       })
       await update($, receipt, () => r)
       await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: false }))
-      await refreshStatus($, cfg)
       return done
     }
     if ((await getArchitect($)).ids.includes(id)) {
-      await consultEnded($, cfg, e.answer, id)
+      await consultEnded($, e.answer, id)
       return done
     }
     const cards = await getCards($)
@@ -772,7 +709,6 @@ export const register: Register = (on, options) => {
     } else {
       await update($, loops, l => listOf<Loop>(l).map(x => (x.id === id ? { ...x, isDone: true, lastAt: now } : x)))
     }
-    await refreshStatus($, cfg)
     return done
   })
 
@@ -807,7 +743,7 @@ export const register: Register = (on, options) => {
     const look = await read($, lookAtom)
     const mode = await read($, windowModeAtom)
     // On a window the mod painted, the panel takes the window's own colours.
-    const C = colorsFor(cfg.palette, e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
+    const C = colorsFor(e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
     const [m, u, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, sp, wt] = await Promise.all([
       getMain($),
       getUsage($),
@@ -833,11 +769,11 @@ export const register: Register = (on, options) => {
     const fiveHour = u.limits.find(l => l.kind === 'five_hour')
     const level = levelOf(sc.xp)
     const nextExtra = EXTRAS.find(x => x.level > level.level)
-    // The waiting box's marker blinks only where the client can and the motion is on; else a plain ▶.
-    const hasBlink = hasClient && cfg.motion && !faulted.has(faultKey(e.surface, 'blink.tsx'))
+    // The waiting box's marker blinks only where the client can; else a plain ▶.
+    const hasBlink = hasClient && !faulted.has(faultKey(e.surface, 'blink.tsx'))
     // The body's own width, down to the narrowest dock Claude Code seats (24): a wider drawing is cut off at the frame.
     const W = Math.max(24, e.props.bodyColumns)
-    const layout = v.layout ?? cfg.layout
+    const layout = v.layout ?? 'auto'
     const isWide = layout === 'wide' || (layout === 'auto' && W >= 110)
     const colW = isWide ? Math.floor((W - 2) / 2) : W
     const modelName = prettyModel(m.model)
@@ -845,7 +781,6 @@ export const register: Register = (on, options) => {
     const advising = isAdvising(a)
     const running = cards.filter(c => c.status === 'running')
     const showArchitect = a.consults.length > 0 || a.ids.length > 0
-    const motion = cfg.motion && hasRail
     // A panel with nothing to show yet takes no room: most sessions never spawn an agent.
     const isEmpty: Record<Panel, boolean> = {
       main: false,
@@ -865,7 +800,7 @@ export const register: Register = (on, options) => {
 
     // A connector between panels: animated while its flow is live, a dim line otherwise.
     const rail = (key: string, active: boolean, color: string, width: number, marks: number[] = [], isMerge = false) =>
-      motion ? (
+      hasRail ? (
         <els.Client
           key={key}
           module="./rail.tsx"
@@ -1032,7 +967,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" borderStyle="round" borderColor={C.arch} paddingX={1} width={w}>
           <Box justifyContent="space-between">
             <Text color={C.arch} bold wrap="truncate">
-              {cfg.architectLabel} · {advising ? 'advising' : 'on call'}
+              ARCHITECT · {advising ? 'advising' : 'on call'}
             </Text>
             <Box flexShrink={0}>
               <Text>
@@ -1055,19 +990,17 @@ export const register: Register = (on, options) => {
           ) : (
             <Text color={C.dim}>not consulted yet</Text>
           )}
-          {cfg.moments ? (
-            <Box flexWrap="wrap" columnGap={2}>
-              {(['before a plan', 'error repeats', 'before done'] as const).map(mo => {
-                const isOn = lastConsult?.moment === mo
-                return (
-                  <Text color={isOn ? C.arch : C.dim} bold={isOn}>
-                    {isOn ? '◆' : '◇'} {mo}
-                  </Text>
-                )
-              })}
-              <Text color={C.faint}>(inferred)</Text>
-            </Box>
-          ) : null}
+          <Box flexWrap="wrap" columnGap={2}>
+            {(['before a plan', 'error repeats', 'before done'] as const).map(mo => {
+              const isOn = lastConsult?.moment === mo
+              return (
+                <Text color={isOn ? C.arch : C.dim} bold={isOn}>
+                  {isOn ? '◆' : '◇'} {mo}
+                </Text>
+              )
+            })}
+            <Text color={C.faint}>(inferred)</Text>
+          </Box>
           {a.lastAdvice ? (
             <Text color={C.arch} wrap="truncate">
               » {a.lastAdvice}
@@ -1103,7 +1036,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" borderStyle="round" borderColor={C.gate} paddingX={1} width={w}>
           <Box justifyContent="space-between">
             <Text color={C.gate} bold wrap="truncate">
-              {cfg.gateLabel} · permissions
+              GATE · permissions
             </Text>
             <Box flexShrink={0}>
               <Text color={C.dim}>{`${s.total} checks`}</Text>
@@ -1351,7 +1284,7 @@ export const register: Register = (on, options) => {
 
     const agentsPanel = (w: number) => {
       // Cards need 20 columns each; when the pane can't hold the limit, lanes take over.
-      const fit = cardsFit(w, cfg.maxCards)
+      const fit = cardsFit(w)
       const useLanes = cards.length > fit
       const isNarrow = w < 40
       const header = (
@@ -1526,7 +1459,7 @@ export const register: Register = (on, options) => {
           )}
           {isReview ? (
             <Text color={C.arch} wrap="wrap">
-              {`${cfg.architectLabel.toLowerCase()} reviewing before done (inferred)`}
+              architect reviewing before done (inferred)
             </Text>
           ) : null}
         </Box>
@@ -1536,7 +1469,7 @@ export const register: Register = (on, options) => {
     // ---- log: whatever rows the other panels leave, 4 to 8
     // The main box's speed line, the legend's gap and the gap above the log are a row each.
     const used = 2 + legendGap + 5 + (m.speed ? 1 : 0) + 1 + (showArchitect ? 6 : 0) + 6 + (v.gateOpen ? 5 : 0) +
-      (cards.length > cfg.maxCards ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3 +
+      (cards.length > MAX_CARDS ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3 +
       (panels.includes('fuel') ? 4 : 0) + (panels.includes('level') ? 5 : 0) + (panels.includes('pulse') ? 4 : 0) +
       (panels.includes('spend') ? 4 : 0) + (wt ? 4 : 0)
     const bodyRows = e.props.scroll?.bodyRows ?? e.viewport?.rows ?? 40
@@ -1601,7 +1534,7 @@ export const register: Register = (on, options) => {
       // swimlanes, or with a card expanded below them, it ends on a plain box, so the panel after it
       // needs the same connector every other box gets rather than butting straight against it.
       // The log's row budget (`used`) has a spare row for lanes; an expanded card's rows are estimated there anyway.
-      const agentsEndsConnected = cards.length <= cardsFit(w, cfg.maxCards) && !expandedCard
+      const agentsEndsConnected = cards.length <= cardsFit(w) && !expandedCard
       return (
         <Box flexDirection="column" width={w}>
           {ps.map((p, i) => {
@@ -1634,7 +1567,7 @@ export const register: Register = (on, options) => {
     if (isMini) {
       const live = [...cards.filter(c => c.status === 'running'), ...cards.filter(c => c.status !== 'running').reverse()].slice(0, 3)
       const counts = `${s.rule} allowed · ${s.cleared} ${decider}${s.ask > 0 ? ` · ${s.ask} pending` : ''} · ${s.deny} denied`
-      const strip = g.recent.slice(-Math.max(4, marksIn(W - cfg.gateLabel.length - 2 - counts.length, isTerminal)))
+      const strip = g.recent.slice(-Math.max(4, marksIn(W - 'gate'.length - 2 - counts.length, isTerminal)))
       const mg = ctxFill.pct !== null ? gauge(ctxFill.pct, 6) : null
       return (
         <Box flexDirection="column" width={W}>
@@ -1661,13 +1594,13 @@ export const register: Register = (on, options) => {
                   ? { spans: [{ text: compactMark(u), color: C.amber }] }
                   : null,
               u.costUsd !== null ? { spans: [{ text: `· ${fmtUsd(u.costUsd)}`, dim: true }] } : null,
-              showArchitect ? { spans: [{ text: `· ${cfg.architectLabel.toLowerCase()} ${advising ? 'advising' : a.consults.length}`, color: C.arch }] } : null,
+              showArchitect ? { spans: [{ text: `· architect ${advising ? 'advising' : a.consults.length}`, color: C.arch }] } : null,
             ],
             W,
           )}
           {strip.length > 0 ? (
             <Box columnGap={1}>
-              <Text color={C.dim}>{cfg.gateLabel.toLowerCase()}</Text>
+              <Text color={C.dim}>gate</Text>
               {markRow(strip.map(checkMark))}
               <Text color={s.deny > 0 ? C.warn : s.ask > 0 ? C.amber : C.dim} wrap="truncate">
                 {counts}
@@ -1703,8 +1636,8 @@ export const register: Register = (on, options) => {
       [
         { label: 'main', color: C.main },
         { label: 'agents', color: C.agent },
-        { label: cfg.gateLabel.toLowerCase(), color: C.gate },
-        ...(showArchitect ? [{ label: cfg.architectLabel.toLowerCase(), color: C.arch }] : []),
+        { label: 'gate', color: C.gate },
+        ...(showArchitect ? [{ label: 'architect', color: C.arch }] : []),
       ],
       W,
     )
@@ -1737,7 +1670,7 @@ export const register: Register = (on, options) => {
               ? {
                   spans: [
                     { text: '· ', color: C.dim, bold: true },
-                    { text: cfg.architectLabel, color: C.arch, bold: true },
+                    { text: 'ARCHITECT', color: C.arch, bold: true },
                     { text: advising ? ' ADVISING' : ' ON CALL', bold: true },
                   ],
                 }
@@ -1775,7 +1708,7 @@ export const register: Register = (on, options) => {
     // Without this a failed draw leaves the engine's empty pane.
     const { Box, Text } = $.ui.resolve(e)
     const mode = e.surface === 'desktop' || e.surface === 'mobile' ? await read($, windowModeAtom).catch(() => null) : null
-    const { warn } = colorsFor(cfg.palette, mode)
+    const { warn } = colorsFor(mode)
     return (
       <Box flexDirection="column" width={Math.max(20, e.props.bodyColumns)}>
         <Text bold>HIVEMIND</Text>
