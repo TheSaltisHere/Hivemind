@@ -60,7 +60,7 @@ const props = (over: object = {}) =>
     ...over,
   }) as PetProps
 const run = (state: State, now: PetProps, ticks: number) => Array.from({ length: ticks }).reduce<State>(last => step(last, now), state)
-const signed = (count: number, over: object = {}) => props({ sign: { count, lines: ['5h 85%', '1h'] }, ...over })
+const signed = (count: number, over: object = {}) => props({ sign: { count, shown: 0, lines: ['5h 85%', '1h'] }, ...over })
 
 test('a sign goes up, stays 64 ticks, then goes back to idle', () => {
   const up = step(START, signed(1))
@@ -72,16 +72,16 @@ test('a sign goes up, stays 64 ticks, then goes back to idle', () => {
 test('at work the sign goes back to the work', () => {
   const reading = props({ isWorking: true, doing: { count: 1, work: 'reading', isOver: false } })
   const working = run(START, reading, 30)
-  const up = step(working, { ...reading, sign: { count: 1, lines: ['5h 85%', '1h'] } })
+  const up = step(working, { ...reading, sign: { count: 1, shown: 0, lines: ['5h 85%', '1h'] } })
   expect(up.pose).toBe('limit')
-  expect(run(up, { ...reading, sign: { count: 1, lines: ['5h 85%', '1h'] } }, 64).pose).toBe('reading')
+  expect(run(up, { ...reading, sign: { count: 1, shown: 0, lines: ['5h 85%', '1h'] } }, 64).pose).toBe('reading')
 })
 
 test('a sign waits for a question to be answered, and a pending question ends it at once', () => {
-  const asking = props({ isWorking: true, doing: { count: 2, work: 'asking', isOver: false }, sign: { count: 1, lines: ['5h 85%', '1h'] } })
+  const asking = props({ isWorking: true, doing: { count: 2, work: 'asking', isOver: false }, sign: { count: 1, shown: 0, lines: ['5h 85%', '1h'] } })
   const waiting = run(START, asking, 3)
   expect(waiting.pose).not.toBe('limit')
-  const answered = props({ doing: { count: 2, work: 'asking', isOver: true }, sign: { count: 1, lines: ['5h 85%', '1h'] } })
+  const answered = props({ doing: { count: 2, work: 'asking', isOver: true }, sign: { count: 1, shown: 0, lines: ['5h 85%', '1h'] } })
   expect(step(waiting, answered).pose).toBe('limit')
 
   const up = step(START, signed(1))
@@ -89,7 +89,13 @@ test('a sign waits for a question to be answered, and a pending question ends it
 })
 
 const BESIDE = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {}, isWorking: false } } as never
-type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
+type Ui = {
+  findAll: (query: object) => Promise<unknown[]>
+  advance: (ms: number) => Promise<void>
+  unmount: () => Promise<void>
+  post: (data: object) => Promise<void>
+  setWindowFocused: (isFocused: boolean) => Promise<void>
+}
 const drawn = async (ui: Ui) => JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
 const POLE = WOOD
 // The resets are counted from the clock the pet reads, so they are still to come.
@@ -153,10 +159,10 @@ test('a turn that ends while the sign is up is cheered once the sign is down, an
 
   const seen = new Set<string>()
   let shown = busy
-  do {
+  for (let i = 0; i < 400 && (!seen.has('cheering') || isAwake(ended, shown as never, false, false)); i += 1) {
     shown = step(shown, ended)
     seen.add(shown.pose)
-  } while (isAwake(ended, shown as never, false, false))
+  }
   expect(seen.has('cheering')).toBe(true)
 })
 
@@ -168,10 +174,10 @@ test('a win while the sign is up is shown as a trophy once the sign is down, and
 
   const seen = new Set<string>()
   let shown = busy
-  do {
+  for (let i = 0; i < 400 && (!seen.has('trophy') || isAwake(won, shown as never, false, false)); i += 1) {
     shown = step(shown, won)
     seen.add(shown.pose)
-  } while (isAwake(won, shown as never, false, false))
+  }
   expect(seen.has('trophy')).toBe(true)
 })
 
@@ -219,4 +225,166 @@ test('a window another session has warned of is not warned of again by this one'
   await ui.advance(250)
   expect(await drawn(ui)).not.toContain(POLE)
   await ui.unmount()
+})
+
+// A measure for one window: its reset, and the measure itself, so a test can read back what was warned of.
+const windowAt = (minutes: number) => {
+  const resetsAt = soon(minutes)
+  return { reset: Date.parse(resetsAt), measure: { ...MEASURE, rateLimits: [{ kind: 'five_hour', percentUsed: 85, resetsAt }] } as never }
+}
+const ONE_HOUR = windowAt(60)
+
+test('a sign that is waiting still goes up for a pet mounted after the measure', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  await $.session.measure(ONE_HOUR.measure) // no pet on the screen yet
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  expect(await drawn(ui)).toContain(POLE)
+  await ui.advance(SIGN_OVER)
+  expect(await drawn(ui)).not.toContain(POLE)
+  await ui.unmount()
+})
+
+test('a question that takes a sign down is no showing: it is not saved, and the sign goes up again once the question is answered', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  let answer: unknown = { result: 'ok' }
+  let finish = () => {}
+  on('tool.call', () => answer as never)
+  const saved = kept(on)
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  await $.session.measure(ONE_HOUR.measure)
+  await ui.advance(250)
+  expect(await drawn(ui)).toContain(POLE)
+  await ui.advance(2000)
+
+  answer = new Promise(resolve => {
+    finish = () => resolve({ result: 'ok' })
+  })
+  const call = $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
+  for (let i = 0; i < 50 && (await drawn(ui)).includes(POLE); i += 1) {
+    await ui.advance(125)
+  }
+  expect(await drawn(ui)).not.toContain(POLE)
+  expect(saved.has('warned')).toBe(false)
+
+  finish()
+  await call
+  await ui.advance(250)
+  expect(await drawn(ui)).toContain(POLE)
+  await ui.advance(SIGN_OVER)
+  expect(saved.get('warned')).toEqual({ five_hour: ONE_HOUR.reset })
+  await ui.unmount()
+})
+
+test('a window the person looks away from: the sign stands still, is not saved while away, and runs on when they are back', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const saved = kept(on)
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  await $.session.measure(ONE_HOUR.measure)
+  await ui.advance(250)
+  expect(await drawn(ui)).toContain(POLE)
+  await ui.advance(2000)
+
+  await ui.setWindowFocused(false)
+  await ui.advance(60_000)
+  expect(await drawn(ui)).toContain(POLE)
+  expect(saved.has('warned')).toBe(false)
+
+  await ui.setWindowFocused(true)
+  await ui.advance(SIGN_OVER)
+  expect(await drawn(ui)).not.toContain(POLE)
+  expect(saved.get('warned')).toEqual({ five_hour: ONE_HOUR.reset })
+  await ui.unmount()
+})
+
+test('a sign shown in full is saved for its window, and a pet mounted after does not raise it again', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const saved = kept(on)
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  await $.session.measure(ONE_HOUR.measure)
+  await ui.advance(250)
+  expect(saved.has('warned')).toBe(false) // a measure saves nothing: the sign is not shown yet
+  await ui.advance(SIGN_OVER)
+  expect(saved.get('warned')).toEqual({ five_hour: ONE_HOUR.reset })
+  await ui.unmount()
+
+  const again = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await again.advance(5000)
+  expect(await drawn(again)).not.toContain(POLE)
+  await again.unmount()
+})
+
+test('two measures of one window while the sign waits move its count once: the count is the one the sign shows', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const saved = kept(on)
+  await $.session.measure(ONE_HOUR.measure)
+  await $.session.measure(ONE_HOUR.measure)
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  expect(saved.has('warned')).toBe(false)
+  await ui.post({ shown: 1 }) // the count is 1: a second move would make this count stale
+  await ui.advance(250)
+  expect(saved.get('warned')).toEqual({ five_hour: ONE_HOUR.reset })
+  await ui.unmount()
+})
+
+test('another session has warned of the window: a sign waiting here is not raised', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const saved = kept(on)
+  await $.session.measure(ONE_HOUR.measure)
+  saved.set('warned', { five_hour: ONE_HOUR.reset })
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  expect(await drawn(ui)).not.toContain(POLE)
+  await ui.unmount()
+})
+
+test('a sign whose reset has passed while it waited is not raised', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  const clock = mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const soonest = windowAt(9)
+  await $.session.measure(soonest.measure)
+  await clock.advance(10 * MIN)
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  expect(await drawn(ui)).not.toContain(POLE)
+  await ui.unmount()
+})
+
+// The timer: a sign waiting in another window does not keep it going, and a sign that is up is not left up for ever.
+test('a waiting sign keeps the timer going only while the window has the focus', () => {
+  expect(isAwake(signed(1), START as never, false, false)).toBe(false)
+  expect(isAwake(signed(1), START as never, true, false)).toBe(true)
+})
+
+test('a sign waits in another window, and is not raised there', () => {
+  expect(step(START, signed(1), false, true).pose).not.toBe('limit')
+  let up = step(START, signed(1))
+  expect(up.pose).toBe('limit')
+  for (let i = 0; i < 100; i += 1) up = step(up, signed(1), false, true)
+  expect(up.pose).toBe('limit')
+  expect(up.tick).toBe(0) // it stood still from the moment it went up
+})
+
+test('a question takes a sign down: the sign is not counted as shown, and it is due again once the question is answered', () => {
+  const up = step(START, signed(1))
+  const asked = step(up, { ...signed(1), doing: { count: 2, work: 'asking', isOver: false }, isWorking: true })
+  expect(asked.pose).toBe('asking')
+  expect(asked.seenSign).toBe(0)
+  expect(step(asked, signed(1)).pose).toBe('limit')
 })

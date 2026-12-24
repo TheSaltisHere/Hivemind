@@ -10,6 +10,9 @@ export const WARN_AT = 80 // percent
 const SAME_WINDOW = 60 * 60_000 // a reset this close to a warned one is the same window
 const KINDS: ReadonlySet<string> = new Set(['five_hour', 'seven_day'])
 
+/** Whether two resets are one window. */
+export const isSameWindow = (a: number, b: number): boolean => Math.abs(a - b) <= SAME_WINDOW
+
 // 3 wide, 5 tall; a space is an empty column between characters.
 const GLYPHS: Record<string, string[]> = {
   '0': ['###', '#.#', '#.#', '#.#', '###'],
@@ -43,7 +46,7 @@ export function dueLimit(limits: Limit[], warned: Record<string, number>, now: n
 
     const was = warned[limit.kind]
 
-    if (was !== undefined && Math.abs(was - limit.resetsAt) <= SAME_WINDOW) continue
+    if (was !== undefined && isSameWindow(was, limit.resetsAt)) continue
 
     if (due === undefined || limit.pct > due.pct) {
       due = { ...limit, resetsAt: limit.resetsAt }

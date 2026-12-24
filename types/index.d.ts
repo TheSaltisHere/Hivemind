@@ -256,7 +256,7 @@ export type PetProps = {
   won: Won
   stuck?: Stuck | undefined
   level?: number | undefined // what it has earned decides what it wears
-  sign?: LimitSign | undefined
+  sign?: { count: number; shown: number; lines: [string, string] } | undefined // the sign to hold up: `count` is its number, `shown` the last one shown in full
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
@@ -265,8 +265,8 @@ export type PetProps = {
 /** Points earned for real work, kept across sessions, and what they were earned for. */
 export type Score = { xp: number; tests: number; commits: number; merges: number }
 
-/** The sign the pet holds up when a usage limit is nearly spent: a count that moves with each new one, and its two lines. */
-export type LimitSign = { count: number; lines: [string, string] }
+/** The usage limit sign: `count` moves with each new one, `shown` is the last one held up in full, `limit` is what it is for. */
+export type LimitSign = { count: number; shown: number; limit: { kind: string; pct: number; resetsAt: number } | null }
 
 /** One minute's tool calls: `at` is the minute since the epoch. */
 export type Beat = { at: number; calls: number; errors: number }
