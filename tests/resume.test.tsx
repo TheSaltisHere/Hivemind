@@ -49,14 +49,18 @@ test('when the work moved on during the trick, the pet does the new work', () =>
 })
 
 test('a click during an idle scene: a trick, then the rest of that scene', () => {
-  const before = run({ ...START, deck: [BREAKS.indexOf('guitar'), BREAKS.indexOf('coffee')] }, props(), 140)
-  expect(before.pose).toBe('guitar')
+  // The break is drawn at random, so the test takes whichever one it is.
+  const before = run(START, props(), 140)
+  const kind = before.pose
+  expect(BREAKS as string[]).toContain(kind)
   const after = run(step(before, props(), true), props(), HOP)
-  expect([after.pose, after.tick]).toEqual(['guitar', before.tick + 1])
-  expect(run(after, props(), 10).pose).toBe('guitar')
+  expect([after.pose, after.tick]).toEqual([kind, before.tick + 1])
+  expect(run(after, props(), 10).pose).toBe(kind)
   // It ends on time, and the next one is another.
   expect(run(after, props(), 60).pose).toBe('idle')
-  expect(run(after, props(), 120).pose).toBe('coffee')
+  const next = run(after, props(), 120).pose
+  expect(BREAKS as string[]).toContain(next)
+  expect(next).not.toBe(kind)
 })
 
 test('a click during a trophy: a trick, then the trophy, even when the turn ends meanwhile', () => {

@@ -327,6 +327,13 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // A cleared or resumed session starts with no agents: one whose end is never heard must not keep the pet directing.
+  on('session.end', { reason: /^(clear|resume)$/ }, async ($, e, next) => {
+    await update($, crew, () => []).catch(() => undefined)
+
+    return next(e)
+  })
+
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'desktop') {
       return next(e)
