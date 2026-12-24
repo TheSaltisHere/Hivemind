@@ -101,9 +101,8 @@ export function muster(crew: Crew, helpers: Helper[], setting: Setting): Crew {
 function arrive(helper: Helper, n: number, { home, pet, isStill }: Setting): Mate {
   const seat = seatX(n, home)
 
-  return isStill
-    ? { id: helper.id, seat: n, x: seat, work: helper.work, since: 0, phase: 'at', tick: 0, seen: helper.count, held: 0 }
-    : { id: helper.id, seat: n, x: pet + BESIDE, work: helper.work, since: 0, phase: 'in', tick: 0, seen: helper.count, held: 0 }
+  // Still, it stands at its seat; otherwise it runs out from beside the pet.
+  return { id: helper.id, seat: n, x: isStill ? seat : pet + BESIDE, work: helper.work, since: 0, phase: isStill ? 'at' : 'in', tick: 0, seen: helper.count, held: 0 }
 }
 
 /** One tick of a mate that was on the stage already. Undefined once it is gone. */

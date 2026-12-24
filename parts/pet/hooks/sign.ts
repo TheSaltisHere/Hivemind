@@ -58,17 +58,8 @@ export function dueLimit(limits: Limit[], warned: Record<string, number>, now: n
 
 /** The reset a used-up limit waits for: the fullest limit nearly spent with a reset to come; of two equally full, the later. */
 export function spentUntil(limits: Limit[], now: number): number | null {
-  let spent: DueLimit | undefined
-
-  for (const limit of limits) {
-    if (!KINDS.has(limit.kind) || limit.pct < WARN_AT || limit.resetsAt === null || limit.resetsAt <= now) continue
-
-    if (spent === undefined || limit.pct > spent.pct || (limit.pct === spent.pct && limit.resetsAt > spent.resetsAt)) {
-      spent = { ...limit, resetsAt: limit.resetsAt }
-    }
-  }
-
-  return spent?.resetsAt ?? null
+  // dueLimit keeps the first of two equally full, so the later reset is sorted to the front.
+  return dueLimit([...limits].sort((a, b) => (b.resetsAt ?? 0) - (a.resetsAt ?? 0)), {}, now)?.resetsAt ?? null
 }
 
 /** The board on the pet's own pixel grid: white with an edge, two dark lines, and a wood pole to its raised hand. */

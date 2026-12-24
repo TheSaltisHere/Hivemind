@@ -3,7 +3,7 @@ import {
   ASH, BLACK, BLUE, BRICK, CLAY, COAL, CONFETTI, DARK, EDGE, GOLD, GREEN, GREY, HOLE, LIGHT, RED, SHADE, SNOW, STEEL, WHITE, WOOD, beat, pick,
 } from './pixels'
 import type { At, Body, Pixel, Pose } from './pixels'
-import { bow, broom, burst, flame, hardHat, heart, little, note, rabbit, rope, snore, star, topHat, wave } from './props'
+import { bow, broom, burst, flame, hardHat, heart, little, nightcap, note, rabbit, rope, snore, star, topHat, wave } from './props'
 
 /** Blockchain: the chain's blocks, each color with its shade: purple, blue, green. */
 const PAIRS: [string, string][] = [
@@ -184,11 +184,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       arms: [-3, -3],
       eyes: 'shut',
       front: [
-        at(5, sink - 2, 22, 2.5, WHITE),
-        at(7, sink - 5, 17, 3, BLUE),
-        at(12, sink - 7.5, 14, 2.5, BLUE),
-        at(23, sink - 6, 5, 4, BLUE),
-        at(27, sink - 5, 3, 3, WHITE),
+        ...nightcap(at, sink),
         ...snore(at, 31 + drift / 4, -3 - drift, 1),
         ...snore(at, 34 + drift / 4, -9 - drift, 1.3),
       ],
@@ -460,11 +456,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       at(13, 11.5, 6, 1, DARK),
       at(12, 12.5, 1, 1, DARK),
       at(19, 12.5, 1, 1, DARK),
-      at(5, -2, 22, 2.5, WHITE),
-      at(7, -5, 17, 3, BLUE),
-      at(12, -7.5, 14, 2.5, BLUE),
-      at(23, -6, 5, 4, BLUE),
-      at(27, -5, 3, 3, WHITE),
+      ...nightcap(at, 0),
       ...[0, 1].flatMap(i => {
         const puff = (tick + i * 4) % 8
 
