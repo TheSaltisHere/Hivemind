@@ -15,6 +15,8 @@ const IN_FRONT = [
   String.raw`docker(?:-|\s+)compose(?:\s+(?:-f|-p|--profile|--env-file)\s+\S+)*\s+(?:exec|run)(?:\s+(?:-[eu]\s+\S+|-\S+))*\s+[\w.-]+\s+`,
   String.raw`(?:docker|podman) exec(?:\s+(?:-[euw]\s+\S+|-\S+))*\s+\S+\s+`,
   String.raw`kubectl exec\s[^\n]*?\s--\s+`,
+  // perl's alarm is the timeout of a Mac, where there is no timeout command.
+  String.raw`perl\s+-e\s+(?:'[^']*\bexec\b[^']*'|"[^"]*\bexec\b[^"]*")\s+`,
 ].map(words => new RegExp(`^(?:${words})(?=\\S)`))
 
 /** The simple commands of a line, in order, each without what stands in front of it. Quoted text stays in one piece. */
@@ -233,6 +235,7 @@ const COMMANDS: [Sign, Work][] = [
   [command(String.raw`renv::restore`), 'installing'],
   [(text: string) => /^Rscript\b.*(?:install\.packages|renv::restore)/.test(text), 'installing'],
   [command(String.raw`git (?:merge|rebase|cherry-pick|mergetool)`), 'reviewing'],
+  [command(String.raw`gh release (?:list|view)`), 'reviewing'],
   [command(String.raw`${RUN} (?:deploy|release)\S*|npm publish|vercel|netlify|fly(?:ctl)?|wrangler|firebase deploy|modal deploy|railway|render|cdk|serverless|sls|supabase functions deploy|terraform|tofu|terragrunt|pulumi|helm|helmfile|kubectl|minikube|kind|k9s|kustomize|skaffold|argocd|eksctl|gcloud|aws|az|heroku|ansible\S*|sam deploy|systemctl|service|nginx|caddy|ssh|scp|rsync(?=.*\s\S+:)|pm2|docker|docker-compose|podman|gh (?:workflow|release)`), 'deploying'],
   [command(String.raw`nomad|consul|packer|vagrant|chef\S*|knife|puppet|salt\S*|crossplane|flux|istioctl|linkerd|oc|doctl|linode-cli|zapier`), 'deploying'],
   [command(String.raw`hcloud|oci|ibmcloud|cdktf|sst|amplify|cf|kamal|cap (?:production|staging) deploy|dokku|coolify|surge`), 'deploying'],
@@ -454,6 +457,53 @@ export function workOf(tool: string, call: object, isBroken = false): Work {
   }
 }
 
+// What a Bash call's sentence says it is for, which it acts out. The command still says what the run is.
+const LOOKS = /^(?:re-?read|read|see|show|view|list|inspect|display|print|look(?! for\b))\b/i
+const SEEKS = /^(?:find|search|look for|locate|trace|check(?! (?:types?|typing|syntax)\b))\b/i
+const TESTS_SAID = /(?:^|[,;]\s*|\b(?:and|then)\s+)(?:(?:re-?)?(?:run|execute)\s+(?:[^\s,;]+\s+){0,6}?(?:tests?|specs?|suite)\b|test\b(?!\s+(?:files?|suite|setup|set-up|results?|output|data|coverage|cases?|names?|fixtures?|inputs?)\b))/i
+const WRITES_SAID = /^(?:write|rewrite|fix|edit|change|apply|re-apply|update|add(?! up\b)|insert|rename|replace|refactor|implement|append|remove)\b/i
+const OF_GIT = /\b(?:git|diffs?|commits?|committed|branch(?:es)?|status|pull requests?|PRs?|merged?|rebase|stash|history|blame|changes?|changed|work ?trees?|working tree|tags?)\b/i
+// What a command says too little about: a line of several, or a tool with no name of its own.
+const VAGUE: ReadonlySet<Work> = new Set<Work>(['reviewing', 'reading', 'searching', 'running', 'typing', 'debugging', 'thinking'])
+// A sentence about tests does not turn a deploy, a training or an evaluation into a test run.
+const KEPT_FOR_TESTS: ReadonlySet<Work> = new Set<Work>(['deploying', 'training', 'evaluating'])
+
+/** What it acts out: the work of the command, or what the call's sentence says it is for when the command says too little. */
+export function actedOut(tool: string, call: object, isBroken = false): Work {
+  const work = workOf(tool, call, isBroken)
+  const sentence = textOf(call, 'description').trim()
+
+  if (tool !== 'Bash' || sentence === '') {
+    return work
+  }
+
+  if (LOOKS.test(sentence) || SEEKS.test(sentence)) {
+    if (!VAGUE.has(work)) {
+      return work
+    }
+
+    if (work === 'reviewing' && OF_GIT.test(sentence)) {
+      return work
+    }
+
+    if (work === 'reading' || work === 'searching') {
+      return work
+    }
+
+    return LOOKS.test(sentence) ? 'reading' : 'searching'
+  }
+
+  if (TESTS_SAID.test(sentence)) {
+    return KEPT_FOR_TESTS.has(work) ? work : 'testing'
+  }
+
+  if (WRITES_SAID.test(sentence) && (work === 'reading' || work === 'searching' || (work === 'reviewing' && !OF_GIT.test(sentence)))) {
+    return isBroken ? 'debugging' : 'typing'
+  }
+
+  return work
+}
+
 const DRAFT_ENOUGH = 40 // characters of a command, before it says much
 
 /** What is known of a call while Claude still writes it, from the start of its arguments: undefined if too little. */
@@ -482,7 +532,7 @@ export function draftOf(tool: string, json: string, isBroken = false): Work | un
     return workOf(tool, call, isBroken)
   }
 
-  const { command = '' } = call
+  const { command = '', description = '' } = call
 
   if (command === '' || (command.length < DRAFT_ENOUGH && isWhole === false)) {
     return undefined
@@ -492,7 +542,7 @@ export function draftOf(tool: string, json: string, isBroken = false): Work | un
   const line = commandOf('Bash', { command })
   const open = /<<-?\s*(['"]?)\w+\1[^\n]*\n/.exec(line)
   const isFeeding = open !== null && !isWhole
-  const work = workOf('Bash', { command: isFeeding ? line.slice(0, open.index + open[0].length) : command }, isBroken)
+  const work = actedOut('Bash', { command: isFeeding ? line.slice(0, open.index + open[0].length) : command, description }, isBroken)
 
   if (isFeeding && ['running', 'reading', 'searching', 'thinking'].includes(work)) {
     return isBroken ? 'debugging' : 'typing'

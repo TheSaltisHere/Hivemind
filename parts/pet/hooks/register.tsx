@@ -10,7 +10,7 @@ import { COLUMNS } from './pixels'
 import { asking } from './portrait'
 import { WARN_AT, dueLimit, isSameWindow, signLines, spentUntil } from './sign'
 import type { DueLimit, Limit } from './sign'
-import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
+import { actedOut, amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
@@ -219,7 +219,7 @@ export const register: Register = on => {
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
     if (e.agentId !== undefined) {
       const { agentId } = e
-      const end = await beginAgent($, track, agentId, amid(workOf(e.tool, e), conflicts.get(agentId) ?? 0))
+      const end = await beginAgent($, track, agentId, amid(actedOut(e.tool, e), conflicts.get(agentId) ?? 0))
 
       try {
         const ran = await next(e)
@@ -236,8 +236,9 @@ export const register: Register = on => {
     }
 
     const command = commandOf(e.tool, e)
-    const work = amid(workOf(e.tool, e, isBroken), conflicts.get('') ?? 0)
-    const end = await beginMain($, track, work)
+    // It acts out what the sentence says; the command alone says whether the run passed or failed.
+    const work = workOf(e.tool, e, isBroken)
+    const end = await beginMain($, track, amid(actedOut(e.tool, e, isBroken), conflicts.get('') ?? 0))
 
     try {
       const ran = await next(e)

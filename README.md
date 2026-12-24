@@ -172,7 +172,7 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 | Part | What is in it |
 | --- | --- |
-| `parts/pet/hooks/work.ts` | which command or tool brings which scene |
+| `parts/pet/hooks/work.ts` | which command, tool or sentence brings which scene |
 | `parts/pet/hooks/poses.ts` | every scene, tick by tick |
 | `parts/pet/hooks/costumes.ts` | what the pet wears |
 | `parts/pet/hooks/sprite.ts` | puts the pet together from its scene, face and costume |
