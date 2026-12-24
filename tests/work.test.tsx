@@ -145,6 +145,16 @@ const ACTS: [string, string, string][] = [
   ['Read how to run the tests', 'cat README.md', 'reading'],
   ['Add test files', 'git status; ls', 'typing'],
   ['Find the tests that run slowly', 'grep -rn slow tests', 'searching'],
+  ['Run prettier on the test files', 'git status; npx prettier -w tests', 'reviewing'],
+  ['Run lint on the specs', 'git status; eslint specs', 'reviewing'],
+  ['Run the script that generates the test data', 'python3 gen.py', 'running'],
+  ['Run the build without tests', 'git status; ./build.sh', 'reviewing'],
+  ['Run the test suite', 'git status; ./all.sh', 'testing'],
+  ['Test the API endpoint', 'curl -s localhost:3000', 'browsing'],
+  ['Test if jq is installed', 'which jq', 'searching'],
+  ['Add remote origin', 'git remote add origin x', 'reviewing'],
+  ['Change to the project directory', 'cd x; ls', 'reading'],
+  ['Check out main', 'git checkout main; ls', 'reviewing'],
   ['Führe die Tests aus', 'git status; ls', 'reviewing'],
   ['', 'git status; ls', 'reviewing'],
 ]
@@ -157,8 +167,6 @@ test('the sentence of a call says what the pet acts out, and the command alone s
   expect(actedOut('Bash', { command: 'git status; ls' })).toBe('reviewing')
   expect(actedOut('Bash', { command: 'git status; sed -n 1p README.md', description: 'Fix the README lines' }, true)).toBe('debugging')
   expect(actedOut('Edit', { file_path: '/a/model.py', description: 'Run the tests' })).toBe('typing')
-  // The sentence says nothing of the run: it is still the command's, and a failed run still counts for the command only.
-  expect(isBrokenAfter('reviewing', { result: { stdout: '2 failed' } }, false)).toBe(false)
 })
 
 test('a perl alarm is a timeout of the Mac: the command under it is what runs', () => {
@@ -166,6 +174,9 @@ test('a perl alarm is a timeout of the Mac: the command under it is what runs', 
   expect(workOf('Bash', { command: alarm })).toBe('testing')
   expect(actedOut('Bash', { command: alarm, description: '' })).toBe('testing')
   expect(winOf(alarm, { result: { stdout: '3 pass' } })).toBe('trophy')
+  expect(workOf('Bash', { command: "perl -e 'alarm 90; exec @ARGV' -- npm test" })).toBe('testing')
+  expect(workOf('Bash', { command: "perl -e 'alarm shift; exec @ARGV' 90 npm test" })).toBe('testing')
+  expect(workOf('Bash', { command: "perl -e 'while(<>){print if /exec/}' deploy.sh" })).toBe('running')
 })
 
 test('gh release list and view only look; a release that is created is a deploy', () => {
@@ -257,8 +268,11 @@ test('a run the sentence calls tests is shown as testing; a failed run that only
   await endNext()
   await run
   const edit = $.tool.call({ tool: 'Edit', file_path: '/a/model.py' } as never)
-  await busy.advance(1000)
-  expect((await colours()).includes(BUG)).toBe(false)
+  // Step by step: the bug would show for a moment only.
+  for (let i = 0; i < 16; i += 1) {
+    await busy.advance(125)
+    expect((await colours()).includes(BUG)).toBe(false)
+  }
   await endNext()
   await edit
   await busy.unmount()

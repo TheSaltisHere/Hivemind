@@ -16,7 +16,7 @@ const IN_FRONT = [
   String.raw`(?:docker|podman) exec(?:\s+(?:-[euw]\s+\S+|-\S+))*\s+\S+\s+`,
   String.raw`kubectl exec\s[^\n]*?\s--\s+`,
   // perl's alarm is the timeout of a Mac, where there is no timeout command.
-  String.raw`perl\s+-e\s+(?:'[^']*\bexec\b[^']*'|"[^"]*\bexec\b[^"]*")\s+`,
+  String.raw`perl\s+-e\s+(?:'[^']*\bexec\s+@ARGV\b[^']*'|"[^"]*\bexec\s+\\?@ARGV\b[^"]*")(?:\s+(?:--|\d+))*\s+`,
 ].map(words => new RegExp(`^(?:${words})(?=\\S)`))
 
 /** The simple commands of a line, in order, each without what stands in front of it. Quoted text stays in one piece. */
@@ -459,10 +459,12 @@ export function workOf(tool: string, call: object, isBroken = false): Work {
 
 // What a Bash call's sentence says it is for, which it acts out. The command still says what the run is.
 const LOOKS = /^(?:re-?read|read|see|show|view|list|inspect|display|print|look(?! for\b))\b/i
-const SEEKS = /^(?:find|search|look for|locate|trace|check(?! (?:types?|typing|syntax)\b))\b/i
-const TESTS_SAID = /(?:^|[,;]\s*|\b(?:and|then)\s+)(?:(?:re-?)?(?:run|execute)\s+(?:[^\s,;]+\s+){0,6}?(?:tests?|specs?|suite)\b|test\b(?!\s+(?:files?|suite|setup|set-up|results?|output|data|coverage|cases?|names?|fixtures?|inputs?)\b))/i
-const WRITES_SAID = /^(?:write|rewrite|fix|edit|change|apply|re-apply|update|add(?! up\b)|insert|rename|replace|refactor|implement|append|remove)\b/i
-const OF_GIT = /\b(?:git|diffs?|commits?|committed|branch(?:es)?|status|pull requests?|PRs?|merged?|rebase|stash|history|blame|changes?|changed|work ?trees?|working tree|tags?)\b/i
+const SEEKS = /^(?:find|search|look for|locate|trace|check(?! (?:out|types?|typing|syntax)\b))\b/i
+const TESTS_SAID = /(?:^|[,;]\s*|\b(?:and|then)\s+)(?:re-?)?(?:run|execute)\s+(?:(?!(?:without|on|that|which|lint|format)\b)[^\s,;]+\s+){0,6}?(?:tests?|specs?|suite)\b(?!\s+(?:data|results?|output|fixtures?|names?|inputs?|setup|server)\b)/i
+// "Test the page" may be a look at a page: it counts only when the command says too little.
+const TRIES = /(?:^|[,;]\s*|\b(?:and|then)\s+)test\b(?!\s+(?:if|whether|files?|suite|setup|set-up|results?|output|data|coverage|cases?|names?|fixtures?|inputs?)\b)/i
+const WRITES_SAID = /^(?:write|rewrite|fix|edit|change(?! (?:in)?to\b| directory\b)|apply|re-apply|update|add(?! up\b)|insert|rename|replace|refactor|implement|append|remove)\b/i
+const OF_GIT = /\b(?:git|diffs?|commits?|committed|branch(?:es)?|status|pull requests?|PRs?|merged?|rebase|stash|history|blame|changes?|changed|work ?trees?|working tree|tags?|remotes?)\b/i
 // What a command says too little about: a line of several, or a tool with no name of its own.
 const VAGUE: ReadonlySet<Work> = new Set<Work>(['reviewing', 'reading', 'searching', 'running', 'typing', 'debugging', 'thinking'])
 // A sentence about tests does not turn a deploy, a training or an evaluation into a test run.
@@ -493,7 +495,7 @@ export function actedOut(tool: string, call: object, isBroken = false): Work {
     return LOOKS.test(sentence) ? 'reading' : 'searching'
   }
 
-  if (TESTS_SAID.test(sentence)) {
+  if (TESTS_SAID.test(sentence) || (TRIES.test(sentence) && VAGUE.has(work))) {
     return KEPT_FOR_TESTS.has(work) ? work : 'testing'
   }
 
