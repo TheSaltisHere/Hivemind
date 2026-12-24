@@ -5,7 +5,6 @@ const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }
 const beside = (isWorking: boolean) =>
   ({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { ...SITE, isWorking } }) as never
 
-const SIGN = '#1f6feb' // the question's bubble
 const FAIL = { isError: true, result: 'Exit code 1' } // a test run that failed
 const PASS = { result: { stdout: '12 passed, 0 failed', stderr: '' } } // a test run that passed
 const REFUSED = "The user doesn't want to proceed with this tool use. The tool use was rejected"
@@ -73,24 +72,6 @@ const untilFlag = async (ui: Ui, isUp: boolean, within: number) => {
 
   return (await isFlagUp(ui)) === isUp
 }
-
-test('a question the session waits on shows the pet asking; once it is busy again the sign goes', async ($, on) => {
-  on('session.state', (_$, e) => ({ status: e.status }) as never)
-  const ui = (await $.ui.mount(beside(false))) as unknown as Ui
-  await ui.advance(5000)
-  expect((await drawn(ui)).includes(SIGN)).toBe(false)
-
-  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' } as never)
-  for (let i = 0; i < 50 && !(await drawn(ui)).includes(SIGN); i += 1) {
-    await ui.advance(125)
-  }
-  expect((await drawn(ui)).includes(SIGN)).toBe(true)
-
-  await $.session.state({ status: 'busy' } as never)
-  await ui.advance(3000)
-  expect((await drawn(ui)).includes(SIGN)).toBe(false)
-  await ui.unmount()
-})
 
 test('three failed test runs in a row raise the red flag, and a fourth leaves it up', async ($, on) => {
   on('clock.now', () => ({ value: 1 }) as never) // the dashboard asks for it once a call has failed

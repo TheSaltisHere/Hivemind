@@ -8,7 +8,7 @@
 
 Free, for the Claude desktop app. Tested on Mac.
 
-![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers, asks for an approval, holds up a green and a red flag, cleans up and solves a merge conflict, and runs in light mode](docs/demo-real.gif)
+![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers, asks a question, holds up a green and a red flag, cleans up and solves a merge conflict, and runs in light mode](docs/demo-real.gif)
 
 *First a real session, partly sped up, then a few animated extras.*
 
@@ -22,11 +22,11 @@ Free, for the Claude desktop app. Tested on Mac.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
   and makes code and tables easier to read. `/skin` changes the style, or ask Claude to make you one.
 - **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net,
-  drives a truck for deploys, sweeps up when code is linted, and ties two ropes together in a merge conflict. There are
-  45 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
-  It shows a question bubble while Claude waits for your approval or answer. When a turn ends while you're in another
-  window, it holds up a flag until you're back: green for finished, red for trouble. The red one also goes up when the
-  same kind of run, such as the tests, fails 3 times in a row.
+  drives a truck for deploys, sweeps up when code is linted, and ties two ropes together in a merge conflict. There
+  are 45 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
+  When Claude asks you a question, it stands on the question with a bubble until you answer. When a turn ends while
+  you're in another window, it holds up a flag until you're back: green for finished, red for trouble. The red one
+  also goes up when the same kind of run, such as the tests, fails 3 times in a row.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
 
 ![Sixteen of the pet's scenes](docs/pet.svg)
@@ -138,7 +138,6 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
   and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The
   dashboard tries to mask things that look like keys or passwords before it shows them in its log (`redact` in
   `parts/flightdeck/hooks/core.ts`).
-- It reads whether the session is busy or waiting for you, to show the question bubble.
 - It reads Claude Code's theme setting, the session's folder and a few environment variables about the
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.

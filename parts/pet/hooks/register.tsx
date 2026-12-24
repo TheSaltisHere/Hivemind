@@ -4,13 +4,13 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Doing, Helper, PetProps, Stuck, Won, Work } from '../../../types'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './pixels'
+import { asking } from './portrait'
 import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isCutShort, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
 const won = atom({ plugin: 'hivemind', key: 'won' } as const, { count: 0, win: 'trophy' } as Won)
 const stuck = atom({ plugin: 'hivemind', key: 'stuck' } as const, { count: 0, isOn: false } as Stuck)
-const needsYou = atom({ plugin: 'hivemind', key: 'needsYou' } as const, false)
 // Each running agent's little one: the work it does now, and how it ended once it is over.
 export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Helper[])
 
@@ -327,29 +327,19 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Whether the session waits on the person, for an approval or a question: the pet then asks.
-  on('session.state', async ($, e, next) => {
-    await update($, needsYou, () => e.status === 'waiting').catch(() => undefined)
-
-    return next(e)
-  })
-
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'desktop') {
       return next(e)
     }
 
     const { Box, Client } = $.ui.resolve(e)
-    const isAsking = await read($, needsYou)
-    const last = await read($, doing)
     // The message box lies between two gutters alike; the pet has its whole length, a little short of the far end.
     const { floatColumns, maxColumns } = e.props
     const columns = Math.max(COLUMNS, Math.min(WIDEST, Math.floor(floatColumns - 2 * maxColumns - 4)))
     const props: PetProps = {
       isWorking: e.props.isWorking,
       ended: await read($, ended),
-      // Half a count while it asks: new when the question opens, and again when it closes.
-      doing: isAsking ? { count: last.count + 0.5, work: 'asking', isOver: false } : last,
+      doing: await read($, doing),
       won: await read($, won),
       stuck: await read($, stuck),
       helpers: await read($, crew),
@@ -363,6 +353,25 @@ export const register: Register = on => {
         <Box position="absolute" anchor="above" right={1}>
           <Client key="pet" module="./pet.tsx" props={props} width={columns} height={STAGE_ROWS} />
         </Box>
+      </Box>
+    )
+  })
+
+  // The app hides the pet's own place while a question is open, so the pet stands on the question.
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
+    const theirs = await next(e)
+
+    if (e.surface !== 'desktop') {
+      return theirs
+    }
+
+    const { Box, Svg } = $.ui.resolve(e)
+    const isLight = (await read($, windowMode)) === 'light'
+
+    return (
+      <Box flexDirection="column">
+        <Svg source={asking(isLight)} alt="The pet asks you a question" />
+        {theirs}
       </Box>
     )
   })
