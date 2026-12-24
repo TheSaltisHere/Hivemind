@@ -29,6 +29,7 @@ Free, for the Claude desktop app. Tested on Mac.
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
   a row.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
+  If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
 
 ![Sixteen of the pet's scenes](docs/pet.svg)
 
@@ -41,8 +42,8 @@ Free, for the Claude desktop app. Tested on Mac.
 *A simplified drawing of the dashboard, with example data.*
 
 **The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made for
-the desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal, and
-nothing is tested on Windows or Linux.
+the desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal. On
+Windows and Linux the automated tests pass, but nobody has tried it in the app there.
 
 ## Install
 
@@ -147,7 +148,7 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
   styles you made, and styles pinned to folders (with the folder's path).
 - The mod makes no network requests of its own.
-- The chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
+- In the desktop app, the chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
   Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also
   gives Claude one tool, `design`, for making skins. Claude gets that tool in every session, whatever the charts setting
   is.
@@ -190,7 +191,6 @@ claude plugin validate .
 
 - `parts/skins` and `skills/skin-designer` come from [claude-skins](https://github.com/hellosverre/claude-skins) 0.5.16 by hellosverre (MIT).
 - `parts/flightdeck` comes from [claude-flightdeck](https://github.com/scasella/claude-flightdeck) 0.6.2 by Stephen Casella (MIT).
-- `parts/skins/hooks/vendor/mermaid-ascii.js` bundles beautiful-mermaid 1.1.3, copyright Craft Docs (MIT).
 - `parts/window/make-colors.js` is the color helper that Claude Code provides for mods. It is not covered by this
   repository's license.
 

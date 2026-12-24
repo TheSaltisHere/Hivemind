@@ -1,6 +1,6 @@
 import type { Palette } from './skin'
 import { outputTokens, roleColors } from './highlight'
-import { CONTROL_SLOT, escape, HEADER_MID, fitText, MONO, pill, riseDelay, staggerEnd, staggerStep, strokeIcon, svgCard } from './svg-kit'
+import { altText, CONTROL_SLOT, escape, HEADER_MID, fitText, MONO, pill, riseDelay, staggerEnd, staggerStep, strokeIcon, svgCard } from './svg-kit'
 
 // A shell command's output as a terminal card: a status pill, the output in mono with
 // stderr in the error colour, and long output folded to its head and tail.
@@ -103,7 +103,7 @@ export function terminalSvg(
     source: svgCard(width, height, palette, '', header + rows.join('')),
     width,
     height,
-    alt: lines.map(line => ('fold' in line ? `… ${line.fold} more lines` : line.text)).join('\n') || 'no output',
+    alt: altText(lines.map(line => ('fold' in line ? `… ${line.fold} more lines` : line.text)).join('\n') || 'no output'),
     entranceMs: staggerEnd(Math.max(1, lines.length), step),
   }
 }

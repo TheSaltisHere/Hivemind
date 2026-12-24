@@ -41,6 +41,12 @@ const MAX_CARDS = 60
 // --- Gantt --------------------------------------------------------------------------
 
 const DAY = 86_400_000
+// Tasks start and end in the years 0 to 9999, where ticks and dates stay valid, and span at
+// most a thousand years.
+const FIRST_TIME = Date.parse('0000-01-01T00:00:00Z') // Date.UTC(0, ...) would be 1900
+const LAST_TIME = Date.UTC(10_000, 0, 1)
+const MAX_SPAN = 1000 * 365 * DAY
+const inRange = (time: number): boolean => time >= FIRST_TIME && time < LAST_TIME
 const UNIT: Readonly<Record<string, number>> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: DAY, w: 7 * DAY, M: 30 * DAY, y: 365 * DAY }
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 // Settings that change how Mermaid labels or highlights the axis, not what it holds.
@@ -217,10 +223,12 @@ export function parseGantt(body: readonly string[]): Gantt | null {
 
     open.add(raw.id)
     const start = startOf(raw)
-    const end = start === null ? null : endOf(raw, start)
+    const end = start === null || !inRange(start) ? null : endOf(raw, start)
     open.delete(raw.id)
 
-    if (start === null || end === null || end < start) {
+    // A date outside the years above makes ticks that never end, so the task is not drawn; a
+    // task longer than a thousand years is not drawn either.
+    if (start === null || end === null || end < start || !inRange(start) || !inRange(end) || end - start > MAX_SPAN) {
       return null
     }
 

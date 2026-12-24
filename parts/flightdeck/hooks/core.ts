@@ -21,13 +21,10 @@ import type {
   View,
 } from '../../../types'
 
-export const SCHEMA_VERSION = 2
-
 // ---------------------------------------------------------------- defaults
 
 export const DEFAULT_MAIN: Main = { model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null }
 export const DEFAULT_USAGE: Usage = {
-  pct: null,
   tokens: null,
   window: 0,
   compactWindow: null,
@@ -36,7 +33,6 @@ export const DEFAULT_USAGE: Usage = {
   costUsd: null,
   limits: [],
   compactions: 0,
-  lastCompactAt: null,
   isCompactEstimate: false,
   isCompactHooked: false,
   hasFill: false,
@@ -353,12 +349,12 @@ export const forgetCompactRead = (u: Usage): Usage => ({ ...u, compactWindow: nu
  * response came back means the context was compacted (a /clear resets `hasFill` before this). It counts as an
  * estimate, and only until session.compact reaches Flightdeck, whose count is the real one.
  */
-export const afterFillRead = (u: Usage, hasFill: boolean, now: number): { usage: Usage; isCompaction: boolean } => {
+export const afterFillRead = (u: Usage, hasFill: boolean): { usage: Usage; isCompaction: boolean } => {
   if (hasFill) return { usage: u.hasFill ? u : { ...u, hasFill: true }, isCompaction: false }
   if (!u.hasFill) return { usage: u, isCompaction: false }
   if (u.isCompactHooked) return { usage: { ...u, hasFill: false }, isCompaction: false }
   return {
-    usage: { ...u, hasFill: false, compactions: u.compactions + 1, lastCompactAt: now, isCompactEstimate: true },
+    usage: { ...u, hasFill: false, compactions: u.compactions + 1, isCompactEstimate: true },
     isCompaction: true,
   }
 }
@@ -371,7 +367,7 @@ export const afterResponse = (u: Usage): Usage => (u.hasFill ? u : { ...u, hasFi
  * An estimate made before it was something else (a rewind to the first prompt reads the same): dropped.
  */
 export const afterCompactHooked = (u: Usage): Usage =>
-  u.isCompactHooked ? u : { ...u, isCompactHooked: true, ...(u.isCompactEstimate ? { compactions: 0, lastCompactAt: null, isCompactEstimate: false } : {}) }
+  u.isCompactHooked ? u : { ...u, isCompactHooked: true, ...(u.isCompactEstimate ? { compactions: 0, isCompactEstimate: false } : {}) }
 
 /** The compaction count as the pane marks it: `⟲2`, or `⟲~2` when estimated; empty before the first. */
 export const compactMark = (u: Pick<Usage, 'compactions' | 'isCompactEstimate'>) =>
@@ -409,14 +405,22 @@ export const limitLabel = (kind: string) =>
 
 // ---------------------------------------------------------------- redaction
 
+// A whole word of a shell command, its quoted pieces and all: 'a'\''b', "a"b, "a\"b". A lone quote takes what follows it.
+const WORD = /(?:(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\])+(?:["'\\]\S+)?|\S+)/.source
+
 // Each pattern runs in time linear in its input: redact sees whole commands, prompts and answers before
 // they are cut, inside hooks a tool call waits on. A pattern that can start at many points of one run of
 // characters and scan to the run's end each time (`\b` before a class that holds `-` or `.`) is quadratic.
 const SECRETS: [RegExp, string][] = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '•••'],
-  [/(authorization\s*[:=]\s*)(bearer\s+|basic\s+)?\S+/gi, '$1$2•••'],
+  // The scheme stays and the value after it is masked: `Authorization: token abc` keeps `token`.
+  [/(authorization\s*[:=]\s*)((?:bearer|basic|token|apikey|api-key|digest)\s+)?\S+/gi, '$1$2•••'],
   [/\b(bearer)\s+[A-Za-z0-9._~+/-]{8,}=*/gi, '$1 •••'],
   [/\b(sk|pk|rk|ghp|gho|ghs|ghu|ghr|github_pat|xox[abprs])[-_][A-Za-z0-9_-]{8,}/g, '•••'],
+  [/\bglpat-[A-Za-z0-9_-]{20,}/g, '•••'],
+  [/\bnpm_[A-Za-z0-9]{30,}/g, '•••'],
+  [/\bhf_[A-Za-z0-9]{30,}/g, '•••'],
+  [/\bhttps:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+/g, 'https://hooks.slack.com/services/•••'],
   [/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, '•••'],
   [/\bAIza[0-9A-Za-z_-]{35}/g, '•••'],
   // A JWT: three base64url parts, the first a JSON header. Not `\b`: that would start at each `eyJ` after a `-`.
@@ -425,7 +429,23 @@ const SECRETS: [RegExp, string][] = [
   // The quote a key may end on is JSON's: {"password":"x"}. An unquoted value runs to whitespace, commas and all.
   [/((?:api[_-]?key|access[_-]?token|token|secret|password|passwd|pwd)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   [/(--(?:token|password|api-key|secret)[= ])("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
-  [/(\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=)\S+/g, '$1•••'],
+  // A name that ends in one of these, snake-case or not: `aws_secret_access_key = x`. Starts only at a word's
+  // start, so the scan stays linear. `max_tokens=` does not match: `token` must end the name.
+  [/(\b[A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|(?:access|api|private)[_-]?key)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
+  // `_PASS` and `_PWD` need the underscore: `COMPASS=` and `BYPASS=` are not passwords.
+  [/(\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|_PASS|_PWD)=)\S+/g, '$1•••'],
+  // The password in a command line: `-u user:pass` (but not docker's `-u 1000:1000`), `-pSecret` (mysql, not find's
+  // `-print`), `-p secret` (sshpass, docker login). Gaps are at most 120 steps, and end where the command does.
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(["'])[^\s:"']+:)(?:\\[\s\S]|(?!\2)[^\\])+/.source}(?:\\2(?=[^\\s"'])${WORD})?`, 'g'), '$1•••'],
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:"']+:)/.source}${WORD}`, 'g'), '$1•••'],
+  // A user name with quotes of its own: -u "$USER":secret.
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:]+:)(?!•••)/.source}${WORD}`, 'g'), '$1•••'],
+  [new RegExp(`${/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b(?:"[^"\n]*"|'[^'\n]*'|[^\n;&|"']){0,120}?\s-p)(?!rint[0f]?(?:\s|$))/.source}${WORD}`, 'g'), '$1•••'],
+  [new RegExp(`${/(\bsshpass(?:\s+-[vV]|\s+-P\s*\S+){0,4}\s+-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
+  [new RegExp(`${/(\bdocker\s+login\b[^\n;&|]{0,120}?\s-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
+  // A cookie header's value: up to the quote the header began with, or else to the end of the line.
+  [new RegExp(`${/(["'])((?:set-)?cookie\s*:\s*)[^\s"'=;:]+=(?:\\.|(?!\1)[^\n\\])*/.source}(?:\\1(?:${WORD})?)?`, 'gi'), '$1$2•••$1'],
+  [/(?<!["'](?:set-)?)(\b(?:set-)?cookie\s*:\s*)[^\s"'=;:]+=[^\n]+/gi, '$1•••'],
   // The password of a URL's user, any scheme, `/` and all (an AWS secret key has them). It ends before the
   // next `://`, so a try started at one `://` never scans past another.
   [/(:\/\/[^\s/:@]+:)(?:(?!:\/\/)[^\s@])+@/g, '$1•••@'],
@@ -519,8 +539,9 @@ export const afterCall = (t: Turn, c: { inSubagent: boolean; hasFailed: boolean;
 export const momentOf = (t: Pick<Turn, 'edits' | 'errorStreak'>): Moment =>
   t.errorStreak >= 2 ? 'error repeats' : t.edits === 0 ? 'before a plan' : 'before done'
 
-export const startConsult = (a: Architect, c: { id: string; at: number; moment: Moment; via: string }): Architect =>
-  a.consults.some(x => x.id === c.id) ? a : { ...a, consults: [...a.consults, { ...c, endAt: null }].slice(-40) }
+/** Opens a consult. An id whose entry is still open is already advising; a resumed agent opens a new entry. */
+export const startConsult = (a: Architect, c: { id: string; at: number; moment: Moment }): Architect =>
+  a.consults.some(x => x.id === c.id && x.endAt === null) ? a : { ...a, consults: [...a.consults, { ...c, endAt: null }].slice(-40) }
 
 /** Ends the open consult (the latest without an end), or the one named. */
 export const endConsult = (a: Architect, at: number, advice: string | null, id?: string): Architect => {
@@ -615,7 +636,7 @@ export const stepLoop = (loops: Loop[], id: string, at: number): Loop[] => {
   const found = loops.find(l => l.id === id)
   const next = found
     ? loops.map(l => (l === found ? { ...l, steps: l.steps + 1, lastAt: at } : l))
-    : [...loops, { id, steps: 1, firstAt: at, lastAt: at, isDone: false }]
+    : [...loops, { id, steps: 1, lastAt: at, isDone: false }]
   return next.slice(-60)
 }
 

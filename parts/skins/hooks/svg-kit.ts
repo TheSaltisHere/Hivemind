@@ -8,8 +8,15 @@ import type { Palette } from './skin'
 export const FONT = `ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Inter, sans-serif`
 export const MONO = `ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace`
 
+// Control characters, but not tab or newline: one of these in a card makes the desktop drop
+// the whole reply, so they go wherever text reaches a card.
+const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f]/g
+
 export const escape = (text: string): string =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  text.replace(CONTROL, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+// A card's alt text, which is not escaped, so it is only stripped of control characters.
+export const altText = (text: string): string => text.replace(CONTROL, '')
 
 // Width of a string in pixels, close enough to lay out a card without a renderer.
 export function measure(text: string, isMono: boolean, size: number): number {
@@ -108,10 +115,9 @@ export const riseEnd = (source: string): number =>
 const RADIUS = 12
 
 // The room a card leaves in its top-right corner for a Copy button laid over it.
-export const CONTROL_SLOT = 84
+export const CONTROL_SLOT = 56
 
-// Where a header's labels centre: the line the Copy button laid over a card sits on,
-// one text row down from the card's top edge.
+// Where a header's labels centre, and the Copy button laid over the card with them.
 export const HEADER_MID = 29
 
 // The card: a rounded hairline outline, with everything inside clipped to its corners.

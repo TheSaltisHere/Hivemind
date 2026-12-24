@@ -7,7 +7,7 @@ import { ganttBody, journeyBody, kanbanBody, timelineBody } from './svg-chart-pl
 import { gitBody, mindmapBody, quadrantBody, radarBody, sankeyBody } from './svg-chart-shape'
 import { packetBody, treemapBody } from './svg-chart-data'
 import { architectureBody, blockBody, c4Body, systemAlt } from './svg-chart-system'
-import { CONTROL_SLOT, escape, fitText, HEADER_MID, measure, riseDelay, riseEnd, svgCard } from './svg-kit'
+import { altText, CONTROL_SLOT, escape, fitText, HEADER_MID, measure, riseDelay, riseEnd, svgCard } from './svg-kit'
 
 // A Mermaid fence drawn as a card in the same shell as code and tables: the kind and
 // title in a header, then the drawing in the skin's colours.
@@ -45,7 +45,7 @@ export function chartSvg(chart: Chart, palette: Palette, width: number, hasContr
     source,
     width,
     height: drawn.height,
-    alt: altOf(chart),
+    alt: altText(altOf(chart)),
     entranceMs: riseEnd(source),
   }
 }

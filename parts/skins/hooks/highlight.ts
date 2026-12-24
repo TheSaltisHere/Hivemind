@@ -244,7 +244,20 @@ const LUA = base({
   capitalTypes: false,
 })
 
+// The languages nobody wrote a family for: one keyword list, with a `//` or a `#` comment.
+const COMMON_KEYWORDS = words(
+  'const let var function func fun val def fn pub struct impl enum match use mod return if else elif elsif unless for foreach while loop switch case when where break continue import from export default class new async await try catch throw throws rescue ensure finally end do then begin module require include message service resource variable package object trait type interface extends implements static public private protected void in of as with lambda yield self this guard defer',
+)
+
+const COMMON_LITERALS = words('true false null nil None True False undefined')
+
+const GENERAL = base({ keywords: COMMON_KEYWORDS, literals: COMMON_LITERALS })
+
+const SCRIPT = base({ line: ['#'], block: [], keywords: COMMON_KEYWORDS, literals: COMMON_LITERALS })
+
 const FAMILIES: Readonly<Record<string, Family>> = {
+  general: GENERAL,
+  script: SCRIPT,
   js: JS,
   ts: JS,
   python: PYTHON,
@@ -282,6 +295,15 @@ const ALIASES: Readonly<Record<string, string>> = {
   css: 'css', scss: 'css', less: 'css',
   diff: 'diff', patch: 'diff',
   md: 'markdown', markdown: 'markdown',
+  svelte: 'markup',
+  // `#` comments.
+  ruby: 'script', rb: 'script', r: 'script', dockerfile: 'script', make: 'script', makefile: 'script',
+  hcl: 'script', terraform: 'script', tf: 'script', graphql: 'script', gql: 'script', elixir: 'script', ex: 'script',
+  nim: 'script', julia: 'script', jl: 'script', perl: 'script', pl: 'script', nix: 'script', cmake: 'script',
+  // `//` comments.
+  swift: 'general', php: 'general', scala: 'general', proto: 'general', protobuf: 'general', zig: 'general',
+  dart: 'general', 'objective-c': 'general', objc: 'general', solidity: 'general', sol: 'general',
+  groovy: 'general', gradle: 'general',
 }
 
 export const languageOf = (lang: string): string | undefined => ALIASES[lang.trim().toLowerCase()]
@@ -761,8 +783,15 @@ export function highlight(code: string, lang: string): Token[][] {
   }
 }
 
+// Longer than this a line is one plain token: the scan below is quadratic on some lines.
+const LONG_LINE = 2000
+
 // Shell output: paths, numbers, and the words that say something failed or passed.
 export function outputTokens(line: string): Token[] {
+  if (line.length > LONG_LINE) {
+    return [{ text: line, role: 'plain' }]
+  }
+
   const tokens: Token[] = []
   const pattern =
     /(\b(?:error|errors|failed|failure|fatal|panic|exception|denied|not found|FAIL|ERR!?)\b)|(\b(?:warn|warning|warnings|deprecated|WARN)\b)|(\b(?:ok|passed|pass|success|succeeded|done|PASS|OK)\b|✓|✔)|((?:[A-Za-z]:\\|~\/|\.{1,2}\/|\/)?(?:[\w.@-]+[\\/])+[\w.@-]+(?::\d+(?::\d+)?)?|\b[\w-]+\.(?:ts|tsx|js|jsx|mjs|json|md|py|rs|go|c|h|cpp|cs|java|lua|toml|ya?ml|sh|ps1|css|html|sql|lock|txt)(?::\d+(?::\d+)?)?\b)|(\b\d+(?:\.\d+)*(?:ms|s|m|h|%|[kKMG]i?B)?\b)/gi

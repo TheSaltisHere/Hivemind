@@ -414,6 +414,6 @@ export const CHART_HINT = [
   '# Charts',
   'Fenced ```mermaid draws as a picture here: flowchart TD|LR, xychart-beta (bar/line), pie, gantt, timeline, journey,',
   'kanban, mindmap, quadrantChart, radar-beta, sankey-beta, gitGraph, treemap-beta, packet-beta, block-beta,',
-  'architecture-beta, C4Context; on the terminal also sequence, state, class and ER diagrams.',
+  'architecture-beta, C4Context.',
   'No subgraphs or styling, at most 40 nodes. Draw one when a process, schedule, numeric comparison or breakdown reads better as a picture.',
 ].join(' ')
