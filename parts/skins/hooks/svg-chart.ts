@@ -282,7 +282,8 @@ function edgeSvg(edge: FlowEdge, from: Placed, to: Placed, isDown: boolean, isBa
     const x2 = to.x + to.w
     const y1 = self ? from.y + 8 : from.y + NODE_H / 2
     const y2 = self ? from.y + NODE_H - 8 : to.y + NODE_H / 2
-    const reach = Math.max(x1, x2) + LOOP_ROOM - 8
+    // A loop stays within the gap to the box beside it.
+    const reach = Math.max(x1, x2) + LOOP_ROOM - (self ? 22 : 8)
     path = `M${x1} ${y1}C${reach} ${y1} ${reach} ${y2} ${x2} ${y2}`
     labelAt = self ? { x: reach - 4, y: from.y + NODE_H + 13, anchor: 'end' } : { x: reach - 4, y: (y1 + y2) / 2 + 4, anchor: 'end' }
   } else if (isBack) {
@@ -315,7 +316,7 @@ function edgeSvg(edge: FlowEdge, from: Placed, to: Placed, isDown: boolean, isBa
 
   const stroke = strokeOf(edge.line, palette)
   // Under a box, a loop's label ends before the arrow that leaves from the box's middle.
-  const room = self && isDown ? Math.min(120, from.w / 2 + LOOP_ROOM - 18) : 120
+  const room = self && isDown ? Math.min(120, from.w / 2 + LOOP_ROOM - 32) : 120
   const label =
     edge.label === ''
       ? ''

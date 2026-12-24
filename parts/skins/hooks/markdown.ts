@@ -38,7 +38,7 @@ function isSeparator(line: string): boolean {
 
 // An opening fence: its indent, the run of backticks or tildes, and the info string. A backtick
 // fence has no backtick after it on the line, so "```ls``` lists files." is text, not a block.
-export const FENCE = /^(\s*)(`{3,}(?![^\n]*`)|~{3,})\s*([\w+#.-]*)/
+export const FENCE = /^(\s*)(`{3,}(?![^\n`]*`)|~{3,})\s*([\w+#.-]*)/
 
 // The line that closes the fence opened on line `i`: the same character, at least as many
 // as the opener, and nothing else on the line. -1 while it is still open, which leaves the

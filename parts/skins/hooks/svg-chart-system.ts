@@ -281,15 +281,20 @@ function laneSvg(link: Link, from: Placed, to: Placed, lane: number, palette: Pa
 // Each lane and its label take this much of the card's right side.
 const LANE = 22
 
-// The height of the line under two boxes of one row.
-const underLineOf = (from: Placed, to: Placed): number => Math.max(from.y + from.h, to.y + to.h) + UNDER
+// The height of the line under two boxes of one row, and under all that stands between them.
+function underLineOf(from: Placed, to: Placed, all: readonly Placed[]): number {
+  const lo = Math.min(from.x, to.x)
+  const hi = Math.max(from.x + from.w, to.x + to.w)
+  const passed = all.filter(one => one.x >= lo && one.x + one.w <= hi && (isLevel(one, from) || isLevel(one, to)))
+
+  return Math.max(...passed.map(one => one.y + one.h)) + UNDER
+}
 
 // A link past a box of its own row: out of the first box's foot, along under the row and up
 // into the other's, its label under the line.
-function underSvg(link: Link, from: Placed, to: Placed, palette: Palette, marker: string): string {
+function underSvg(link: Link, from: Placed, to: Placed, y: number, palette: Palette, marker: string): string {
   const start = edgeOf(from, 0, 1, link.arrow === 'both' ? 2 : 0)
   const end = edgeOf(to, 0, 1, link.arrow === 'none' ? 0 : 2)
-  const y = underLineOf(from, to)
   const arrows = arrowsOf(link, marker)
   const label =
     link.label === ''
@@ -343,7 +348,7 @@ function systemBody(chart: Block | C4, palette: Palette, width: number, metrics:
     const from = byId.get(link.from) as Placed
     const to = byId.get(link.to) as Placed
 
-    return { y: underLineOf(from, to), lo: Math.min(from.x, to.x), hi: Math.max(from.x + from.w, to.x + to.w) }
+    return { y: underLineOf(from, to, layout.placed), lo: Math.min(from.x, to.x), hi: Math.max(from.x + from.w, to.x + to.w) }
   })
 
   if (spans.some((a, i) => spans.some((b, j) => j > i && a.y === b.y && a.lo < b.hi && b.lo < a.hi))) {
@@ -362,7 +367,7 @@ function systemBody(chart: Block | C4, palette: Palette, width: number, metrics:
       from === undefined || to === undefined
         ? ''
         : under.includes(link)
-          ? underSvg(link, from, to, palette, marker)
+          ? underSvg(link, from, to, underLineOf(from, to, layout.placed), palette, marker)
           : lane === -1
             ? linkSvg(link, from, to, palette, marker)
             : laneSvg(link, from, to, right + 10 + LANE * lane, palette, marker)
