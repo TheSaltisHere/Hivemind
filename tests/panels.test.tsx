@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { fmtUsd, gateSummary, keptGate, keptMain, normalizeGate, recordCheck } from '../parts/flightdeck/hooks/core'
+import { WINDOW_COLORS, fmtUsd, gateSummary, keptGate, keptMain, normalizeGate, recordCheck } from '../parts/flightdeck/hooks/core'
 import { PERIODS } from '../parts/flightdeck/hooks/stats'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
@@ -97,6 +97,26 @@ async function started($: Engine, on: On, atoms: Record<string, unknown>, five: 
 }
 
 const count = (text: string, part: string) => text.split(part).length - 1
+
+// The pulse's drawing on desktop: its blocks, as the svg source gives them.
+const RECT = /<rect x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="5" rx="1" fill="([^"]+)" opacity="([\d.]+)"\/>/g
+async function pulseSource($: Engine, bodyColumns: number) {
+  const svgs = nodesIn(await $.ui.render(PANE(bodyColumns, 'desktop'))).filter(n => n.type === 'Svg' && /action/.test(String(n.props?.alt ?? '')))
+  return svgs.map(n => String(n.props?.source ?? '')).join('')
+}
+async function pulseRects($: Engine, bodyColumns: number) {
+  return [...(await pulseSource($, bodyColumns)).matchAll(RECT)].map(m => ({ x: Number(m[1]), y: Number(m[2]), fill: m[3] ?? '', opacity: Number(m[4]) }))
+}
+// Every node of a drawn tree, at any depth.
+type Drawn = { type?: string; props?: Record<string, unknown> }
+function nodesIn(value: unknown, out: Drawn[] = []): Drawn[] {
+  if (Array.isArray(value)) value.forEach(v => nodesIn(v, out))
+  else if (value && typeof value === 'object') {
+    if (typeof (value as Drawn).type === 'string') out.push(value as Drawn)
+    for (const child of Object.values(value)) nodesIn(child, out)
+  }
+  return out
+}
 
 for (const surface of ['terminal', 'desktop'] as const) {
   for (const columns of [24, 40, 66, 120]) {
@@ -344,8 +364,7 @@ test('the bars of each period fill the width they have, up to 30', { options: { 
   for (const [width, counts] of [[24, [15, 12, 14, 15]], [40, [30, 24, 28, 30]], [66, [30, 24, 28, 30]]] as const) {
     for (const [i, period] of PERIODS.entries()) {
       state.set('view', { pulseFor: period.minutes })
-      const text = await drawn($, width, 'desktop')
-      const boxes = count(text, '"backgroundColor"')
+      const boxes = (await pulseRects($, width)).length / 8
       expect([width, period.minutes, boxes]).toEqual([width, period.minutes, counts[i]])
     }
   }
@@ -368,16 +387,50 @@ test('the pulse says how many actions ran and how many failed, and where its bar
   expect(day).toContain('24 hours ago')
 })
 
-test('a bar is as tall as its share of the busiest one, and red where something failed', { options: { panels: 'pulse' } }, async ($, on) => {
+test('a bar is as many blocks lit as its share of the busiest one, and its top block red where something failed', { options: { panels: 'pulse' } }, async ($, on) => {
   const now = Math.floor(NOW / 60_000)
   await started($, on, { pulse: [{ at: now - 20, calls: 8, errors: 0 }, { at: now - 10, calls: 4, errors: 1 }] })
-  const text = await drawn($, 66, 'desktop')
-  const bars = [...text.matchAll(/\{[^{}]*"backgroundColor"[^{}]*\}/g)].map(b => JSON.parse(b[0]) as { height: number; backgroundColor: string })
-  const tall = bars.filter(b => b.height > 0.15)
-  expect(bars.length).toBe(30)
-  expect(tall.map(b => b.height)).toEqual([2.5, 1.25])
-  expect(new Set(bars.map(b => b.backgroundColor)).size).toBe(3)
-  expect(['error', '#f85149']).toContain(tall[1]!.backgroundColor)
+  const rects = await pulseRects($, 66)
+  expect(rects).toHaveLength(240)
+  const lit = new Map<number, number>()
+  for (const r of rects.filter(r => r.opacity >= 0.55)) lit.set(r.x, (lit.get(r.x) ?? 0) + 1)
+  expect([...lit.values()]).toEqual([8, 4])
+  const red = rects.filter(r => r.fill === WINDOW_COLORS.dark.warn)
+  expect(red).toHaveLength(1)
+  expect([red[0]?.x, red[0]?.y, red[0]?.opacity]).toEqual([[...lit.keys()][1], 26, 1])
+  expect(new Set(rects.map(r => r.fill)).size).toBe(3)
+})
+
+test('with the window mode unknown, the pulse drawing still uses hex colours only', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }] })
+  const source = await pulseSource($, 66)
+  expect(source).not.toContain('success')
+  expect(source).not.toContain('error')
+  expect(source).toContain(WINDOW_COLORS.dark.gate)
+})
+
+test('on a light window the pulse drawing uses the light green', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }], windowMode: 'light' })
+  expect(await pulseSource($, 66)).toContain('#187231')
+})
+
+test('the pulse says its count beside its title when there is room, and on a line of its own when not', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }] })
+  const wide = nodesIn(await $.ui.render(PANE(66, 'desktop')))
+  expect(wide.some(n => n.type === 'Text' && JSON.stringify(n).includes('PULSE') && JSON.stringify(n).includes('2 actions'))).toBe(true)
+  const narrow = nodesIn(await $.ui.render(PANE(40, 'desktop')))
+  expect(narrow.some(n => n.type === 'Text' && JSON.stringify(n).includes('PULSE') && JSON.stringify(n).includes('2 actions'))).toBe(false)
+  expect(narrow.some(n => n.type === 'Text' && JSON.stringify(n).includes('2 actions'))).toBe(true)
+  expect(narrow.some(n => n.type === 'Text' && JSON.stringify(n).includes('PULSE'))).toBe(true)
+})
+
+test('the drawn pulse has the sentence as its plain alt text', { options: { panels: 'pulse' } }, async ($, on) => {
+  const now = Math.floor(NOW / 60_000)
+  const { state } = await started($, on, { pulse: [{ at: now - 100, calls: 5, errors: 1 }, { at: now, calls: 2, errors: 0 }] })
+  state.set('view', { pulseFor: 1440 })
+  const tree = await $.ui.render(PANE(66, 'desktop'))
+  const alts = nodesIn(tree).filter(n => n.type === 'Svg').map(n => String(n.props?.alt ?? ''))
+  expect(alts).toEqual(['7 actions, 1 failed in the last 24 hours'])
 })
 
 test('one action is said as one', { options: { panels: 'pulse' } }, async ($, on) => {
