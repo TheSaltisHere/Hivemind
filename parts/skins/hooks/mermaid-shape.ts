@@ -59,12 +59,12 @@ const MAX_BRANCHES = 10
 
 // Bracket pairs from the most to the least specific, so `((x))` is a circle, not round.
 const MIND_SHAPES: readonly (readonly [RegExp, MindShape])[] = [
-  [/^\S*?\(\((.*)\)\)$/, 'circle'],
-  [/^\S*?\)\)(.*)\(\($/, 'bang'],
-  [/^\S*?\)(.*)\($/, 'cloud'],
-  [/^\S*?\{\{(.*)\}\}$/, 'hexagon'],
-  [/^\S*?\[(.*)\]$/, 'square'],
-  [/^\S*?\((.*)\)$/, 'round'],
+  [/^\S*?\(\((.+)\)\)$/, 'circle'],
+  [/^\S*?\)\)(.+)\(\($/, 'bang'],
+  [/^\S*?\)(.+)\($/, 'cloud'],
+  [/^\S*?\{\{(.+)\}\}$/, 'hexagon'],
+  [/^\S*?\[(.+)\]$/, 'square'],
+  [/^\S*?\((.+)\)$/, 'round'],
 ]
 
 function mindNode(text: string): MindNode {
@@ -230,7 +230,8 @@ export function parseRadar(body: readonly string[]): Radar | null {
   for (const curve of pending) {
     const values = curveValues(curve.values, axes, min)
 
-    if (values === null) {
+    // A value under the lowest ring, or past a given highest one, has no place on the chart.
+    if (values === null || values.some(value => value < min || (max !== null && value > max))) {
       return null
     }
 

@@ -25,7 +25,7 @@ import type {
 export const ARCHITECT = /advisor|architect/i
 export const MAX_CARDS = 3
 
-export const DEFAULT_MAIN: Main = { model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null }
+export const DEFAULT_MAIN: Main = { model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null, isWhole: false }
 export const DEFAULT_USAGE: Usage = {
   tokens: null,
   window: 0,
@@ -42,8 +42,8 @@ export const DEFAULT_USAGE: Usage = {
 export const DEFAULT_ARCHITECT: Architect = { consults: [], ids: [], seen: [], lastAdvice: '' }
 const ZERO: Tally = { rule: 0, ask: 0, cleared: 0, deny: 0 }
 export const DEFAULT_GATE: Gate = { recent: [], totals: { file: ZERO, shell: ZERO, other: ZERO } }
-export const DEFAULT_TURN: Turn = { edits: 0, errorStreak: 0, errors: 0, isReviewing: false, startedAt: 0, costAtStart: null }
-export const DEFAULT_VIEW: View = { expanded: null, gateOpen: null, layout: null }
+export const DEFAULT_TURN: Turn = { agents: 0, edits: 0, errorStreak: 0, errors: 0, isReviewing: false, startedAt: 0, costAtStart: null }
+export const DEFAULT_VIEW: View = { expanded: null, gateOpen: null, layout: null, pulseFor: 60 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -66,6 +66,7 @@ export const normalizeGate = (stored: unknown): Gate => {
 export const normalizeCard = (stored: unknown): AgentCard =>
   normalize<AgentCard>(
     {
+      n: 0,
       id: '',
       type: 'agent',
       model: '',
@@ -391,6 +392,13 @@ const SECRETS: [RegExp, string][] = [
   // The password of a URL's user, any scheme, `/` and all (an AWS secret key has them). It ends before the
   // next `://`, so a try started at one `://` never scans past another.
   [/(:\/\/[^\s/:@]+:)(?:(?!:\/\/)[^\s@])+@/g, '$1•••@'],
+  // A key in a header: `X-Auth-Key: x`, `x-api-key: x`, `X-Vault-Token: x`. The name starts at an `x-` that is not inside a word.
+  // Name and value may be in quotes, escaped ones too, as in JSON.
+  [/((?<![A-Za-z0-9-])x-[a-z0-9-]{0,40}?(?:key|token|secret|signature)\\?["']?\s*:\s*\\?["']?)(?:[^\s"'\\]|\\(?!["']))+/gi, '$1•••'],
+  // A key in an address's query: `?key=`, `&sig=`, `&X-Amz-Signature=`. The value runs to the next `&`, quote or `#`.
+  [/([?&](?:[a-z0-9_.-]{0,40}[_.-])?(?:key|sig|signature|auth|apikey)=)[^\s&"'#]+/gi, '$1•••'],
+  // A token as an address's whole user, 16 characters or more, so `ssh://git@host` stays. A password may follow it.
+  [/(:\/\/)[^\s/:@]{16,}(?=(?::[^\s/@]*)?@)/g, '$1•••'],
 ]
 
 /** What the gate drill-down may store: credentials masked before anything is written to state. */
@@ -416,13 +424,19 @@ export const describeInput = (tool: string, input: unknown) => {
   return redact(what ? `${tool} → ${what}` : tool)
 }
 
-/** Keeps the last `max` checks, but never drops a pending ask: its settle must still find it. */
-export const trimRecent = (list: Check[], max: number): Check[] => {
+/** How many checks of a kind its list shows when it is opened. */
+export const LISTED = 5
+
+/** Cuts the list to `max` checks, the oldest first, but never the last few of a kind (its list shows them) or a pending ask (its settle must still find it). */
+const trimRecent = (list: Check[], max: number): Check[] => {
   let extra = list.length - max
   if (extra <= 0) return list
+  const later: Record<Bucket, number> = { file: 0, shell: 0, other: 0 }
+  for (const c of list) later[c.bucket] += 1
   const out: Check[] = []
   for (const c of list) {
-    if (extra > 0 && c.verdict !== 'ask') {
+    later[c.bucket] -= 1
+    if (extra > 0 && c.verdict !== 'ask' && later[c.bucket] >= LISTED) {
       extra -= 1
       continue
     }
@@ -434,7 +448,7 @@ export const trimRecent = (list: Check[], max: number): Check[] => {
 export const recordCheck = (g: Gate, c: Check): Gate => {
   const t = g.totals[c.bucket]
   return {
-    recent: trimRecent([...g.recent, c], 80),
+    recent: trimRecent([...g.recent, c], 40),
     totals: { ...g.totals, [c.bucket]: { ...t, [c.verdict]: t[c.verdict] + 1 } },
   }
 }
@@ -493,7 +507,7 @@ export const momentOf = (t: Pick<Turn, 'edits' | 'errorStreak'>): Moment =>
 
 /** Opens a consult. An id whose entry is still open is already advising; a resumed agent opens a new entry. */
 export const startConsult = (a: Architect, c: { id: string; at: number; moment: Moment }): Architect =>
-  a.consults.some(x => x.id === c.id && x.endAt === null) ? a : { ...a, consults: [...a.consults, { ...c, endAt: null }].slice(-40) }
+  a.consults.some(x => x.id === c.id && x.endAt === null) ? a : { ...a, consults: [...a.consults, { ...c, endAt: null }].slice(-KEPT) }
 
 /** Ends the open consult (the latest without an end), or the one named. */
 export const endConsult = (a: Architect, at: number, advice: string | null, id?: string): Architect => {
@@ -522,9 +536,9 @@ export const consultTimeline = (a: Architect, now: number, width: number) => {
   return cells.join('')
 }
 
-export const receiptOf = (t: Turn, o: { durationMs: number; agentsSince: number; costNow: number | null; reason: string }): Receipt => ({
+export const receiptOf = (t: Turn, o: { durationMs: number; costNow: number | null; reason: string }): Receipt => ({
   durationMs: o.durationMs,
-  agents: o.agentsSince,
+  agents: t.agents,
   edits: t.edits,
   errors: t.errors,
   costDelta: o.costNow !== null && t.costAtStart !== null && o.costNow - t.costAtStart >= 0.005 ? o.costNow - t.costAtStart : null,
@@ -575,21 +589,31 @@ export const knowsMono = (v: { version?: string; base?: string } | null | undefi
 /** A card whose agent was resumed after it finished (SendMessage): running again, its clock from its first spawn. */
 export const resumeCard = (c: AgentCard): AgentCard => ({ ...c, status: 'running', endedAt: null })
 
+/** How many entries the loops and the architect's consults keep: each is a few numbers, and their totals are the lengths. */
+const KEPT = 1000
+
+/** How many agents there have been, the ones whose cards are gone too. */
+export const agentCount = (cards: AgentCard[]): number => Math.max(cards.length, ...cards.map(c => c.n))
+
 /**
  * A spawned card joins the list. An id already there is that agent resumed: its card runs again
  * where it stands, with its tallies and the new task and model, so no two cards share keys.
+ * At most 24 are kept: the oldest that have ended go first, a running one is never dropped.
  */
-export const addCard = (cards: AgentCard[], card: AgentCard): AgentCard[] =>
-  cards.some(c => c.id === card.id)
-    ? cards.map(c => (c.id === card.id ? resumeCard({ ...c, description: card.description || c.description, model: card.model || c.model }) : c))
-    : [...cards, card].slice(-24)
+export const addCard = (cards: AgentCard[], card: AgentCard): AgentCard[] => {
+  if (cards.some(c => c.id === card.id))
+    return cards.map(c => (c.id === card.id ? resumeCard({ ...c, description: card.description || c.description, model: card.model || c.model }) : c))
+  const all = [...cards, { ...card, n: agentCount(cards) + 1 }]
+  const extra = new Set(all.filter(c => c.status !== 'running').slice(0, Math.max(0, all.length - 24)))
+  return all.filter(c => !extra.has(c))
+}
 
 export const stepLoop = (loops: Loop[], id: string, at: number): Loop[] => {
   const found = loops.find(l => l.id === id)
   const next = found
     ? loops.map(l => (l === found ? { ...l, steps: l.steps + 1, lastAt: at } : l))
     : [...loops, { id, steps: 1, lastAt: at, isDone: false }]
-  return next.slice(-60)
+  return next.slice(-KEPT)
 }
 
 export const LOOP_ACTIVE_MS = 15_000

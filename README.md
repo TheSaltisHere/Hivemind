@@ -20,7 +20,8 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Waiting for you:** a blinking line on top when Claude needs your answer.
   - **Fuel:** your usage limits, and about when the 5-hour one runs out at your pace.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
-  - **Pulse:** up to the last 30 minutes, red where something failed.
+  - **Pulse:** how much Claude did in this session over the last hour, 24 hours, week or month, and how much of it
+    failed (red).
   - **Spent:** what this session has cost so far, straight from Claude Code, and what the last turn cost. On a monthly
     plan it is only an estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
@@ -102,7 +103,7 @@ Type these to Claude in a session:
 | --- | --- |
 | `/hivemind` | open the dashboard |
 | `/hivemind close` | close the dashboard |
-| `/hivemind reset` | clear what it has counted: agents, loops, log, gate, turn and receipt, and the layout choice |
+| `/hivemind reset` | clear what it has counted: requests, compactions, pulse, agents, loops, architect, log, gate, turn and receipt, and the layout choice |
 | `/hivemind layout auto`, `compact`, `wide` or `mini` | set the dashboard's layout |
 | `/skin` | open the chat style settings |
 | `/skin <name>` | switch style; the built-in names are listed below the table |
@@ -153,6 +154,9 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
   warned about.
 - It keeps the requests, the permission checks, the pulse, the last turn and the log with the conversation, in the
   session file that Claude Code saves on your computer, so they are still there when you open the session again.
+- When you open a session that began before Hivemind was counting, it reads that session's file, and its agents'
+  files, once, on your computer, to count the requests and tool calls already made. It keeps only the counts and
+  their times.
 - The mod makes no network requests of its own.
 - In the desktop app, the chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
   Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also

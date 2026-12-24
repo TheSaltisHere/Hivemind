@@ -2,7 +2,8 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { fmtUsd, gateSummary, keptGate, keptMain, normalizeGate } from '../parts/flightdeck/hooks/core'
+import { WINDOW_COLORS, fmtUsd, gateSummary, keptGate, keptMain, normalizeGate, recordCheck } from '../parts/flightdeck/hooks/core'
+import { PERIODS } from '../parts/flightdeck/hooks/stats'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
 const NOW = new Date(2026, 11, 24, 12, 0).getTime()
@@ -97,6 +98,26 @@ async function started($: Engine, on: On, atoms: Record<string, unknown>, five: 
 
 const count = (text: string, part: string) => text.split(part).length - 1
 
+// The pulse's drawing on desktop: its blocks, as the svg source gives them.
+const RECT = /<rect x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="5" rx="1" fill="([^"]+)" opacity="([\d.]+)"\/>/g
+async function pulseSource($: Engine, bodyColumns: number) {
+  const svgs = nodesIn(await $.ui.render(PANE(bodyColumns, 'desktop'))).filter(n => n.type === 'Svg' && /action/.test(String(n.props?.alt ?? '')))
+  return svgs.map(n => String(n.props?.source ?? '')).join('')
+}
+async function pulseRects($: Engine, bodyColumns: number) {
+  return [...(await pulseSource($, bodyColumns)).matchAll(RECT)].map(m => ({ x: Number(m[1]), y: Number(m[2]), fill: m[3] ?? '', opacity: Number(m[4]) }))
+}
+// Every node of a drawn tree, at any depth.
+type Drawn = { type?: string; props?: Record<string, unknown> }
+function nodesIn(value: unknown, out: Drawn[] = []): Drawn[] {
+  if (Array.isArray(value)) value.forEach(v => nodesIn(v, out))
+  else if (value && typeof value === 'object') {
+    if (typeof (value as Drawn).type === 'string') out.push(value as Drawn)
+    for (const child of Object.values(value)) nodesIn(child, out)
+  }
+  return out
+}
+
 for (const surface of ['terminal', 'desktop'] as const) {
   for (const columns of [24, 40, 66, 120]) {
     test(`each new box draws its title and value at ${columns} columns on ${surface}`, { options: { panels: ALL } }, async ($, on) => {
@@ -107,7 +128,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
         expect([title, text.includes(title)]).toEqual([title, true])
       }
       if (columns >= 40) {
-        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', 'last 30 min', 'all earned']) {
+        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', '"value":"60"', 'all earned']) {
           expect([value, text.includes(value)]).toEqual([value, true])
         }
       }
@@ -293,8 +314,8 @@ test('a plugin\'s own write of the main box is kept as written, running or not',
 
 test('a kept main comes back idle, with its steps kept', () => {
   const back = keptMain({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: true, speed: { ttftMs: 300 } })
-  expect(back).toEqual({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: false, speed: null })
-  expect(keptMain(null)).toEqual({ model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null })
+  expect(back).toEqual({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: false, speed: null, isWhole: false })
+  expect(keptMain(null)).toEqual({ model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null, isWhole: false })
 })
 
 test('a kept gate comes back with no question open, and the same total', () => {
@@ -316,8 +337,115 @@ test('a kept gate comes back with no question open, and the same total', () => {
 })
 
 test('an old pulse kept from before is not drawn as new', { options: { panels: ALL } }, async ($, on) => {
-  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 120, calls: 3, errors: 0 }] })
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 31 * 1440, calls: 3, errors: 0 }] })
   expect(await drawn($, 66, 'desktop')).not.toContain('PULSE')
+})
+
+test('the menu on the pulse picks how far back it looks', { options: { panels: 'pulse' } }, async ($, on) => {
+  const { state } = await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 100, calls: 3, errors: 1 }] })
+  // Nothing in the last hour: the box is there all the same, so that its menu can be reached.
+  const before = await drawn($, 66, 'desktop')
+  expect(before).toContain('PULSE')
+  expect(before).not.toContain('█')
+
+  await $.ui.select({ plugin: 'hivemind', key: 'pulse-for', value: '1440' } as never)
+  expect((state.get('view') as { pulseFor: number }).pulseFor).toBe(1440)
+  const after = await drawn($, 66, 'desktop')
+  expect(after).toContain('3 actions')
+
+  // A period of an earlier version falls back to the first one.
+  state.set('view', { pulseFor: 180 })
+  expect(await drawn($, 66, 'desktop')).toContain('"value":"60"')
+})
+
+test('the bars of each period fill the width they have, up to 30', { options: { panels: 'pulse' } }, async ($, on) => {
+  const { state } = await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 100, calls: 3, errors: 1 }] })
+  // 20 cells at the narrowest: each bar stands for twice the time there.
+  for (const [width, counts] of [[24, [15, 12, 14, 15]], [40, [30, 24, 28, 30]], [66, [30, 24, 28, 30]]] as const) {
+    for (const [i, period] of PERIODS.entries()) {
+      state.set('view', { pulseFor: period.minutes })
+      const boxes = (await pulseRects($, width)).length / 8
+      expect([width, period.minutes, boxes]).toEqual([width, period.minutes, counts[i]])
+    }
+  }
+})
+
+test('the pulse says how many actions ran and how many failed, and where its bars start and end', { options: { panels: 'pulse' } }, async ($, on) => {
+  const now = Math.floor(NOW / 60_000)
+  const { state } = await started($, on, { pulse: [{ at: now - 100, calls: 5, errors: 1 }, { at: now, calls: 2, errors: 0 }] })
+  // The last hour holds the two calls of now: the one that failed is older than that.
+  const hour = await drawn($, 66, 'desktop')
+  expect(hour).toContain('2 actions')
+  expect(hour).not.toContain('failed')
+  expect(hour).toContain('1 hour ago')
+  expect(hour).toContain('now')
+
+  state.set('view', { pulseFor: 1440 })
+  const day = await drawn($, 66, 'desktop')
+  expect(day).toContain('7 actions')
+  expect(day).toContain('1 failed')
+  expect(day).toContain('24 hours ago')
+})
+
+test('a bar is as many blocks lit as its share of the busiest one, and its top block red where something failed', { options: { panels: 'pulse' } }, async ($, on) => {
+  const now = Math.floor(NOW / 60_000)
+  await started($, on, { pulse: [{ at: now - 20, calls: 8, errors: 0 }, { at: now - 10, calls: 4, errors: 1 }] })
+  const rects = await pulseRects($, 66)
+  expect(rects).toHaveLength(240)
+  const lit = new Map<number, number>()
+  for (const r of rects.filter(r => r.opacity >= 0.55)) lit.set(r.x, (lit.get(r.x) ?? 0) + 1)
+  expect([...lit.values()]).toEqual([8, 4])
+  const red = rects.filter(r => r.fill === WINDOW_COLORS.dark.warn)
+  expect(red).toHaveLength(1)
+  expect([red[0]?.x, red[0]?.y, red[0]?.opacity]).toEqual([[...lit.keys()][1], 26, 1])
+  expect(new Set(rects.map(r => r.fill)).size).toBe(3)
+})
+
+test('with the window mode unknown, the pulse drawing still uses hex colours only', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }] })
+  const source = await pulseSource($, 66)
+  expect(source).not.toContain('success')
+  expect(source).not.toContain('error')
+  expect(source).toContain(WINDOW_COLORS.dark.gate)
+})
+
+test('on a light window the pulse drawing uses the light green', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }], windowMode: 'light' })
+  expect(await pulseSource($, 66)).toContain('#187231')
+})
+
+test('the pulse says its count beside its title when there is room, and on a line of its own when not', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }] })
+  const wide = nodesIn(await $.ui.render(PANE(66, 'desktop')))
+  expect(wide.some(n => n.type === 'Text' && JSON.stringify(n).includes('PULSE') && JSON.stringify(n).includes('2 actions'))).toBe(true)
+  const narrow = nodesIn(await $.ui.render(PANE(40, 'desktop')))
+  expect(narrow.some(n => n.type === 'Text' && JSON.stringify(n).includes('PULSE') && JSON.stringify(n).includes('2 actions'))).toBe(false)
+  expect(narrow.some(n => n.type === 'Text' && JSON.stringify(n).includes('2 actions'))).toBe(true)
+  expect(narrow.some(n => n.type === 'Text' && JSON.stringify(n).includes('PULSE'))).toBe(true)
+})
+
+test('the drawn pulse has the sentence as its plain alt text', { options: { panels: 'pulse' } }, async ($, on) => {
+  const now = Math.floor(NOW / 60_000)
+  const { state } = await started($, on, { pulse: [{ at: now - 100, calls: 5, errors: 1 }, { at: now, calls: 2, errors: 0 }] })
+  state.set('view', { pulseFor: 1440 })
+  const tree = await $.ui.render(PANE(66, 'desktop'))
+  const alts = nodesIn(tree).filter(n => n.type === 'Svg').map(n => String(n.props?.alt ?? ''))
+  expect(alts).toEqual(['7 actions, 1 failed in the last 24 hours'])
+})
+
+test('one action is said as one', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 1, errors: 0 }] })
+  const text = await drawn($, 66, 'desktop')
+  expect(text).toContain('1 action')
+  expect(text).not.toContain('1 actions')
+})
+
+test('on the terminal the pulse draws its bars as glyphs, and on desktop as boxes', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }] })
+  const glyphs = (text: string) => [...text].filter(c => '▁▂▃▄▅▆▇█'.includes(c)).length
+  expect(glyphs(await drawn($, 66, 'terminal'))).toBe(30)
+  expect(glyphs(await drawn($, 24, 'terminal'))).toBe(15)
+  expect(glyphs(await drawn($, 66, 'desktop'))).toBe(0)
 })
 
 test('a cost over a hundred dollars keeps its cents', () => {
@@ -343,4 +471,111 @@ test('a clear writes none of the kept values, which would save them as zeros wit
   const kept = writes.filter(w => KEPT.includes(w.key))
   expect([...new Set(kept.map(w => w.key))].sort()).toEqual([...KEPT].sort())
   for (const w of kept) expect([w.key, w.lasts]).toEqual([w.key, 'transcript'])
+})
+
+test('opening a kind lists its last five checks, however many of another kind came after', { options: { panels: ALL } }, async ($, on) => {
+  on('tool.check', () => ({ decision: 'allow' }) as never)
+  const { state } = await started($, on, {})
+  const check = (tool: string, input: object, id: string) => $.tool.check({ tool, input, tool_use_id: id } as never)
+  for (let i = 0; i < 7; i += 1) await check('Read', { file_path: `/work/note${i}.md` }, `f${i}`)
+  for (let i = 0; i < 120; i += 1) await check('Bash', { command: `echo ${i}` }, `b${i}`)
+
+  const gate = normalizeGate(state.get('gate'))
+  expect(gate.recent.length).toBe(40)
+  expect(gate.totals.file.rule).toBe(7)
+  expect(gate.totals.shell.rule).toBe(120)
+  state.set('view', { gateOpen: 'file' })
+  const text = await drawn($, 66, 'desktop')
+  for (let i = 0; i < 7; i += 1) expect([i, text.includes(`note${i}.md`)]).toEqual([i, i >= 2])
+})
+
+test('a question still open stays, however many checks come after', () => {
+  const check = (id: string, verdict: 'ask' | 'rule') => ({ id, bucket: 'shell' as const, verdict, inSubagent: false, detail: 'Bash' })
+  let gate = recordCheck(normalizeGate(null), check('wait', 'ask'))
+  for (let i = 0; i < 60; i += 1) gate = recordCheck(gate, check(`c${i}`, 'rule'))
+  expect([gate.recent.length, gate.recent[0]?.id, gate.recent.at(-1)?.id]).toEqual([40, 'wait', 'c59'])
+})
+
+// The strings drawn under a node, at any depth, in the order they are drawn.
+function textOf(node: unknown): string {
+  if (typeof node === 'string') return node
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (node && typeof node === 'object') return textOf((node as { children?: unknown }).children)
+  return ''
+}
+
+test('the panels stand half a row apart on desktop, and touch on a terminal', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, SAVED)
+  // A panel's wrapper: the box whose child is the bordered panel with that text in it.
+  const wrapperOf = (tree: unknown, title: string) =>
+    nodesIn(tree).find(n => n.type === 'Box' && Array.isArray((n as { children?: unknown }).children) && ((n as { children: Drawn[] }).children).some(c => c.props?.borderStyle !== undefined && textOf(c).includes(title)))
+  const logBox = (tree: unknown) => nodesIn(tree).find(n => n.props?.borderStyle !== undefined && textOf(n).startsWith('LOG · this session'))
+
+  const desktop = await $.ui.render(PANE(66, 'desktop'))
+  for (const title of ['FUEL', 'PULSE', 'LEVEL 7', 'SPENT']) expect([title, wrapperOf(desktop, title)?.props?.marginTop]).toEqual([title, 0.5])
+  expect(wrapperOf(desktop, ' · main')?.props?.marginTop).toBe(undefined)
+  expect(logBox(desktop)?.props?.marginTop).toBe(0.5)
+  const holder = nodesIn(desktop).find(n => Array.isArray((n as { children?: unknown }).children) && ((n as { children: unknown[] }).children).includes(wrapperOf(desktop, 'FUEL')))
+  // One box per panel drawn: the architect, agents and loops boxes have nothing to show here, so they are left out.
+  expect((holder as { children: unknown[] }).children.length).toBe(ALL.split(',').length - 3)
+
+  const terminal = await $.ui.render(PANE(66, 'terminal'))
+  for (const title of ['FUEL', 'PULSE', 'LEVEL 7', 'SPENT', ' · main']) expect([title, wrapperOf(terminal, title)?.props?.marginTop]).toEqual([title, undefined])
+  expect(logBox(terminal)?.props?.marginTop).toBe(1)
+})
+
+test('no gap is added where a connector already joins two panels', { options: { panels: ALL } }, async ($, on) => {
+  const agent = { id: 'a1', type: 'Explore', model: 'claude-haiku-5-5', description: 'find the cards', status: 'running', spawnedAt: NOW - 60_000, endedAt: null, ctx: 1000, out: 10, steps: 3, lastStop: null, tools: [], answer: '' }
+  const architect = { consults: [{ id: 'c', at: NOW - HOUR, endAt: NOW - HOUR + 1000, moment: 'before a plan' }], ids: ['a'], seen: [], lastAdvice: '' }
+  const { state } = await started($, on, { ...SAVED, architect, agents: [agent], loops: [{ id: 'L1', steps: 2, lastAt: NOW, isDone: false }] })
+  // The margin of each panel's wrapper, by the panel's name: with every panel drawn, there is one wrapper for each.
+  const gaps = async () => {
+    const names = ALL.split(',')
+    const holder = nodesIn(await $.ui.render(PANE(66, 'desktop'))).find(n => (n as { children?: unknown[] }).children?.length === names.length) as { children: Drawn[] }
+    return Object.fromEntries(names.map((name, i) => [name, holder.children[i]?.props?.marginTop ?? 0]))
+  }
+  // The gate hangs from the architect's connector, the loops from the agents' merge line; the log's own box holds its gap.
+  const joined = { main: 0, fuel: 0.5, architect: 0.5, gate: 0, agents: 0.5, loops: 0, receipt: 0.5, level: 0.5, pulse: 0.5, spend: 0.5, log: 0 }
+  expect(await gaps()).toEqual(joined)
+  // With a card opened under it, the agents panel ends on a plain box, so the loops stand apart from it.
+  state.set('view', { expanded: 'a1' })
+  expect(await gaps()).toEqual({ ...joined, loops: 0.5 })
+})
+
+test('the titles of the agents, loops and log are in capitals, and the agents and loops titles take the agent colour', { options: { panels: ALL } }, async ($, on) => {
+  const agent = { id: 'a1', type: 'Explore', model: 'claude-haiku-5-5', description: 'find the cards', status: 'running', spawnedAt: NOW - 60_000, endedAt: null, ctx: 1000, out: 10, steps: 3, lastStop: null, tools: [] }
+  await started($, on, { ...SAVED, agents: [agent], loops: [{ id: 'L1', steps: 2, lastAt: NOW, isDone: false }], windowMode: 'dark' })
+  const tree = await $.ui.render(PANE(66, 'desktop'))
+  const text = JSON.stringify(tree)
+  for (const title of ['AGENTS · 1 running · 1 total', 'OTHER LOOPS', 'LOG · this session']) expect([title, text.includes(title)]).toEqual([title, true])
+  for (const old of ['agents · ', 'other loops', 'session log']) expect([old, text.includes(old)]).toEqual([old, false])
+  for (const title of ['AGENTS · 1 running · 1 total', 'OTHER LOOPS']) {
+    const node = nodesIn(tree).find(n => n.type === 'Text' && textOf(n) === title)
+    expect([title, node?.props?.color, node?.props?.bold]).toEqual([title, WINDOW_COLORS.dark.agent, true])
+  }
+})
+
+test('the reset time sits at the right edge of its fuel row, and a narrow row keeps its percentage', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, SAVED)
+  const fuelBox = (tree: unknown) => nodesIn(tree).find(n => n.props?.borderStyle !== undefined && textOf(n).startsWith('FUEL'))
+  const wide = fuelBox(await $.ui.render(PANE(66, 'desktop')))
+  const row = ((wide as { children: Drawn[] }).children).find(c => c.props?.justifyContent === 'space-between') as { children: Drawn[] }
+  expect(textOf(row.children.at(-1))).toMatch(/^↻\S+$/)
+  expect(textOf(row.children[0])).toContain('82%')
+  expect(textOf(row.children[0])).not.toContain('↻')
+
+  expect(textOf(fuelBox(await $.ui.render(PANE(24, 'desktop'))))).toContain('82%')
+})
+
+test('one check is said as one, and two as two', { options: { panels: ALL } }, async ($, on) => {
+  const zero = { rule: 0, ask: 0, cleared: 0, deny: 0 }
+  const { state } = await started($, on, {})
+  state.set('gate', { recent: [{ id: 't1', bucket: 'shell', verdict: 'ask', inSubagent: false, detail: 'Bash → npm test' }], totals: { file: zero, shell: { ...zero, ask: 1 }, other: zero } })
+  let text = await drawn($, 66, 'desktop')
+  expect(text).toContain('1 check')
+  expect(text).not.toContain('1 checks')
+
+  state.set('gate', { recent: [], totals: { file: { ...zero, cleared: 1 }, shell: { ...zero, ask: 1 }, other: zero } })
+  text = await drawn($, 66, 'desktop')
+  expect(text).toContain('2 checks')
 })

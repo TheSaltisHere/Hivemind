@@ -52,6 +52,11 @@ test('the pet knows a command by what the command does, not by what the text men
   }
 })
 
+test('platformio is the same tool as pio: its package install is installing, its build is wiring', () => {
+  for (const command of ['platformio pkg install', 'pio pkg install']) expect([command, bash(command)]).toEqual([command, 'installing'])
+  for (const command of ['platformio run', 'pio run']) expect([command, bash(command)]).toEqual([command, 'wiring'])
+})
+
 const TOOLS: [string, object, string][] = [
   ['Write', { file_path: '/a/README.md' }, 'typing'],
   ['Edit', { file_path: '/a/site.css' }, 'typing'],

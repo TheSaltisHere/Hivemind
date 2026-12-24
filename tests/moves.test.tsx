@@ -1,8 +1,12 @@
-import { MOVING, STAGE_H, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
+import { STAGE_H, WAYS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
+import { clip } from '../parts/pet/hooks/pixels'
 import type { Going } from '../parts/pet/hooks/moves'
 import type { Pose } from '../parts/pet/hooks/pixels'
-import type { PetProps } from '../types'
+import type { PetProps, Work } from '../types'
 import { expect, test } from 'claude-code/testing'
+
+// Every kind of work that has a way of its own.
+const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal'].includes(way)) as Work[]
 
 const WIDTH = 380
 const HOME = WIDTH - 42
@@ -184,4 +188,25 @@ test('on screen: a drag lifts the pet and is no click, and a click on a hurdle i
   // Home again.
   expect(await drawn(ui)).toContain('"left":86.5')
   await ui.unmount()
+})
+
+test('goal on a short run-up: the pet never runs back against the way it is going', () => {
+  for (const dir of [-1, 1] as const) {
+    const from = dir === -1 ? 40 : 30
+    const end = dir === -1 ? 70 : 60
+    const xs = Array.from({ length: 41 }, (_, frame) => WAYS.goal(frame, end, from))
+    const dirs = xs.map(moment => moment.dir)
+    expect([dir, dirs.every(d => d === dir)]).toEqual([dir, true])
+    for (let i = 1; i < xs.length; i++) {
+      const step = ((xs[i]?.x ?? 0) - (xs[i - 1]?.x ?? 0)) * dir
+      if (step < 0) expect([dir, i, step]).toEqual([dir, i, 'no step against the way'])
+    }
+  }
+  expect(WAYS.goal(40, 900, 0).x).toBe(110)
+})
+
+test('clip keeps the part of a rectangle inside the box, and drops what is outside or thinner than 0.01', () => {
+  expect(clip({ x: -5, y: 0, w: 10, h: 2, color: 'a' }, 4, 4)).toEqual([{ x: 0, y: 0, w: 4, h: 2, color: 'a' }])
+  expect(clip({ x: 1, y: 1, w: 2, h: 0.005, color: 'a' }, 4, 4)).toEqual([])
+  expect(clip({ x: 9, y: 9, w: 2, h: 2, color: 'a' }, 4, 4)).toEqual([])
 })

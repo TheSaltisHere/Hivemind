@@ -684,7 +684,7 @@ async function calmly($: EngineInterface, work: () => Promise<unknown>): Promise
 export const register: Register = on => {
   // Adds `$.skins` for other mods. A call is the `skins.markdown` event, which the hook
   // below answers with this session's `$`; the method itself is the chain's floor.
-  on('engine.create', async ($, e, next) => {
+  on('engine.create', async (_$, e, next) => {
     const built = await next(e)
 
     return { ...built, skins: { markdown: async () => undefined } }
@@ -706,7 +706,7 @@ export const register: Register = on => {
         name: 'skin',
         description: 'Open the skin settings, or /skin <name | list | help | off>',
         argumentHint:
-          '[help | gallery | copy | copy code | name | list | off | calm | pin | unpin | share | rail | tables | shimmer | band | countdown | clip | markdown | quiet | charts | math | commands | shell | highlight | hints | links | fold | expand | compact | icons | prompt | words]',
+          '[help | gallery | copy | copy code | name | list | off | calm | pin | unpin | share | rail | tables | shimmer | band | countdown | clip | markdown | quiet | charts | math | commands | shell | highlight | code | hints | links | fold | expand | compact | icons | prompt | words]',
         immediate: true,
       })
       const designTool = $.tool

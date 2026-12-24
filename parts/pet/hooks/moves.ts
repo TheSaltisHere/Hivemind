@@ -1,8 +1,8 @@
 // How the pet gets about on the message box: each kind of work has its own way of going along it.
 import type { Beneath } from 'claude-code'
 
-import type { PetProps, Work } from '../../../types'
-import { BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD, beat, maker, pick } from './pixels'
+import type { PetProps } from '../../../types'
+import { BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD, beat, clip, maker, pick } from './pixels'
 import type { Body, Pixel, Pose } from './pixels'
 import { bow, broom, rope } from './props'
 import { sprite } from './sprite'
@@ -119,7 +119,7 @@ const confetti = (x: number, frame: number) => Array.from(
 )
 
 /** Each way at a frame. `end` is the far right of it, `from` where it began; 0 is as far left as it may go. */
-const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: number) => Moment> = {
+export const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: number) => Moment> = {
   /** Types its way along, leaves the code behind it, then runs back for the next line. */
   typing: (frame, end, from) => {
     const start = from < 40 ? end : from
@@ -378,7 +378,7 @@ const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: numb
     const RUN = 40
     const side = from > end / 2 ? -1 : 1
     const far = Math.min(170, side < 0 ? from : end - from)
-    const x = from + (side * (far - 60) * Math.min(frame, RUN)) / RUN
+    const x = from + (side * Math.max(0, far - 60) * Math.min(frame, RUN)) / RUN
     const post = from + side * far + (side < 0 ? 0 : 6)
     const foot = side < 0 ? x - 9 : x + PET_W + 2
     const kick = Math.max(0, Math.min(1, (frame - RUN) / 12))
@@ -623,20 +623,8 @@ export function scene(
     ...things.map(pixel => ({ ...pixel, x: pixel.x + going.low, y: pixel.y + STAGE_H })),
     ...figure.map(pixel => facing(pixel, 2 * LEFT + PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x - LEFT, y: pixel.y + STAGE_H - 44 - going.y })),
     ...own.map(pixel => facing(pixel, PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x, y: pixel.y + STAGE_H })),
-  ].flatMap(pixel => inside(pixel, width))
-}
-
-function inside({ x, y, w, h, color }: Pixel, width: number): Pixel[] {
-  const left = Math.max(0, x)
-  const top = Math.max(0, y)
-  const right = Math.min(width, x + w)
-  const bottom = Math.min(STAGE_H, y + h)
-
-  return right - left > 0.01 && bottom - top > 0.01 ? [{ x: left, y: top, w: right - left, h: bottom - top, color }] : []
+  ].flatMap(pixel => clip(pixel, width, STAGE_H))
 }
 
 /** Whether a point of the stage, counted up from the box, is on the pet. */
 export const isOnPet = (going: Going, x: number, y: number) => x > going.x - 3 && x < going.x + PET_W + 3 && y > going.y - 3 && y < going.y + 28
-
-/** Every kind of work that has a way of its own. */
-export const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal'].includes(way)) as Work[]

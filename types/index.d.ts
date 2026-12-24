@@ -116,6 +116,8 @@ export type Main = {
   /** The main loop's last answered request: time to its first piece of response. Null until one is
    *  measured, absent in older state; a `tokPerS` from older state is ignored. */
   speed?: { ttftMs: number } | null
+  /** Whether its steps, and the pulse, hold the time before the mod counted too. */
+  isWhole: boolean
 }
 
 export type Usage = {
@@ -162,6 +164,8 @@ export type Gate = { recent: Check[]; totals: Record<Bucket, Tally> }
 export type ToolNote = { text: string; isError: boolean }
 
 export type AgentCard = {
+  /** Which agent of the session it is, the first being 1. */
+  n: number
   id: string
   type: string
   model: string
@@ -191,6 +195,8 @@ export type LogLine = {
 }
 
 export type Turn = {
+  /** Agents started in it. */
+  agents: number
   edits: number
   errorStreak: number
   errors: number
@@ -210,7 +216,8 @@ export type Receipt = {
 
 export type Layout = 'auto' | 'compact' | 'wide' | 'mini'
 
-export type View = { expanded: string | null; gateOpen: Bucket | null; layout: Layout | null }
+/** `pulseFor` is how many minutes back the pulse looks. */
+export type View = { expanded: string | null; gateOpen: Bucket | null; layout: Layout | null; pulseFor: number }
 
 /** How the last turn ended: a count that moves with each one, and whether it ended well. */
 export type Ended = { count: number; isGood: boolean }
@@ -267,7 +274,7 @@ export type Score = { xp: number; tests: number; commits: number; merges: number
 /** The usage limit sign: `count` moves with each new one, `shown` is the last one held up in full, `limit` is what it is for. */
 export type LimitSign = { count: number; shown: number; limit: { kind: string; pct: number; resetsAt: number } | null }
 
-/** One minute's tool calls: `at` is the minute since the epoch. */
+/** Tool calls counted together: `at` is the minute since the epoch, or the first minute of their hour or day once they are older. */
 export type Beat = { at: number; calls: number; errors: number }
 
 /** Since when the session waits on the person, and on what. */

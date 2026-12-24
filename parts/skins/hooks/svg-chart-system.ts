@@ -202,6 +202,17 @@ function edgeOf(placed: Placed, dx: number, dy: number, margin: number): { x: nu
   return { x: cx + dx * t, y: cy + dy * t }
 }
 
+// Whether two boxes stand side by side, on one row.
+const isLevel = (from: Placed, to: Placed): boolean => from.y < to.y + to.h && to.y < from.y + from.h
+
+// How far under its row such a link runs, and how far below that its label ends.
+const UNDER = 9
+const UNDER_LABEL = 17
+
+// The arrowheads of a link, at its start if it has two and its end unless it has none.
+const arrowsOf = (link: Link, marker: string): string =>
+  `${link.arrow === 'both' ? ` marker-start="url(#${marker})"` : ''}${link.arrow === 'none' ? '' : ` marker-end="url(#${marker})"`}`
+
 // A straight line from one box's outline to the other's, its label beside the middle.
 function linkSvg(link: Link, from: Placed, to: Placed, palette: Palette, marker: string): string {
   const dx = to.x + to.w / 2 - (from.x + from.w / 2)
@@ -215,7 +226,7 @@ function linkSvg(link: Link, from: Placed, to: Placed, palette: Palette, marker:
   const start = edgeOf(from, dx / length, dy / length, link.arrow === 'both' ? 2 : 0)
   const end = edgeOf(to, -dx / length, -dy / length, link.arrow === 'none' ? 0 : 2)
   const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
-  const arrows = `${link.arrow === 'both' ? ` marker-start="url(#${marker})"` : ''}${link.arrow === 'none' ? '' : ` marker-end="url(#${marker})"`}`
+  const arrows = arrowsOf(link, marker)
   const style = `font-size="11" style="fill:${palette.muted}"`
   // Above a level line, beside an upright one, and on the open side of a slanted one: up
   // and right of a `\`, up and left of a `/`.
@@ -251,7 +262,7 @@ const centreOf = (placed: Placed): Point => ({ x: placed.x + placed.w / 2, y: pl
 function laneSvg(link: Link, from: Placed, to: Placed, lane: number, palette: Palette, marker: string): string {
   const start = { x: from.x + from.w + (link.arrow === 'both' ? 2 : 0), y: centreOf(from).y }
   const end = { x: to.x + to.w + (link.arrow === 'none' ? 0 : 2), y: centreOf(to).y }
-  const arrows = `${link.arrow === 'both' ? ` marker-start="url(#${marker})"` : ''}${link.arrow === 'none' ? '' : ` marker-end="url(#${marker})"`}`
+  const arrows = arrowsOf(link, marker)
   const span = Math.abs(end.y - start.y)
   const at = { x: lane + 13, y: (start.y + end.y) / 2 }
   const label =
@@ -269,6 +280,29 @@ function laneSvg(link: Link, from: Placed, to: Placed, lane: number, palette: Pa
 
 // Each lane and its label take this much of the card's right side.
 const LANE = 22
+
+// The height of the line under two boxes of one row, and under all that stands between them.
+function underLineOf(from: Placed, to: Placed, all: readonly Placed[]): number {
+  const lo = Math.min(from.x, to.x)
+  const hi = Math.max(from.x + from.w, to.x + to.w)
+  const passed = all.filter(one => one.x >= lo && one.x + one.w <= hi && (isLevel(one, from) || isLevel(one, to)))
+
+  return Math.max(...passed.map(one => one.y + one.h)) + UNDER
+}
+
+// A link past a box of its own row: out of the first box's foot, along under the row and up
+// into the other's, its label under the line.
+function underSvg(link: Link, from: Placed, to: Placed, y: number, palette: Palette, marker: string): string {
+  const start = edgeOf(from, 0, 1, link.arrow === 'both' ? 2 : 0)
+  const end = edgeOf(to, 0, 1, link.arrow === 'none' ? 0 : 2)
+  const arrows = arrowsOf(link, marker)
+  const label =
+    link.label === ''
+      ? ''
+      : text((start.x + end.x) / 2, y + 12, fitText(link.label, Math.abs(end.x - start.x) - 16, false, 11), `font-size="11" style="fill:${palette.muted}" text-anchor="middle"`)
+
+  return `<path d="M${start.x} ${start.y}V${y}H${end.x}V${end.y}" ${strokeOf(link.line, palette)}${arrows}/>${label}`
+}
 
 // Boxes and frames flowed across the card, the links drawn over the frames and under
 // the boxes.
@@ -291,16 +325,39 @@ function systemBody(chart: Block | C4, palette: Palette, width: number, metrics:
     return null
   }
 
-  // Lay out again narrower when some links need lanes; up to three get one.
-  const blocked = straight(first.placed).slice(0, 3)
+  // A link past a box of its own row goes under the row instead; the others that are blocked
+  // lay out again narrower to make lanes, up to three of them.
+  const levelIn = (placed: Placed[], link: Link): boolean => {
+    const from = placed.find(part => part.part.id === link.from)
+    const to = placed.find(part => part.part.id === link.to)
+
+    return from !== undefined && to !== undefined && isLevel(from, to)
+  }
+  const blocked = straight(first.placed)
+    .filter(link => !levelIn(first.placed, link))
+    .slice(0, 3)
   const strip = blocked.length === 0 ? 0 : 8 + LANE * blocked.length
   const layout = strip === 0 ? first : (placeParts(chart.parts, columns, PAD, top, width - PAD * 2 - strip, metrics) ?? first)
-  const laned = layout === first ? [] : straight(layout.placed).filter(link => blocked.includes(link))
+  const laned = layout === first ? [] : straight(layout.placed).filter(link => blocked.includes(link) && !levelIn(layout.placed, link))
+  const under = straight(layout.placed).filter(link => levelIn(layout.placed, link))
   const right = Math.max(...layout.placed.map(placed => placed.x + placed.w))
-
-  const height = top + layout.height + PAD
-  const marker = `arrow-${width}x${height}`
   const byId = new Map(layout.placed.map(placed => [placed.part.id, placed]))
+
+  // Two links under one row that overlap would lie on each other: the source is shown instead.
+  const spans = under.map(link => {
+    const from = byId.get(link.from) as Placed
+    const to = byId.get(link.to) as Placed
+
+    return { y: underLineOf(from, to, layout.placed), lo: Math.min(from.x, to.x), hi: Math.max(from.x + from.w, to.x + to.w) }
+  })
+
+  if (spans.some((a, i) => spans.some((b, j) => j > i && a.y === b.y && a.lo < b.hi && b.lo < a.hi))) {
+    return null
+  }
+
+  const lowest = spans.length === 0 ? 0 : Math.max(...spans.map(span => span.y)) + UNDER_LABEL + 4
+  const height = Math.max(top + layout.height + PAD, lowest)
+  const marker = `arrow-${width}x${height}`
   const frames = layout.placed.filter(placed => placed.part.type === 'frame').map(placed => frameSvg(placed, chart.kind === 'c4', palette))
   const links = chart.links.map((link, i) => {
     const from = byId.get(link.from)
@@ -309,9 +366,11 @@ function systemBody(chart: Block | C4, palette: Palette, width: number, metrics:
     const drawn =
       from === undefined || to === undefined
         ? ''
-        : lane === -1
-          ? linkSvg(link, from, to, palette, marker)
-          : laneSvg(link, from, to, right + 10 + LANE * lane, palette, marker)
+        : under.includes(link)
+          ? underSvg(link, from, to, underLineOf(from, to, layout.placed), palette, marker)
+          : lane === -1
+            ? linkSvg(link, from, to, palette, marker)
+            : laneSvg(link, from, to, right + 10 + LANE * lane, palette, marker)
 
     return drawn === '' ? '' : `<g class="rise" ${riseDelay(i, 30, 200)}>${drawn}</g>`
   })

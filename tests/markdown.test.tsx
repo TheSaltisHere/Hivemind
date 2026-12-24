@@ -103,7 +103,7 @@ test('a diff, terminal, math and chart card have no control characters in their 
   const alts = [
     diffSvg({ path: 'a', hunks: [], isNewFile: false }, 'a\u0007', palette, 480).alt,
     terminalSvg({ stdout: 'x\u0007', stderr: '', interrupted: false }, false, palette, 480).alt,
-    mathSvg('x^2\u0007', palette, 480).alt,
+    mathSvg('x^2\u0007', palette, 480)?.alt ?? '',
     chartSvg(chart, palette, 480)?.alt ?? '',
   ]
 
