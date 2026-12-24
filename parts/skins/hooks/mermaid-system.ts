@@ -178,7 +178,7 @@ export function parseBlock(body: readonly string[]): Block | null {
 
   for (const statement of graphStatementsOf(body)) {
     const top = stack[stack.length - 1] as FramePart
-    const columns =/^columns\s+(\d+|auto)$/.exec(statement)
+    const columns = /^columns\s+(\d+|auto)$/.exec(statement)
     const open = /^block(?::(\w+))?(?::(\d+))?$/.exec(statement)
 
     if (columns !== null) {
