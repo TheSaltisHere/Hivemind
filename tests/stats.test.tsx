@@ -1,4 +1,4 @@
-import { beat, bars, costAdded, dayKey, emptyAt, fmtHour, lastDays, spendFrom, spent } from '../parts/flightdeck/hooks/stats'
+import { beat, bars, emptyAt, fmtHour } from '../parts/flightdeck/hooks/stats'
 import { expect, test } from 'claude-code/testing'
 
 const MIN = 60_000
@@ -72,39 +72,4 @@ test('bars shows the last minutes, oldest first, scaled to the busiest one', () 
 test('bars with no calls is all quiet', () => {
   expect(bars([], 5, 3).map(b => [b.glyph, b.isQuiet])).toEqual([['▁', true], ['▁', true], ['▁', true]])
   expect(bars([], 5, 0)).toEqual([])
-})
-
-test('dayKey is the local calendar day', () => {
-  expect(dayKey(at(9, 0))).toBe('2026-12-24')
-  expect(dayKey(new Date(2026, 0, 3, 23, 59).getTime())).toBe('2026-01-03')
-})
-
-test('spendFrom keeps only well-formed days with a number of at least zero', () => {
-  expect(spendFrom(null)).toEqual({})
-  expect(spendFrom('nope')).toEqual({})
-  expect(
-    spendFrom({ '2026-12-24': 1.5, '2026-12-21': 0, bad: 2, '2026-12-23': -1, '2026-12-22': 'x', '2026-12-20': Infinity }),
-  ).toEqual({ '2026-12-24': 1.5, '2026-12-21': 0 })
-})
-
-test('spent adds to a day and drops days older than the last seven, today included', () => {
-  const now = at(12, 0)
-  const before = { '2026-12-17': 1, '2026-12-18': 2 }
-  expect(spent(before, '2026-12-24', 3, now)).toEqual({ '2026-12-18': 2, '2026-12-24': 3 })
-  expect(spent({ '2026-12-24': 1 }, '2026-12-24', 0.5, now)).toEqual({ '2026-12-24': 1.5 })
-})
-
-test('costAdded is the cost since the last reading, and the whole cost when the count started over', () => {
-  expect(costAdded(null, 2)).toBe(0)
-  expect(costAdded(1, 1.5)).toBe(0.5)
-  expect(costAdded(1, 0.2)).toBe(0.2)
-  expect(costAdded(0.5, 0.5)).toBe(0)
-})
-
-test('lastDays is seven days, oldest first, labelled by weekday', () => {
-  const now = at(12, 0)
-  // 24 December 2026 is a Thursday.
-  const days = lastDays({ '2026-12-24': 4.8, '2026-12-18': 1.25 }, now)
-  expect(days.map(d => d.label)).toEqual(['Fr', 'Sa', 'Su', 'Mo', 'Tu', 'We', 'Th'])
-  expect(days.map(d => d.usd)).toEqual([1.25, 0, 0, 0, 0, 0, 4.8])
 })

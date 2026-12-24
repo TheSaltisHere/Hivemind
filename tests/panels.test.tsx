@@ -2,20 +2,23 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { dayKey } from '../parts/flightdeck/hooks/stats'
+import { fmtUsd, gateSummary, keptGate, keptMain, normalizeGate } from '../parts/flightdeck/hooks/core'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
 const NOW = new Date(2026, 11, 24, 12, 0).getTime()
 const HOUR = 60 * 60_000
 const ALL = 'main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log'
 const WITHOUT_FUEL = 'main,architect,gate,agents,loops,receipt,level,pulse,spend,log'
+const WITHOUT_SPEND = 'main,fuel,architect,gate,agents,loops,receipt,level,pulse,log'
+const KEPT = ['main', 'gate', 'log', 'pulse', 'receipt']
 
-// The store and the state start empty; the state is answered from a map, as the store is.
-function computer(on: On, five: { percentUsed: number; resetsAt: string } | null) {
+// The store and the state start empty; the state is answered from a map, as the store is. The host's cost is `cost`:
+// what session.usage reports, or a broken read when `broken`.
+function computer(on: On, five: { percentUsed: number; resetsAt: string } | null, cost: { usd: number | null; broken?: boolean }) {
   const clock = mock.clock(on, { now: NOW })
   const store = new Map<string, unknown>()
   const state = new Map<string, unknown>()
-  const failSaves = { spend: false } // a save of the spend is refused, as a full or locked store refuses it
+  const writes: { key: string; lasts?: string }[] = []
   on('session.cwd', () => ({ value: '/work' }))
   on('session.start', () => ({ cwd: '/work' }))
   on('env.get', () => ({ value: undefined }))
@@ -25,9 +28,9 @@ function computer(on: On, five: { percentUsed: number; resetsAt: string } | null
     const stored = store.has(e.key) ? store.get(e.key) : null
     return (e.isVersioned ? { value: stored, version: 1 } : { value: stored }) as never
   })
-  on('store.set', (_$, e) => (failSaves.spend && e.key === 'spend' ? { value: { isSet: false, version: 2 } } : (store.set(e.key, e.value), { value: { isSet: true, version: 2 } })) as never)
+  on('store.set', (_$, e) => (store.set(e.key, e.value), { value: { isSet: true, version: 2 } }) as never)
   on('state.get', (_$, e) => ({ value: { value: state.get(e.key), version: state.has(e.key) ? 1 : 0 } }) as never)
-  on('state.set', (_$, e) => (state.set(e.key, e.value), { value: { isSet: true, version: 1 } }) as never)
+  on('state.set', (_$, e) => (writes.push({ key: e.key, lasts: e.lasts }), state.set(e.key, e.value), { value: { isSet: true, version: 1 } }) as never)
   on('session.end', () => ({ sessionId: 's' }) as never)
   on('ui.log', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
@@ -35,22 +38,24 @@ function computer(on: On, five: { percentUsed: number; resetsAt: string } | null
   on('ui.open', () => ({ value: { isPlaced: true as const } }))
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('tool.register', () => ({ value: { tool: 'mcp__hivemind__design' } }))
-  on('session.usage', () =>
-    ({
+  on('session.usage', () => {
+    if (cost.broken) throw new Error('no usage answer')
+    return {
       value: {
         startedAt: 0,
         context: { window: 200000, tokens: 120000 },
         rateLimits: five ? [{ kind: 'five_hour', percentUsed: five.percentUsed, resetsAt: five.resetsAt }] : [],
+        ...(cost.usd === null ? {} : { cost: { usd: cost.usd } }),
       },
-    }) as never,
-  )
+    } as never
+  })
   on('session.state', (_$, e) => ({ status: e.status }) as never)
   on('session.measure', (_$, e) => ({ changed: e.changed }) as never)
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock row'] }))
-  return { clock, store, state, failSaves }
+  return { clock, store, state, writes }
 }
 
-// Every box with something in it: a limit near its cap, a level, calls in the last minutes, a week of spend, a wait.
+// Every box with something in it: a limit near its cap, a level, calls in the last minutes, the session's cost, a wait.
 const FIVE = { percentUsed: 82, resetsAt: new Date(NOW + 4 * HOUR).toISOString() }
 const SAVED: Record<string, unknown> = {
   main: { model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: true, speed: null },
@@ -63,9 +68,7 @@ const SAVED: Record<string, unknown> = {
     { at: Math.floor(NOW / 60_000) - 2, calls: 3, errors: 1 },
     { at: Math.floor(NOW / 60_000), calls: 6, errors: 0 },
   ],
-  spend: { [dayKey(NOW)]: 4.8 },
   view: {},
-  costSeen: 4.8,
 }
 
 const PANE = (bodyColumns: number, surface: string) =>
@@ -83,14 +86,16 @@ async function drawn($: Engine, bodyColumns: number, surface: string) {
 }
 
 // Starts a session, then sets the atoms it is given, as a session that has been running holds them.
-async function started($: Engine, on: On, atoms: Record<string, unknown>, five: typeof FIVE | null = FIVE) {
-  const { clock, store, state, failSaves } = computer(on, five)
+async function started($: Engine, on: On, atoms: Record<string, unknown>, five: typeof FIVE | null = FIVE, cost: { usd: number | null; broken?: boolean } = { usd: 4.8 }) {
+  const { clock, store, state, writes } = computer(on, five, cost)
   const start = $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await clock.advance(1000)
   await start
   for (const [key, value] of Object.entries(atoms)) state.set(key, value)
-  return { clock, store, state, failSaves }
+  return { clock, store, state, writes }
 }
+
+const count = (text: string, part: string) => text.split(part).length - 1
 
 for (const surface of ['terminal', 'desktop'] as const) {
   for (const columns of [24, 40, 66, 120]) {
@@ -201,70 +206,120 @@ test('the fuel box stays empty when no limit is known', { options: { panels: ALL
   expect(await drawn($, 66, 'desktop')).not.toContain('FUEL')
 })
 
-test('a cost step under a cent is not saved until the steps add up', { options: { panels: ALL } }, async ($, on) => {
-  const { store } = await started($, on, {})
-  const measure = (usd: number) =>
-    $.session.measure({ context: { window: 200000, tokens: 1000 }, rateLimits: [], cost: { usd }, changed: ['cost'] } as never)
-  const before = store.get('spend')
-
-  await measure(0.004)
-  await measure(0.008)
-  expect(store.get('spend')).toEqual(before)
-
-  await measure(0.012)
-  const spend = store.get('spend') as Record<string, number>
-  expect(Math.abs(spend[dayKey(NOW)]! - 0.012) < 1e-9).toBe(true)
-})
-
-// A cost step is counted once: a session that resumes starts from its first reading, and a clear starts the count over.
 const measured = ($: Engine, usd: number) =>
   $.session.measure({ context: { window: 200000, tokens: 1000 }, rateLimits: [], cost: { usd }, changed: ['cost'] } as never)
 
-test('a resumed session counts its cost from the first reading on, not from what it cost before', { options: { panels: ALL } }, async ($, on) => {
+test('the spent box shows the cost the host gives, and an old stored spend is neither shown nor changed', { options: { panels: ALL } }, async ($, on) => {
   const { store } = await started($, on, {})
-  await $.session.end({ reason: 'resume' } as never)
-  await measured($, 10)
-  expect(store.get('spend')).toBeUndefined()
-
-  await measured($, 10.5)
-  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.5) < 1e-9).toBe(true)
+  store.set('spend', { '2026-12-24': 999 })
+  const text = await drawn($, 66, 'desktop')
+  expect(text).toContain('$4.80')
+  expect(text).not.toContain('$999')
+  expect(store.get('spend')).toEqual({ '2026-12-24': 999 })
 })
 
-test('a cleared session starts its count at zero, so the cost after the clear is all counted', { options: { panels: ALL } }, async ($, on) => {
-  const { store } = await started($, on, {})
-  await measured($, 0.04)
-  await $.session.end({ reason: 'clear' } as never)
-  await measured($, 0.3)
-  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.34) < 1e-9).toBe(true)
+test('the spent box follows the cost as a measure reports it', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, {}, FIVE, { usd: 4.8 })
+  await $.session.measure({ context: { window: 200000, tokens: 1000 }, rateLimits: [], cost: { usd: 6.25 }, changed: ['cost'] } as never)
+  expect(await drawn($, 66, 'desktop')).toContain('$6.25')
 })
 
-test('a cost whose save fails is counted again when a later save works', { options: { panels: ALL } }, async ($, on) => {
-  const { store, failSaves } = await started($, on, {})
-  await measured($, 0)
-  failSaves.spend = true
-  await measured($, 0.5)
-  expect(store.get('spend')).toBeUndefined()
-
-  failSaves.spend = false
-  await measured($, 0.8)
-  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.8) < 1e-9).toBe(true)
+test('the cost is drawn once: in the spent box, or in the main box when the spend box is left out', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, {})
+  expect(count(await drawn($, 66, 'desktop'), '$4.80')).toBe(1)
 })
 
-test('a clear empties the state, and the next turn reads the week\'s spend back from the store', { options: { panels: ALL } }, async ($, on) => {
+test('with the spend box left out, the main box draws the cost once and no spent box', { options: { panels: WITHOUT_SPEND } }, async ($, on) => {
+  await started($, on, {})
+  const text = await drawn($, 66, 'desktop')
+  expect(count(text, '$4.80')).toBe(1)
+  expect(text).not.toContain('SPENT')
+})
+
+test('the spent box names the last turn\'s cost, and the receipt row does not repeat it', { options: { panels: ALL } }, async ($, on) => {
   on('turn.start', () => ({ turnId: 't1' }) as never)
-  const { store, state } = await started($, on, {})
-  store.set('spend', { [dayKey(NOW)]: 4.8 })
-  state.clear()
+  on('turn.complete', () => ({ text: '' }) as never)
+  const cost = { usd: 10 as number | null }
+  await started($, on, {}, FIVE, cost)
   await $.turn.start({ text: 'again', turnId: 't1' } as never)
-
-  expect(Math.abs((state.get('spend') as Record<string, number>)[dayKey(NOW)]! - 4.8) < 1e-9).toBe(true)
+  cost.usd = 10.5
+  await measured($, 10.5)
+  await $.turn.complete({ reason: 'answer', text: '', answer: '', turnId: 't1', durationMs: 1, isAborted: false } as never)
+  const text = await drawn($, 66, 'desktop')
+  expect(text).toContain('last turn $0.50')
+  expect(count(text, '+$0.50')).toBe(0)
 })
 
-test('a clear empties the state, yet the first cost after it is counted from zero', { options: { panels: ALL } }, async ($, on) => {
-  const { store, state } = await started($, on, {})
-  await measured($, 0.04)
-  await $.session.end({ reason: 'clear' } as never)
-  state.clear() // what the clear leaves of the state: the count is not in it
-  await measured($, 0.3)
-  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.34) < 1e-9).toBe(true)
+test('after a resume with an empty state, the cost is shown at once', { options: { panels: ALL } }, async ($, on) => {
+  on('classic.SessionStart', () => ({ value: undefined }) as never)
+  const cost = { usd: 7.5 as number | null }
+  const { state } = await started($, on, {}, FIVE, cost)
+  state.clear()
+  await $.classic.SessionStart({ source: 'resume' } as never)
+  expect(await drawn($, 66, 'desktop')).toContain('$7.50')
+})
+
+test('a failing cost read breaks no turn, and the cost stays as it was', { options: { panels: ALL } }, async ($, on) => {
+  on('turn.start', () => ({ turnId: 't1' }) as never)
+  const cost = { usd: 4.8 as number | null, broken: false }
+  await started($, on, {}, FIVE, cost)
+  cost.broken = true
+  await $.turn.start({ text: 'again', turnId: 't1' } as never)
+  expect(await drawn($, 66, 'desktop')).toContain('$4.80')
+})
+
+test('the kept values are written with lasts "transcript" in a turn with a tool call', { options: { panels: ALL } }, async ($, on) => {
+  on('turn.start', () => ({ turnId: 't1' }) as never)
+  on('turn.complete', () => ({ text: '' }) as never)
+  on('tool.check', () => ({ decision: 'allow' }) as never)
+  on('tool.call', () => Promise.resolve({ result: 'ok' }) as never)
+  const { writes } = await started($, on, {})
+  await $.turn.start({ text: 'edit it', turnId: 't1' } as never)
+  await $.tool.check({ tool: 'Bash', input: { command: 'npm test' }, tool_use_id: 'c1' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'npm test', tool_use_id: 'c1' } as never)
+  await $.turn.complete({ reason: 'answer', text: '', answer: '', turnId: 't1', durationMs: 1, isAborted: false } as never)
+
+  const kept = writes.filter(w => KEPT.includes(w.key))
+  expect([...new Set(kept.map(w => w.key))].sort()).toEqual([...KEPT].sort())
+  for (const w of kept) expect([w.key, w.lasts]).toEqual([w.key, 'transcript'])
+})
+
+test('a plugin\'s own write of the main box is kept as written, running or not', { options: { panels: ALL } }, async ($, on) => {
+  on('turn.start', () => ({ turnId: 't1' }) as never)
+  const { state } = await started($, on, {})
+  await $.turn.start({ text: 'again', turnId: 't1' } as never)
+  expect((state.get('main') as { isRunning: boolean }).isRunning).toBe(true)
+})
+
+test('a kept main comes back idle, with its steps kept', () => {
+  const back = keptMain({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: true, speed: { ttftMs: 300 } })
+  expect(back).toEqual({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: false, speed: null })
+  expect(keptMain(null)).toEqual({ model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null })
+})
+
+test('a kept gate comes back with no question open, and the same total', () => {
+  const stored = {
+    recent: [
+      { id: 'a', bucket: 'shell', verdict: 'ask', inSubagent: false, detail: 'Bash → npm test' },
+      { id: 'b', bucket: 'file', verdict: 'cleared', inSubagent: false, detail: 'Read → x' },
+    ],
+    totals: {
+      file: { rule: 0, ask: 0, cleared: 1, deny: 0 },
+      shell: { rule: 0, ask: 1, cleared: 0, deny: 0 },
+      other: { rule: 0, ask: 0, cleared: 0, deny: 0 },
+    },
+  }
+  const back = keptGate(stored)
+  expect(back.recent.map(c => c.verdict)).toEqual(['deny', 'cleared'])
+  expect(gateSummary(back).total).toBe(gateSummary(normalizeGate(stored)).total)
+  expect(back.totals.shell).toEqual({ rule: 0, ask: 0, cleared: 0, deny: 1 })
+})
+
+test('an old pulse kept from before is not drawn as new', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 120, calls: 3, errors: 0 }] })
+  expect(await drawn($, 66, 'desktop')).not.toContain('PULSE')
+})
+
+test('a cost over a hundred dollars keeps its cents', () => {
+  expect(fmtUsd(271.7130460600004)).toBe('$271.71')
 })

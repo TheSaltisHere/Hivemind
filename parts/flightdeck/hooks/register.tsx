@@ -2,10 +2,9 @@ import { atom, read, update } from 'claude-code'
 import { refreshUsage as refreshSkinUsage } from '../../skins/hooks/register'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Spend, Turn, Usage, View } from '../../../types'
+import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
-import { changeSaved } from '../../progress/saved'
-import { beat, bars, costAdded, dayKey, emptyAt, fmtHour, lastDays, spendFrom, spent } from './stats'
+import { beat, bars, emptyAt, fmtHour } from './stats'
 import {
   DEFAULT_ARCHITECT,
   addCard,
@@ -74,6 +73,8 @@ import {
   adviceLine,
   receiptOf,
   recordCheck,
+  keptGate,
+  keptMain,
   settleCheck,
   shorten,
   startConsult,
@@ -108,7 +109,6 @@ const deckClosed = atom({ plugin: 'hivemind', key: 'deckClosed' } as const, fals
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 const pulse = atom({ plugin: 'hivemind', key: 'pulse' } as const, [])
 const waiting = atom({ plugin: 'hivemind', key: 'waiting' } as const, null)
-const spend = atom({ plugin: 'hivemind', key: 'spend' } as const, {})
 
 type ServerBlock = { type: string; id?: string; name?: string; tool_use_id?: string }
 
@@ -155,23 +155,10 @@ async function getScore($: EngineInterface): Promise<Score> {
 async function getPulse($: EngineInterface): Promise<Beat[]> {
   return listOf<Beat>(await read($, pulse))
 }
-async function getSpend($: EngineInterface): Promise<Spend> {
-  return spendFrom(await read($, spend))
-}
-
-/** Reads the saved week's spend into the panel. Never throws: nothing saved starts the panel empty. */
-async function loadSpend($: EngineInterface): Promise<void> {
-  try {
-    const stored = await $.store.get('spend')
-    await update($, spend, () => spendFrom(stored))
-  } catch {
-    // Nothing saved, or no store: the panel starts empty.
-  }
-}
-
 async function say($: EngineInterface, who: string, text: string, kind: LogLine['kind'] = 'info', agentId: string | null = null) {
-  const line: LogLine = { at: await $.clock.now(), who, text, kind, agentId }
-  await update($, log, list => [...normalizeLog(list), line].slice(-60))
+  // The log is kept with the conversation, so every line is masked and cut before it is stored.
+  const line: LogLine = { at: await $.clock.now(), who, text: shorten(redact(text), 300), kind, agentId }
+  await update($, log, list => [...normalizeLog(list), line].slice(-60), { lasts: 'transcript' })
 }
 
 async function whoIs($: EngineInterface, agentId: string | undefined) {
@@ -214,17 +201,17 @@ async function reopen($: EngineInterface) {
 }
 
 async function resetAll($: EngineInterface) {
-  await update($, main, m => ({ ...DEFAULT_MAIN, model: normalize(DEFAULT_MAIN, m).model, mode: normalize(DEFAULT_MAIN, m).mode }))
+  await update($, main, m => ({ ...DEFAULT_MAIN, model: normalize(DEFAULT_MAIN, m).model, mode: normalize(DEFAULT_MAIN, m).mode }), { lasts: 'transcript' })
   await update($, architect, () => DEFAULT_ARCHITECT)
-  await update($, gate, () => DEFAULT_GATE)
+  await update($, gate, () => DEFAULT_GATE, { lasts: 'transcript' })
   await update($, agents, () => [])
   await update($, loops, () => [])
-  await update($, log, () => [])
+  await update($, log, () => [], { lasts: 'transcript' })
   await update($, turn, () => DEFAULT_TURN)
-  await update($, receipt, () => null)
+  await update($, receipt, () => null, { lasts: 'transcript' })
   await update($, view, () => DEFAULT_VIEW)
   await update($, waiting, () => null)
-  await update($, pulse, () => [])
+  await update($, pulse, () => [], { lasts: 'transcript' })
   // The context gauge waits for the next measurement rather than showing the pre-clear fill.
   await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), tokens: null, compactions: 0, isCompactEstimate: false }))
 }
@@ -244,37 +231,13 @@ async function costNow($: EngineInterface): Promise<number | null> {
   return u?.cost?.usd ?? null
 }
 
-/** A cost step below a cent is not saved yet: it waits in the count until the steps add up to one. */
-const CENT = 0.01
-
-/**
- * Adds the cost the session has run up since the last saved amount to today's spend. The count moves in the same
- * write that checks it, so two measures at once never add the same cost twice.
- */
-async function recordSpend($: EngineInterface, seen: { usd: number | null }, usd: number | undefined) {
-  if (usd === undefined) return
-  // The check and the move happen with no await between them, so two measures at once never add the same cost twice.
-  // The first reading since a resume is only a start: nothing is added for what the session cost before it.
-  if (seen.usd === null) {
-    seen.usd = usd
-    return
-  }
-  const added = costAdded(seen.usd, usd)
-  if (added < CENT) return
-  seen.usd = usd
-  try {
-    const now = await $.clock.now()
-    const day = dayKey(now)
-    const saved = await changeSaved($, 'spend', spendFrom, s => spent(s, day, added, now))
-    await update($, spend, () => saved)
-  } catch {
-    // The panel is a view: a save that fails leaves the spend as it was, and the claimed cost is counted again next time.
-    seen.usd = usd - added
-  }
+/** Shows the session's cost as the host reports it; null means it could not be read, and the cost stays as it was. */
+async function setCost($: EngineInterface, usd: number | null) {
+  if (usd !== null) await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), costUsd: usd }))
 }
 
 async function noteMode($: EngineInterface, mode: string | undefined) {
-  if (mode) await update($, main, m => (normalize(DEFAULT_MAIN, m).mode === mode ? normalize(DEFAULT_MAIN, m) : { ...normalize(DEFAULT_MAIN, m), mode }))
+  if (mode) await update($, main, m => (normalize(DEFAULT_MAIN, m).mode === mode ? normalize(DEFAULT_MAIN, m) : { ...normalize(DEFAULT_MAIN, m), mode }), { lasts: 'transcript' })
 }
 
 // ---------------------------------------------------------------- hooks
@@ -284,9 +247,6 @@ export const register: Register = (on, options) => {
   const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
-  // The session's cost at the last count: null until the first reading, which is only a start. Kept here, not in the
-  // state, because a /clear empties the state and the count must survive it.
-  const costSeen = { usd: null as number | null }
 
   on('session.start', { cwd: /^/ }, async ($, e, next) => {
     await $.command.register({
@@ -311,9 +271,6 @@ export const register: Register = (on, options) => {
         limits: u.rateLimits.map(limitOf),
       }))
     }
-    // The week's spend is kept across sessions; the session's cost is read from here on, so its first measure adds only what comes after.
-    await loadSpend($)
-    costSeen.usd ??= u?.cost?.usd ?? 0
     if (cfg.openOnStart) void openPane($).catch(() => undefined)
     const done = await next(e)
     if (resumedWindow > 0) await readCompactWindow($, resumedWindow)
@@ -324,10 +281,12 @@ export const register: Register = (on, options) => {
     if (e.reason === 'clear') await resetAll($)
     // The process goes on in another conversation, whose first request may find no fill: no compaction.
     if (e.reason === 'clear' || e.reason === 'resume') await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), hasFill: false }))
-    // The cost count starts again: after a clear from zero, after a resume from the first reading that follows.
-    if (e.reason === 'clear' || e.reason === 'resume') costSeen.usd = e.reason === 'clear' ? 0 : null
     return next(e)
   })
+
+  // Kept values come back as the engine's own write (`lasts`), after a restart or a resume: the cleaning is for those only.
+  on('state.set', { plugin: 'hivemind', key: 'main' }, async (_$, e, next) => (next.origin.plugin === 'engine' ? next({ ...e, value: keptMain(e.value) }) : next(e)))
+  on('state.set', { plugin: 'hivemind', key: 'gate' }, async (_$, e, next) => (next.origin.plugin === 'engine' ? next({ ...e, value: keptGate(e.value) }) : next(e)))
 
   // The session waiting on the person: since when, and on what. Keeps `since` while it waits on the same thing.
   on('session.state', async ($, e, next) => {
@@ -406,19 +365,19 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // /clear, /resume and /branch empty the state and skip session.start: the saved week is read again there, and on each turn.
+  // /clear, /resume and /branch empty the state and skip session.start: the cost is read again there, as it is on each turn.
   on('classic.SessionStart', { source: /^(clear|resume|fork)$/ }, async ($, e, next) => {
-    await loadSpend($)
+    await setCost($, await costNow($))
     return next(e)
   })
 
   on('turn.start', { turnId: /^/ }, async ($, e, next) => {
     // A subagent's turn (its spawn, or a resume by SendMessage) is its card's, not the main turn's.
     if (e.agentId !== undefined) return next(e)
-    await loadSpend($)
     const [now, cost] = await Promise.all([$.clock.now(), costNow($)])
+    await setCost($, cost)
     await update($, turn, () => ({ ...DEFAULT_TURN, startedAt: now, costAtStart: cost }))
-    await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: true }))
+    await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: true }), { lasts: 'transcript' })
     // A background architect's report reaches the main loop as the text opening this turn. The
     // SubagentHandback tool call (in tool.call) normally carries it first; this is the fallback.
     const back = e.text ? handbackOf(e.text) : null
@@ -442,7 +401,7 @@ export const register: Register = (on, options) => {
         const x = normalize(DEFAULT_MAIN, m)
         isNewModel = x.model !== '' && x.model !== e.model
         return { ...x, model: e.model, effort: String(e.effort ?? x.effort), steps: x.steps + 1 }
-      })
+      }, { lasts: 'transcript' })
       if (isNewModel) await update($, usage, x => forgetCompactRead(normalize(DEFAULT_USAGE, x)))
       // Under the built-in guard session.compact never runs here. A request that finds the context
       // emptied after a response came back follows a compaction: counted as an estimate (afterFillRead).
@@ -472,7 +431,7 @@ export const register: Register = (on, options) => {
       }
       const result = await s.result
       const speed = result.usage ? stepSpeed(sentAt, firstAt) : null
-      if (speed) await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), speed }))
+      if (speed) await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), speed }), { lasts: 'transcript' })
       // Marked here, not at the next request: two compactions can come with one response between them.
       if (result.usage && !hasFill) await update($, usage, x => afterResponse(normalize(DEFAULT_USAGE, x)))
       return result
@@ -523,7 +482,6 @@ export const register: Register = (on, options) => {
         limits: e.rateLimits.map(limitOf),
       }
     })
-    await recordSpend($, costSeen, e.cost?.usd)
     const done = await next(e)
     if (isStale) await readCompactWindow($, e.context.window)
     return done
@@ -554,7 +512,7 @@ export const register: Register = (on, options) => {
         inSubagent: Boolean(callLoop.get(e.tool_use_id)),
         detail: shorten(describeInput(e.tool, e.input), 90),
       }
-      await update($, gate, g => recordCheck(normalizeGate(g), check))
+      await update($, gate, g => recordCheck(normalizeGate(g), check), { lasts: 'transcript' })
       if (verdict.decision === 'deny') await say($, 'gate', `denied by rule · ${check.detail}`, 'error')
     }
     return verdict
@@ -567,12 +525,12 @@ export const register: Register = (on, options) => {
     // Settle this call's pending ask, if it had one; skip the write (and the redraw) otherwise.
     const g0 = await getGate($)
     const isSettled = settleCheck(g0, e.tool_use_id, didRun) !== g0
-    if (isSettled) await update($, gate, g => settleCheck(normalizeGate(g), e.tool_use_id, didRun))
+    if (isSettled) await update($, gate, g => settleCheck(normalizeGate(g), e.tool_use_id, didRun), { lasts: 'transcript' })
     // Every call that ran, or ran and failed, counts on the pulse; a refused one does not.
     if (didRun) {
       try {
         const minute = Math.floor((await $.clock.now()) / 60_000)
-        await update($, pulse, p => beat(listOf<Beat>(p), minute, ran.isError === true))
+        await update($, pulse, p => beat(listOf<Beat>(p), minute, ran.isError === true), { lasts: 'transcript' })
       } catch {
         // The pulse is a view: one missed call is one missed bar.
       }
@@ -687,8 +645,8 @@ export const register: Register = (on, options) => {
         costNow: cost,
         reason: e.reason,
       })
-      await update($, receipt, () => r)
-      await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: false }))
+      await update($, receipt, () => r, { lasts: 'transcript' })
+      await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: false }), { lasts: 'transcript' })
       return done
     }
     if ((await getArchitect($)).ids.includes(id)) {
@@ -744,7 +702,7 @@ export const register: Register = (on, options) => {
     const mode = await read($, windowModeAtom)
     // On a window the mod painted, the panel takes the window's own colours.
     const C = colorsFor(e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
-    const [m, u, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, sp, wt] = await Promise.all([
+    const [m, u, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, wt] = await Promise.all([
       getMain($),
       getUsage($),
       getArchitect($),
@@ -759,13 +717,10 @@ export const register: Register = (on, options) => {
       (monoRead ??= readMono($)),
       getScore($),
       getPulse($),
-      getSpend($),
       read($, waiting),
     ])
     const minuteNow = Math.floor(now / 60_000)
     const pulseLive = pu.some(b => b.at > minuteNow - 30)
-    const spendDays = lastDays(sp, now)
-    const spendTotal = spendDays.reduce((n, d) => n + d.usd, 0)
     const fiveHour = u.limits.find(l => l.kind === 'five_hour')
     const level = levelOf(sc.xp)
     const nextExtra = EXTRAS.find(x => x.level > level.level)
@@ -792,7 +747,7 @@ export const register: Register = (on, options) => {
       receipt: !m.isRunning && !r,
       level: false,
       pulse: !pulseLive,
-      spend: spendTotal < 0.01,
+      spend: u.costUsd === null || u.costUsd < 0.01,
       log: false,
     }
     const panels = cfg.panels.filter(p => !isEmpty[p])
@@ -883,6 +838,8 @@ export const register: Register = (on, options) => {
     const ctxGauge = ctxFill.pct !== null ? gauge(ctxFill.pct, 10) : null
     // The limits sit in the fuel panel when it is shown; the main box keeps them only when it is left out.
     const mainLimits = cfg.panels.includes('fuel') ? [] : u.limits
+    // The cost sits in the spend box when it is shown; the main box keeps it only when that box is left out.
+    const mainCost = cfg.panels.includes('spend') ? null : u.costUsd
     const mainPanel = (w: number) => (
       <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
         <Box justifyContent="space-between">
@@ -931,17 +888,17 @@ export const register: Register = (on, options) => {
               w - 4,
             )
           : null}
-        {u.costUsd !== null || mainLimits.length > 0
+        {mainCost !== null || mainLimits.length > 0
           ? line(
               [
-                u.costUsd !== null ? { spans: [{ text: fmtUsd(u.costUsd), color: C.text }] } : null,
+                mainCost !== null ? { spans: [{ text: fmtUsd(mainCost), color: C.text }] } : null,
                 ...mainLimits.slice(0, 2).map((l, i): Piece => {
                   const lg = gauge(l.pct, 5)
                   // The time to each reset where the line has room for it: both windows fit from 56 columns,
                   // so a wide pane's half column (59 at 120) has them; a window that doesn't fit is left out.
                   const resetIn = w >= 56 ? fmtResetIn(l.resetsAt, now) : ''
                   return {
-                    lead: i > 0 ? 1 : u.costUsd !== null ? 2 : 0,
+                    lead: i > 0 ? 1 : mainCost !== null ? 2 : 0,
                     spans: [
                       { text: `${limitLabel(l.kind)} `, dim: true },
                       { text: lg.on, color: l.pct >= 80 ? C.warn : C.main },
@@ -1193,40 +1150,25 @@ export const register: Register = (on, options) => {
       )
     }
 
-    // ---- spend: what the last seven days cost, by day
-    const spendPanel = (w: number) => {
-      const top = Math.max(...spendDays.map(d => d.usd))
-      return (
-        <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
-          <Box justifyContent="space-between">
-            <Text>
-              <Text color={C.main} bold>
-                SPENT
-              </Text>
-              <Text color={C.dim}>{' last 7 days'}</Text>
+    // ---- spend: this session's cost as the host counts it, and the last turn's when it cost something
+    const spendPanel = (w: number) => (
+      <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
+        <Box justifyContent="space-between">
+          <Text>
+            <Text color={C.main} bold>
+              SPENT
             </Text>
-            <Box flexShrink={0}>
-              <Text color={C.text} bold>
-                {fmtUsd(spendTotal)}
-              </Text>
-            </Box>
-          </Box>
-          <Box flexWrap="wrap" columnGap={2}>
-            {spendDays
-              .filter(d => d.usd > 0)
-              .map(d => (
-                <Box flexShrink={0}>
-                  <Text>
-                    <Text color={C.dim}>{`${d.label} `}</Text>
-                    <Text color={C.main}>{'▰'.repeat(Math.max(1, Math.round((d.usd / top) * 6)))}</Text>
-                    <Text color={C.dim}>{` ${d.usd.toFixed(2)}`}</Text>
-                  </Text>
-                </Box>
-              ))}
+            <Text color={C.dim}>{' this session'}</Text>
+          </Text>
+          <Box flexShrink={0}>
+            <Text color={C.text} bold>
+              {fmtUsd(u.costUsd ?? 0)}
+            </Text>
           </Box>
         </Box>
-      )
-    }
+        {r && r.costDelta !== null ? <Text color={C.dim}>{`last turn ${fmtUsd(r.costDelta)}`}</Text> : null}
+      </Box>
+    )
 
     // ---- waiting: the session waits on the person; a boxed row under the title, or a plain first row in mini
     const waitingDetail = (waitsOn: string) => {
@@ -1450,7 +1392,7 @@ export const register: Register = (on, options) => {
                   ],
                   fill: true,
                 },
-                r.costDelta !== null ? { spans: [{ text: `· +${fmtUsd(r.costDelta)}`, color: C.main }] } : null,
+                r.costDelta !== null && !cfg.panels.includes('spend') ? { spans: [{ text: `· +${fmtUsd(r.costDelta)}`, color: C.main }] } : null,
               ],
               w - 4,
             )
