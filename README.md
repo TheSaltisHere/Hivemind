@@ -126,7 +126,7 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 | Pet | on | Show the pixel pet |
 | Dashboard | on | Show the dashboard, its buttons and the `/hivemind` command |
 | GitHub look | on | Color the window and style the chat like GitHub |
-| Panels | `main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log` | Comma-separated panels in display order: main, fuel, architect, gate, agents, loops, receipt, level, pulse, spend, log. Leave one out to hide it. |
+| Panels | `main,fuel,spend,agents,loops,architect,receipt,pulse,gate,level,log` | Comma-separated panels in display order: main, fuel, spend, agents, loops, architect, receipt, pulse, gate, level, log. Leave one out to hide it. |
 | Open on start | on | Open the pane when a session starts |
 
 Auto, Light and Dark are chosen with the buttons in the dashboard.

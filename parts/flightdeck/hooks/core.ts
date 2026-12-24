@@ -95,7 +95,7 @@ export const normalizeLog = (stored: unknown): LogLine[] =>
 // ---------------------------------------------------------------- config
 
 export type Panel = 'main' | 'fuel' | 'architect' | 'gate' | 'agents' | 'loops' | 'receipt' | 'level' | 'pulse' | 'spend' | 'log'
-const PANELS: readonly Panel[] = ['main', 'fuel', 'architect', 'gate', 'agents', 'loops', 'receipt', 'level', 'pulse', 'spend', 'log']
+const PANELS: readonly Panel[] = ['main', 'fuel', 'spend', 'agents', 'loops', 'architect', 'receipt', 'pulse', 'gate', 'level', 'log']
 
 export type Config = {
   panels: Panel[]
