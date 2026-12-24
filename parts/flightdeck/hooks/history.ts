@@ -4,6 +4,8 @@ import type { EngineInterface } from 'claude-code'
 import type { Beat } from '../../../types'
 
 const CHUNK = 2 * 1024 * 1024
+/** How the result of a call begins that was refused or never ran: it is not on the pulse. A command's own output may hold such words too, further on. */
+const NEVER_RAN = /"(?:content|text)":"(?:<tool_use_error>)?(?:This call has not run|The user doesn't want to proceed|Permission to use )/
 
 /** The requests of the main conversation, by id, and every call that ran, its agents' too, by id. */
 export type Past = {
@@ -24,8 +26,7 @@ export function noteLine(past: Past, line: string, isMain: boolean): void {
   if (request !== undefined) past.requests.add(request)
   if (!line.includes('"type":"tool_result"')) return
   const isError = line.includes('"is_error":true')
-  // A refused call, or one that never ran, is not on the pulse.
-  if (isError && /This call has not run|doesn't want to proceed|has been denied/.test(line)) return
+  if (isError && NEVER_RAN.test(line)) return
   // A web search's result holds the id of the search inside it as well (`srvtoolu_`), which is no call of its own.
   for (const [, id] of line.matchAll(/"tool_use_id":"(?!srvtoolu_)([^"]+)"/g)) {
     if (id !== undefined && !past.calls.has(id)) past.calls.set(id, { at: Math.floor(at / 60_000), calls: 1, errors: isError ? 1 : 0 })
@@ -43,12 +44,12 @@ async function readFile($: EngineInterface, path: string, note: (line: string) =
   note(rest)
 }
 
-/** The agents' files of a folder and of those within it: a workflow keeps its own in one of them. */
+/** The agents' files of a folder and of those within it: a workflow keeps its own in one of them. One that cannot be read is left out. */
 async function readAgents($: EngineInterface, folder: string, past: Past): Promise<void> {
   for (const entry of await $.fs.list(folder).catch(() => [])) {
     const path = `${folder}/${entry.name}`
     if (entry.kind === 'dir') await readAgents($, path, past)
-    else if (/^agent-.*\.jsonl$/.test(entry.name)) await readFile($, path, line => noteLine(past, line, false))
+    else if (/^agent-.*\.jsonl$/.test(entry.name)) await readFile($, path, line => noteLine(past, line, false)).catch(() => undefined)
   }
 }
 

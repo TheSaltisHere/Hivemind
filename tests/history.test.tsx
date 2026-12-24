@@ -28,6 +28,10 @@ test('noteLine counts each request and call once, and skips what is refused or o
     result('t2', T0 + MIN, true, 'boom'),
     result('t3', T0 + MIN, true, '<tool_use_error>This call has not run, because the user said no</tool_use_error>'),
     result('t1', T0 + MIN),
+    result('t5', T0 + MIN, true, 'The user doesn\'t want to proceed with this tool use.'),
+    result('t6', T0 + MIN, true, 'Permission to use Bash with command ls has been denied.'),
+    // This one ran: the words are its own output.
+    result('t7', T0 + MIN, true, 'Exit code 1\nremote: Permission to a/b.git has been denied'),
     // A web search: its own id is inside its result.
     row({ type: 'user', timestamp: iso(T0), message: { content: [{ tool_use_id: 't4', type: 'tool_result', content: 'ok' }] }, toolUseResult: { results: [{ tool_use_id: 'srvtoolu_1', content: [] }] } }),
     row({ type: 'assistant', requestId: 'req_9', isSidechain: false, timestamp: iso(T0), message: { role: 'assistant', content: [{ type: 'text', text: '"requestId":"fake" "type":"tool_result" "tool_use_id":"fake"' }] } }),
@@ -36,7 +40,7 @@ test('noteLine counts each request and call once, and skips what is refused or o
   ]
   for (const line of lines) noteLine(past, line, true)
   expect([...past.requests]).toEqual(['req_1', 'req_9'])
-  expect([...past.calls.keys()].sort()).toEqual(['t1', 't2', 't4'])
+  expect([...past.calls.keys()].sort()).toEqual(['t1', 't2', 't4', 't7'])
   expect(past.calls.get('t2')).toEqual({ at: Math.floor((T0 + MIN) / MIN), calls: 1, errors: 1 })
 })
 
@@ -252,9 +256,10 @@ test('a reset by command while the file is read leaves the counts at zero', asyn
 })
 
 test('a call of the start minute that is made while the file is read is counted once, and a row after the start is not', async ($, on) => {
-  const made = await started($, on, { main: { ...DEFAULT_MAIN }, pulse: [] }, { slow: true, late: true })
+  const made = await started($, on, { main: { ...DEFAULT_MAIN }, pulse: [{ at: minuteNow, calls: 2, errors: 1 }] }, { slow: true, late: true })
   await until(made, () => made.reads.held.length === 1)
-  made.poke('pulse', [{ at: minuteNow, calls: 1, errors: 0 }])
+  // Two were counted before the read began, and are the file's to tell: the third is new.
+  made.poke('pulse', [{ at: minuteNow, calls: 3, errors: 1 }])
   await settle(made)
   const pulse = listOf<Beat>(made.state.get('pulse'))
   expect(pulse.find(b => b.at === minuteNow)?.calls).toBe(1)
