@@ -451,6 +451,16 @@ export const settleCheck = (g: Gate, id: string, didRun: boolean): Gate => {
   }
 }
 
+/** A gate kept from before, coming back: a question still open is refused, since nobody can answer it now. The total stays. */
+export const keptGate = (stored: unknown): Gate => {
+  let g = normalizeGate(stored)
+  for (const c of g.recent) if (c.verdict === 'ask') g = settleCheck(g, c.id, false)
+  return g
+}
+
+/** A main kept from before, coming back: no turn is running after a restart or resume, and its steps are kept. */
+export const keptMain = (stored: unknown): Main => ({ ...normalize(DEFAULT_MAIN, stored), isRunning: false, speed: null })
+
 export const gateSummary = (g: Gate) => {
   const all = (['file', 'shell', 'other'] as const).reduce(
     (s, k) => ({
