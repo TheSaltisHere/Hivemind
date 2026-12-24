@@ -1,5 +1,8 @@
-import { BREAKS } from '../parts/pet/hooks/pet'
-import { BRICK, CLAY, GRID_H, GRID_W } from '../parts/pet/hooks/pixels'
+import type { PetProps } from '../types'
+import { BREAKS, step } from '../parts/pet/hooks/pet'
+import type { State } from '../parts/pet/hooks/pet'
+import { BRICK, CLAY, GRID_H, GRID_W, TICK_MS } from '../parts/pet/hooks/pixels'
+import type { Pose } from '../parts/pet/hooks/pixels'
 import { POSES } from '../parts/pet/hooks/poses'
 import { sprite } from '../parts/pet/hooks/sprite'
 import { workOf } from '../parts/pet/hooks/work'
@@ -51,19 +54,21 @@ test('a scene stays up long enough to see, then the newest one follows', async (
   await ui.unmount()
 })
 
-test('there are forty-five scenes, and idle it shows them all but the ones that would mislead', () => {
+test('there are forty-five scenes, and idle it takes only the four breaks', () => {
   const OTHER = ['idle', 'asleep', 'hop', 'love', 'backflip', 'magic', 'wave', 'dance', 'dizzy', 'grumpy']
   const scenes = Object.keys(POSES).filter(pose => !OTHER.includes(pose))
   expect(scenes).toHaveLength(45)
-  // A question, a result or an alarm shows only when there is one.
-  expect(scenes.filter(pose => !(BREAKS as string[]).includes(pose)).sort()).toEqual(['asking', 'cheering', 'commit', 'deleting', 'finished', 'merged', 'packing', 'refused', 'rocket', 'stuck', 'trophy', 'untangling', 'worried'])
+  expect([...BREAKS].sort()).toEqual(['coffee', 'football', 'guitar', 'nightowl'])
+  // Every other scene is a work scene or one that shows only when there is one: a question, a result or an alarm.
+  const rare = ['asking', 'cheering', 'commit', 'deleting', 'finished', 'merged', 'packing', 'refused', 'rocket', 'stuck', 'trophy', 'untangling', 'worried']
+  expect(rare.every(pose => scenes.includes(pose) && !(BREAKS as string[]).includes(pose))).toBe(true)
+  expect(scenes.filter(pose => !(BREAKS as string[]).includes(pose))).toHaveLength(41)
   expect(new Set(BREAKS).size).toBe(BREAKS.length)
 })
 
 // A color that only one break shows, for telling the order.
 const MARKS: [string, string][] = [
-  ['coffee', '#1a7f45'], ['owl', '#94694a'], ['rocker', '#ff8ac4'], ['paper', '#f2e36b'], ['reader', '#1158c7'],
-  ['surfer', '#db61a2'], ['captain', '#1b2a4a'],
+  ['coffee', '#1a7f45'], ['owl', '#94694a'], ['rocker', '#ff8ac4'], ['number ten', '#0b3d91'],
 ]
 
 test('idle, the breaks come in another order each time, every one once, with calm between', async $ => {
@@ -87,7 +92,7 @@ test('idle, the breaks come in another order each time, every one once, with cal
     orders.add(order.join())
     await ui.unmount()
   }
-  // Six shuffles of seven marked breaks all alike would be one chance in 5040 to the fifth.
+  // Six shuffles of four breaks all alike would be one chance in 24 to the fifth.
   expect(orders.size > 1).toBe(true)
 })
 
@@ -156,4 +161,102 @@ test('minting: each chain block drops one slot a tick, and meets its next place 
   // At tick 39 the purple block is below the stage, so it is not drawn; the other two are.
   expect(before).toHaveLength(2)
   expect(matched).toBe(2)
+})
+
+// Stepped by hand, a tick at a time, with no window or pointer in the way.
+const START: State = {
+  pose: 'idle',
+  tick: 0,
+  seenEnd: 0,
+  seenDoing: 0,
+  seenWon: 0,
+  quiet: 0,
+  deck: [],
+  break: -1,
+  sincePoke: 99,
+  pokesInRow: 0,
+  pokes: 0,
+  gaze: 0,
+}
+const quietProps = (over: object = {}) =>
+  ({
+    isWorking: false,
+    helpers: [] as PetProps['helpers'],
+    ended: { count: 0, isGood: true },
+    doing: { count: 0, work: 'thinking', isOver: true },
+    won: { count: 0, win: 'trophy' },
+    ...over,
+  }) as PetProps
+const stepsOf = (state: State, now: PetProps, ticks: number) => {
+  const seen: Pose[] = []
+  let last = state
+  for (let i = 0; i < ticks; i += 1) {
+    last = step(last, now)
+    seen.push(last.pose)
+  }
+  return { seen, last }
+}
+const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
+const BREAK_POSES = ['coffee', 'football', 'guitar', 'nightowl']
+const AGENT = { id: 'a1', work: 'reading', count: 1, isOver: false } as PetProps['helpers'][number]
+
+test('ten minutes idle: only breaks, then the nap; each break twice before it, and no work scene', () => {
+  const { seen } = stepsOf(START, quietProps(), seconds(600))
+  // The pose at each change, so each time a break comes is one entry.
+  const changes = seen.filter((pose, i) => i === 0 || pose !== seen[i - 1])
+  expect([...new Set(changes)].every(pose => ['idle', 'asleep', ...BREAK_POSES].includes(pose))).toBe(true)
+
+  const nap = changes.indexOf('asleep')
+  expect(nap > 0).toBe(true)
+  expect(seen.indexOf('asleep') + 1).toBe(seconds(135))
+  for (const pose of BREAK_POSES) {
+    expect([pose, changes.slice(0, nap).filter(p => p === pose).length]).toEqual([pose, 2])
+  }
+})
+
+test('agents at work with no turn: after the cheer only delegating; once all are done, idle, then breaks 15 s later', () => {
+  const ended = { count: 1, isGood: true }
+  const reading = quietProps({ isWorking: true, doing: { count: 1, work: 'reading', isOver: false } })
+  const started = stepsOf(START, reading, 30).last
+  const directing = quietProps({ ended, helpers: [AGENT] })
+
+  const { seen, last } = stepsOf(started, directing, seconds(300))
+  expect([...new Set(seen.slice(seconds(3)))]).toEqual(['delegating'])
+  expect(seen[0]).toBe('cheering')
+
+  // Every agent is done: the pet is idle at once, and the first break comes after 15 s of rest.
+  const done = quietProps({ ended, helpers: [{ ...AGENT, end: 'good' }] })
+  const rested = stepsOf(last, done, seconds(15))
+  expect(rested.seen.slice(0, -1).every(pose => pose === 'idle')).toBe(true)
+  expect(BREAK_POSES).toContain(rested.seen[rested.seen.length - 1])
+})
+
+test('a click while agents work: a trick, then delegating again', () => {
+  const directing = quietProps({ helpers: [AGENT] })
+  const delegating = stepsOf(START, directing, 30).last
+  expect(delegating.pose).toBe('delegating')
+
+  const clicked = step(delegating, directing, true)
+  expect(clicked.pose).toBe('hop')
+  expect(stepsOf(clicked, directing, 10).last.pose).toBe('hop')
+  expect(stepsOf(clicked, directing, 30).last.pose).toBe('delegating')
+})
+
+test('a command that runs for a minute stays running', () => {
+  const running = quietProps({ isWorking: true, doing: { count: 1, work: 'running', isOver: false } })
+  const { seen } = stepsOf(START, running, seconds(60))
+  expect(seen.length).toBe(seconds(60))
+  expect([...new Set(seen)]).toEqual(['running'])
+})
+
+test('each idle stretch starts with a fresh order: a deck saved from before does no harm', () => {
+  for (const saved of [{ deck: [0], break: 1 }, { deck: [20, 31, 7], break: 33 }]) {
+    const { seen } = stepsOf({ ...START, ...saved }, quietProps(), seconds(600))
+    const changes = seen.filter((pose, i) => i === 0 || pose !== seen[i - 1])
+    const nap = changes.indexOf('asleep')
+    expect(nap > 0).toBe(true)
+    for (const pose of BREAK_POSES) {
+      expect([JSON.stringify(saved), pose, changes.slice(0, nap).filter(p => p === pose).length]).toEqual([JSON.stringify(saved), pose, 2])
+    }
+  }
 })
