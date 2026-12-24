@@ -40,7 +40,15 @@ export function shellOutputOf(output: unknown): ShellOutput | null {
   }
 }
 
-type Line = { text: string; isErr: boolean } | { fold: number }
+export type Folded<T> = T | { fold: number }
+
+// The first `head` and last `tail` lines with a count of the rest between them. A single
+// hidden line is shown instead: its fold row would take the same room.
+export function foldLines<T>(lines: readonly T[], head: number, tail: number): Folded<T>[] {
+  const hidden = lines.length - head - tail
+
+  return hidden <= 1 ? [...lines] : [...lines.slice(0, head), { fold: hidden }, ...lines.slice(lines.length - tail)]
+}
 
 // A stream's lines, escape codes stripped and trailing blank lines dropped. A carriage return
 // that is not part of a line end starts the line over, so the line keeps what follows the
@@ -61,12 +69,8 @@ export function streamLines(text: string, isErr: boolean): { text: string; isErr
   return lines.every(line => line.trim() === '') ? [] : lines.slice(0, end).map(line => ({ text: line, isErr }))
 }
 
-export function outputLines(output: ShellOutput): Line[] {
-  const kept = [...streamLines(output.stdout, false), ...streamLines(output.stderr, true)]
-
-  return kept.length <= HEAD + TAIL + 1
-    ? kept
-    : [...kept.slice(0, HEAD), { fold: kept.length - HEAD - TAIL }, ...kept.slice(kept.length - TAIL)]
+export function outputLines(output: ShellOutput): Folded<{ text: string; isErr: boolean }>[] {
+  return foldLines([...streamLines(output.stdout, false), ...streamLines(output.stderr, true)], HEAD, TAIL)
 }
 
 // `hasControl` leaves the header's right corner free for a Copy button laid over it.

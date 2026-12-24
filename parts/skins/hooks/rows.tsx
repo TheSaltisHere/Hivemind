@@ -10,7 +10,6 @@ import { splitBlocks } from './blocks'
 import { parseMermaid } from './mermaid'
 import type { Chart } from './mermaid'
 import { blockRows } from './prose'
-import { MAX_MARKDOWN } from './reply'
 import { colourOf } from './skin'
 import type { Icons, Kind, Skin } from './skin'
 import { spinnerColor, spinnerIcon, toolIcon } from './icons'
@@ -287,40 +286,19 @@ export function desktopSpinnerRow(look: Look, Svg: SvgElement, mode: SpinnerMode
   )
 }
 
-// Markdown reads a prompt's marks as formatting, so each ASCII mark is escaped to show as
-// typed and each line break becomes a hard break. Leading spaces become no-break spaces,
-// which indent the same without turning the line into a code block. Brackets and
-// parentheses are character references instead: escaped, `\(` and `\[` open math in the
-// desktop app's Markdown, whether or not `/skin math` is on.
-const REFERENCES: Readonly<Record<string, string>> = { '(': '&#40;', ')': '&#41;', '[': '&#91;', ']': '&#93;' }
-
-export const literal = (text: string): string =>
-  text
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map(line => line.replace(/[!-\/:-@\[-`{-~]/g, mark => REFERENCES[mark] ?? `\\${mark}`).replace(/^ +/, spaces => ' '.repeat(spaces.length)))
-    .join('  \n')
-
 // Your message in a rounded outline sized to what you typed, so it stands apart from
 // replies without taking the full width. Images it carried follow below it, drawn by
 // Claude Code. `/skin prompt right` puts it on the right, where the desktop app draws it,
 // and `/skin prompt plain` drops the outline for the skin's prompt marker.
-// On the desktop app the text is the app's own Markdown, which can be selected and copied;
-// a prompt too long for one Markdown block keeps the Text.
 export function promptRow(look: Look, text: string, images?: ReturnType<Ui['Text']>) {
-  const { Box, Markdown, Text } = look.ui
-  const markdown = look.surface === 'terminal' ? null : literal(text)
+  const { Box, Text } = look.ui
   const plain = look.prefs.prompt === 'plain'
 
   return (
     <Box flexDirection="column" alignItems={look.prefs.prompt === 'right' ? 'flex-end' : 'flex-start'} marginY={1}>
       <Box {...(plain ? {} : { borderStyle: 'round' as const, borderColor: colourOf(look.skin.palette, 'border'), paddingX: 1 })} flexShrink={1}>
         {plain ? <Text color={look.skin.palette.user}>{`${look.icons.prompt} `}</Text> : ''}
-        {markdown === null || markdown.length > MAX_MARKDOWN ? (
-          <Text color={look.skin.palette.fg}>{text}</Text>
-        ) : (
-          <Markdown text={markdown} />
-        )}
+        <Text color={look.skin.palette.fg}>{text}</Text>
       </Box>
       {images ?? ''}
     </Box>
@@ -469,8 +447,10 @@ function mathRows(look: Look, tex: string, maxWidth: number, key: string) {
 // A table as markdown again, for the clipboard.
 export const tableMarkdown = (table: Table): string => {
   const [header = table.header, ...rows] = table.source ?? [table.header, ...table.rows]
+  // The separator keeps each column's alignment as written.
+  const rule = header.map((_, col) => (table.align[col] === 'right' ? '--:' : table.align[col] === 'center' ? ':-:' : '---'))
 
-  return [header, header.map(() => '---'), ...rows]
+  return [header, rule, ...rows]
     .map(cells => `| ${cells.map(cell => cell.replace(/\|/g, '\\|')).join(' | ')} |`)
     .join('\n')
 }
