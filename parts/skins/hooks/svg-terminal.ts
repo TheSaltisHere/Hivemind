@@ -19,7 +19,7 @@ const TITLE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g
 const CHARSET = /\u001b[()][0-9A-Za-z]/g
 // Every other control character a card cannot draw. Tab, newline and carriage return stay: the
 // lines are split on the last two, and tabs become spaces.
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g
 
 
 export type ShellOutput = { stdout: string; stderr: string; interrupted: boolean; timedOutAfterMs?: number; returnCodeInterpretation?: string }

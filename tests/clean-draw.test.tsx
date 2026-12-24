@@ -149,6 +149,7 @@ test('a line of 100,000 combining marks is cut, not drawn whole', () => {
 test('terminal output keeps no control character but tab and newline, and no sequence survives', () => {
   expect(streamLines('a\u001b\u001b[31m[0mb', false)[0]?.text).toBe('a[0mb')
   expect(streamLines('a\u0007\u0008\u007fb\tc', false)[0]?.text).toBe('ab  c')
+  expect(streamLines('a\u009b\u009db', false)[0]?.text).toBe('ab')
   expect(streamLines('x\u001by', false)[0]?.text).toBe('xy')
 })
 
