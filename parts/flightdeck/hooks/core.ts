@@ -93,8 +93,8 @@ export const normalizeLog = (stored: unknown): LogLine[] =>
 
 // ---------------------------------------------------------------- config
 
-export type Panel = 'main' | 'architect' | 'gate' | 'agents' | 'loops' | 'receipt' | 'log'
-const PANELS: readonly Panel[] = ['main', 'architect', 'gate', 'agents', 'loops', 'receipt', 'log']
+export type Panel = 'main' | 'fuel' | 'architect' | 'gate' | 'agents' | 'loops' | 'receipt' | 'level' | 'pulse' | 'spend' | 'log'
+const PANELS: readonly Panel[] = ['main', 'fuel', 'architect', 'gate', 'agents', 'loops', 'receipt', 'level', 'pulse', 'spend', 'log']
 
 export type Config = {
   architect: RegExp
