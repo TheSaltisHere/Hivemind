@@ -174,6 +174,8 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 ## Build on it
 
+To send in a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 | Part | What is in it |
 | --- | --- |
 | `parts/pet/hooks/work.ts` | which command, tool or sentence brings which scene |
