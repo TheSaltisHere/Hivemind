@@ -3,7 +3,8 @@
 
 export type Align = 'left' | 'right' | 'center'
 
-export type Table = { kind: 'table'; header: string[]; align: Align[]; rows: string[][] }
+// `source` holds the header and rows as written, for the copy; a table without it copies its cells.
+export type Table = { kind: 'table'; header: string[]; align: Align[]; rows: string[][]; source?: string[][] }
 
 // `raw` is the fence as written, for the surfaces that keep Claude Code's own drawing.
 export type Code = { kind: 'code'; lang: string; code: string; raw: string }
@@ -95,11 +96,23 @@ export function hardBreaks(markdown: string): string {
 // Longer than this a cell stays as written: the patterns below look ahead from every mark.
 const MAX_CELL = 2000
 
+// A `[label](url)` link as the reader sees it: its label, the address left out.
+export const linkLabels = (text: string): string => text.replace(/\[([^\]]*)\]\([^)\s]*\)/g, '$1')
+
 // A cell as the reader sees it. Text in a code span keeps every character as written, the
 // ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
 // is a bar, as the table's own escape means.
+// A cell as written: `\|` is a bar.
+const sourceCell = (cell: string): string => cell.replace(/\\\|/g, '|').trim()
+
+// A link shows its label; strike and italic marks go where they hug a word, so `2 * 3 * 4` stays.
+const marksOff = (text: string): string =>
+  linkLabels(text)
+    .replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '$1')
+    .replace(/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?!\*)/g, '$1')
+
 export function plainText(cell: string): string {
-  const text = cell.replace(/\\\|/g, '|').trim()
+  const text = sourceCell(cell)
 
   if (text.length > MAX_CELL) {
     return text
@@ -109,7 +122,7 @@ export function plainText(cell: string): string {
   // A span's stars become \x01 so the bold pairs, which may wrap the span, leave them alone.
   return text
     .split(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/)
-    .map((part, i) => (i % 3 === 0 ? part : i % 3 === 1 ? '' : part.replace(/\*/g, '\x01')))
+    .map((part, i) => (i % 3 === 0 ? marksOff(part) : i % 3 === 1 ? '' : part.replace(/\*/g, '\x01')))
     .join('')
     .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
     .replace(/\x01/g, '*')
@@ -215,15 +228,17 @@ export function splitReply(markdown: string, options: SplitOptions = SPLIT_ALL):
     flush()
 
     const rows: string[][] = []
+    const source: string[][] = [rawCells(line).map(sourceCell)]
     i += 2
 
     while (i < lines.length && (lines[i] ?? '').includes('|') && (lines[i] ?? '').trim() !== '') {
       rows.push(fit(cellsOf(lines[i] ?? ''), header.length))
+      source.push(fit(rawCells(lines[i] ?? '').map(sourceCell), header.length))
       i++
     }
 
     i--
-    segments.push({ kind: 'table', header, align: cellsOf(next).map(alignOf), rows })
+    segments.push({ kind: 'table', header, align: cellsOf(next).map(alignOf), rows, source })
   }
 
   flush()

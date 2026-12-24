@@ -1,4 +1,5 @@
 import type { Palette } from './skin'
+import { newFileLines } from './format'
 import { altText, escape, fitText, MONO, pill, riseDelay, staggerEnd, staggerStep, strokeIcon, svgCard } from './svg-kit'
 
 // An edit as a card: the file, how many lines it added and removed, and the changed
@@ -61,7 +62,7 @@ export function hunksOf(output: unknown): DiffInput | null {
   }
 
   if (isNewFile && typeof record.content === 'string') {
-    return { path, hunks: [{ oldStart: 0, newStart: 1, lines: record.content.split('\n').map(line => `+${line}`) }], isNewFile }
+    return { path, hunks: [{ oldStart: 0, newStart: 1, lines: newFileLines(record.content).map(line => `+${line}`) }], isNewFile }
   }
 
   return null

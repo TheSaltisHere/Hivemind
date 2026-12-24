@@ -427,6 +427,7 @@ async function load($: EngineInterface): Promise<void> {
   const folders = parseFolders(await $.store.get('folders'), names)
   const folder = await $.session.cwd()
   sessionCwd = folder
+  loadedFolder = folder
   const prefs = prefsFor(folder, folders, parsePrefs(await $.store.get('prefs'), names))
 
   await update($, customAtom, () => custom)
@@ -444,6 +445,8 @@ async function load($: EngineInterface): Promise<void> {
 // appended rows catch the change instead. No await between the check and the write, so a burst of
 // appends loads once.
 let loadedFor: string | undefined
+// The folder the prefs were loaded for: a worktree can move the session before a save or a pin.
+let loadedFolder: string | undefined
 
 // Undefined where nothing answers for the session's id (a test's engine): then there is nothing to compare.
 const sessionId = ($: EngineInterface): Promise<string | undefined> => $.session.id().catch(() => undefined)
@@ -510,12 +513,12 @@ async function savePrefs($: EngineInterface, prefs: Prefs): Promise<void> {
 
   const names = skinNames(await read($, customAtom))
   const folders = parseFolders(await $.store.get('folders'), names)
-  await $.store.set('folders', withFolder(folders, await $.session.cwd(), prefs))
+  await $.store.set('folders', withFolder(folders, loadedFolder ?? (await $.session.cwd()), prefs))
 }
 
 // /skin pin, unpin and share: this folder's own look, or the default.
 async function runFolderCommand($: EngineInterface, word: string): Promise<string> {
-  const folder = await $.session.cwd()
+  const folder = loadedFolder ?? (await $.session.cwd())
   const custom = await read($, customAtom)
   const names = skinNames(custom)
   const folders = parseFolders(await $.store.get('folders'), names)
@@ -878,7 +881,10 @@ export const register: Register = on => {
       return { deny: outcome.text }
     }
 
-    await commit($, outcome.state, before.custom)
+    // Only a change is saved: a read (`show`) must not write this session's prefs over another's.
+    if (JSON.stringify(outcome.state) !== JSON.stringify(before)) {
+      await commit($, outcome.state, before.custom)
+    }
 
     return { result: outcome.text }
   })

@@ -467,10 +467,13 @@ function mathRows(look: Look, tex: string, maxWidth: number, key: string) {
 }
 
 // A table as markdown again, for the clipboard.
-export const tableMarkdown = (table: Table): string =>
-  [table.header, table.header.map(() => '---'), ...table.rows]
+export const tableMarkdown = (table: Table): string => {
+  const [header = table.header, ...rows] = table.source ?? [table.header, ...table.rows]
+
+  return [header, header.map(() => '---'), ...rows]
     .map(cells => `| ${cells.map(cell => cell.replace(/\|/g, '\\|')).join(' | ')} |`)
     .join('\n')
+}
 
 // A frame with a label and a control on its top border. They are laid over it from a plain
 // Box around the frame, not from inside it: inside a bordered Box, Windows Terminal drew the
