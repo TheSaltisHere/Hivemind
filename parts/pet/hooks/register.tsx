@@ -19,7 +19,8 @@ const LOOK_UP_TO = 4000
 const LOOK_EVERY = 80
 const MANY_FAILURES = 2 // test runs in a row; the one that then passes is worth a goal
 const STUCK_AFTER = 3 // failed runs of one kind in a row
-const RUNS: Partial<Record<Work, string>> = { testing: 'The tests', building: 'The build', training: 'The training run', evaluating: 'The evaluation' }
+// The kinds of run the red flag counts: three failures of one of them in a row raise it.
+const RUNS: ReadonlySet<Work> = new Set<Work>(['testing', 'building', 'training', 'evaluating'])
 const WIDEST = 130 // columns of the message box the pet uses
 
 /** No call runs any more, whatever was heard of the last one: a question's sign must not stay up. */
@@ -27,10 +28,9 @@ async function settle($: EngineInterface): Promise<void> {
   await update($, doing, last => (last.isOver ? last : { ...last, isOver: true })).catch(() => undefined)
 }
 
-/** Takes the red flag down: the count of stuck runs stays, and the alert is withdrawn. */
+/** Takes the red flag down: the count of stuck runs stays. */
 async function lower($: EngineInterface): Promise<void> {
   await update($, stuck, last => (last.isOn ? { ...last, isOn: false } : last)).catch(() => undefined)
-  await $.ui.cancelNotify('stuck').catch(() => undefined)
 }
 
 /** Changes the crew only when the change alters it: an unchanged crew is not written again. Nothing here may throw. */
@@ -123,15 +123,14 @@ const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null
 /** An agent that waits, for an approval or for one of its own, is still at work. */
 const isAtWork = ({ status }: { status: string }) => ['running', 'waiting', 'pending'].includes(status)
 
-export const register: Register = (on, options) => {
+export const register: Register = on => {
   let isBroken = false // the last run failed, and nothing has passed since
   let failures = 0 // test runs failed since the last that passed
   const conflicts = new Map<string, number>() // open merge conflicts, by agent: for how many turns more; '' for the main session
   const track: Track = { calls: 0, shown: 0, running: new Map(), agentCalls: new Map() } // several can run at a time; it acts out the newest
   const failing = new Map<Work, number>() // failed runs in a row, by kind of run
   let stuckOn: Work | undefined // the kind of run the red flag is for
-  let isTold = false // one notification a turn
-  let isDesktop = false // the only place the pet is drawn
+  let isRaised = false // the red flag goes up once a turn
 
   // The pet only watches: every call goes on exactly as it came.
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
@@ -166,9 +165,8 @@ export const register: Register = (on, options) => {
         conflicts.set('', conflictAfter(command, ran, conflicts.get('') ?? 0))
         isBroken = isBrokenAfter(work, ran, isBroken)
         failures += work === 'testing' && isBrokenAfter(work, ran, false) ? 1 : 0
-        const run = RUNS[work]
 
-        if (run !== undefined && !next.signal.aborted && !isCutShort(ran)) {
+        if (RUNS.has(work) && !next.signal.aborted && !isCutShort(ran)) {
           const hasFailed = isBrokenAfter(work, ran, false)
           const hasPassed = !isBrokenAfter(work, ran, true)
 
@@ -176,17 +174,10 @@ export const register: Register = (on, options) => {
             const count = (failing.get(work) ?? 0) + 1
             failing.set(work, count)
 
-            if (count >= STUCK_AFTER && stuckOn === undefined && !isTold) {
+            if (count >= STUCK_AFTER && stuckOn === undefined && !isRaised) {
               stuckOn = work
-              isTold = true
+              isRaised = true
               await update($, stuck, last => ({ count: last.count + 1, isOn: true })).catch(() => undefined)
-
-              // Sent without a wait: the tool's result must not wait for the notice.
-              if (isDesktop && options.stuckAlert !== false) {
-                void $.ui
-                  .notify(`${run} failed ${STUCK_AFTER} times in a row.`, { title: 'Claude may be stuck', key: 'stuck', delayMs: 1000, untilBack: true })
-                  .catch(() => undefined)
-              }
             }
           } else if (hasPassed) {
             failing.delete(work)
@@ -278,7 +269,7 @@ export const register: Register = (on, options) => {
       // A turn nobody typed goes on with the same task: its failures still count.
       if (e.text !== '') {
         failing.clear()
-        isTold = false
+        isRaised = false
         const isUp = (await read($, stuck).catch(() => undefined))?.isOn === true
 
         if (stuckOn !== undefined || isUp) {
@@ -348,7 +339,6 @@ export const register: Register = (on, options) => {
       return next(e)
     }
 
-    isDesktop = true
     const { Box, Client } = $.ui.resolve(e)
     const isAsking = await read($, needsYou)
     const last = await read($, doing)
