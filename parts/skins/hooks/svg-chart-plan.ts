@@ -177,11 +177,6 @@ const CHIP_GAP = 8
 
 export function timelineBody(chart: Timeline, palette: Palette, width: number): Body | null {
   const periods = chart.periods
-
-  if (periods.length === 0) {
-    return null
-  }
-
   const labelW = Math.min(160, Math.max(...periods.map(period => measure(period.label, false, 13) + 4)))
   const rail = PAD + labelW + 18
   const chipsX = rail + 20
@@ -271,7 +266,7 @@ export function journeyBody(chart: Journey, palette: Palette, width: number): Bo
   const x1 = width - PAD
   const band = (x1 - x0) / Math.max(1, steps.length)
 
-  if (steps.length === 0 || band < 44) {
+  if (band < 44) {
     return null
   }
 
@@ -372,11 +367,6 @@ const prioritySlot = (priority: string): 'err' | 'warn' | 'ok' | 'muted' => {
 
 export function kanbanBody(chart: Kanban, palette: Palette, width: number): Body | null {
   const columns = chart.columns
-
-  if (columns.length === 0) {
-    return null
-  }
-
   const avail = width - PAD * 2
   const across = Math.max(1, Math.min(columns.length, Math.floor((avail + PANEL_GAP) / (PANEL_MIN + PANEL_GAP))))
   const panelW = (avail - PANEL_GAP * (across - 1)) / across

@@ -1,7 +1,7 @@
-import { placeParts } from './mermaid-system'
+import { placeParts, STEP } from './mermaid-system'
 import type { ArchGroup, ArchIcon, ArchService, Architecture, Block, BoxPart, BoxShape, C4, Link, Metrics, Part, Placed, Side } from './mermaid-system'
 import type { Palette } from './skin'
-import { HEADER_H, PAD, seriesColor, text, wrapText } from './svg-chart-kit'
+import { HEADER_H, markerDefs, PAD, seriesColor, strokeOf, text, wrapText } from './svg-chart-kit'
 import type { Body } from './svg-chart-kit'
 import { escape, fitText, measure, riseDelay, strokeIcon } from './svg-kit'
 
@@ -185,12 +185,6 @@ function frameSvg(placed: Placed, isDashed: boolean, palette: Palette): string {
   return `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="10" fill="${palette.fg}" fill-opacity="${depth === 0 ? '.03' : '.04'}" stroke="${palette.muted}" stroke-opacity=".5"${isDashed ? ' stroke-dasharray="6 4"' : ''}/>${label}`
 }
 
-const markerDefs = (id: string, palette: Palette): string =>
-  `<defs><marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z" fill="${palette.muted}"/></marker></defs>`
-
-const strokeOf = (line: Link['line'], palette: Palette): string =>
-  `stroke="${palette.muted}" stroke-opacity=".85" fill="none" stroke-width="${line === 'thick' ? 2.2 : 1.3}"${line === 'dotted' ? ' stroke-dasharray="4 4"' : ''}`
-
 // Where a line from a box's centre towards (dx, dy) crosses its outline: the drawn circle
 // or diamond where the box is one, its rectangle otherwise.
 function edgeOf(placed: Placed, dx: number, dy: number, margin: number): { x: number; y: number } {
@@ -361,14 +355,12 @@ const ICONS: Readonly<Record<ArchIcon, string>> = {
   generic: '<path d="M12 3l8 4.5-8 4.5-8-4.5zM4 7.5v9L12 21l8-4.5v-9M12 12v9"/>',
 }
 
-const SIDE_STEP: Readonly<Record<Side, readonly [number, number]>> = { T: [0, -1], B: [0, 1], L: [-1, 0], R: [1, 0] }
-
 type Point = { x: number; y: number }
 
 // Out of each side a short way, then across with at most two turns.
 function routeOf(start: Point, from: Side, end: Point, to: Side): Point[] {
-  const [fx, fy] = SIDE_STEP[from]
-  const [tx, ty] = SIDE_STEP[to]
+  const [fx, fy] = STEP[from]
+  const [tx, ty] = STEP[to]
   const out = { x: start.x + fx * STUB, y: start.y + fy * STUB }
   const into = { x: end.x + tx * STUB, y: end.y + ty * STUB }
   const isFlat = (side: Side) => side === 'L' || side === 'R'

@@ -26,7 +26,7 @@ const ROW_RISE_MS = 500
 const RULE_DELAY_MS = 50
 const RULE_MS = 800
 
-export type SvgTable = { source: string; width: number; height: number; alt: string; entranceMs: number }
+export type SvgTable = { source: string; alt: string; entranceMs: number }
 
 type CellKind = 'text' | 'code' | 'number' | 'colour' | 'diff'
 
@@ -240,8 +240,6 @@ export function tableSvg(table: Table, palette: Palette, width: number, hasContr
 
   return {
     source: svgCard(cardWidth, height, palette, style, body),
-    width: cardWidth,
-    height,
     alt: altText([table.header.join(' | '), ...table.rows.map(row => row.join(' | '))].join('\n')),
     entranceMs: Math.max(staggerEnd(table.rows.length, step, ROW_START_MS, ROW_RISE_MS), RULE_DELAY_MS + RULE_MS),
   }

@@ -1,5 +1,5 @@
 import { formatValue } from './mermaid'
-import type { Commit, GitGraph, MindNode, Mindmap, Quadrant, Radar, Sankey } from './mermaid'
+import type { Commit, GitGraph, MindNode, Mindmap, Quadrant, Radar, Rect, Sankey } from './mermaid'
 import type { Palette } from './skin'
 import { HEADER_H, PAD, seriesColor, text } from './svg-chart-kit'
 import type { Body } from './svg-chart-kit'
@@ -132,8 +132,6 @@ export function mindmapBody(chart: Mindmap, palette: Palette, width: number): Bo
 
 const QUAD_MAX = 440
 
-type Rect = { x: number; y: number; w: number; h: number }
-
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 const inside = (a: Rect, box: Rect): boolean => a.x >= box.x && a.y >= box.y && a.x + a.w <= box.x + box.w && a.y + a.h <= box.y + box.h
@@ -237,7 +235,7 @@ export function radarBody(chart: Radar, palette: Palette, width: number): Body |
   const axes = chart.axes
   const radius = Math.min(RADAR_MAX, (width - PAD * 2 - 200) / 2)
 
-  if (axes.length < 3 || radius < 70) {
+  if (radius < 70) {
     return null
   }
 
@@ -340,10 +338,6 @@ function layersOf(chart: Sankey): Map<string, number> {
 }
 
 export function sankeyBody(chart: Sankey, palette: Palette, width: number): Body | null {
-  if (chart.links.length === 0) {
-    return null
-  }
-
   const layer = layersOf(chart)
   const columns = Math.max(...layer.values()) + 1
   const inflow = (node: string): number => chart.links.filter(link => link.to === node).reduce((sum, link) => sum + link.value, 0)
@@ -453,12 +447,7 @@ function glyph(commit: Commit, x: number, y: number, color: string): string {
 
 export function gitBody(chart: GitGraph, palette: Palette, width: number): Body | null {
   const commits = chart.commits
-
-  if (commits.length === 0) {
-    return null
-  }
-
-  const branches = chart.branches.filter(branch => commits.some(commit => commit.branch === branch))
+  const branches = chart.branches
   const laneOf = (branch: string): number => Math.max(0, branches.indexOf(branch))
   const nameW = Math.min(110, Math.max(...branches.map(branch => measure(branch, false, 12))) + 12)
   const x0 = PAD + nameW + 18

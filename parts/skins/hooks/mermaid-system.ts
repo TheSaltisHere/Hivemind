@@ -3,8 +3,7 @@ import { statementsOf, unquote } from './mermaid-lex'
 // The kinds of Mermaid that draw how a system is put together: block diagrams on the
 // author's own grid, architecture diagrams placed by the sides their edges name, and C4,
 // people and systems nested in boundaries. Block and C4 both come down to boxes and
-// frames flowed in rows, and that flow, which the card and the terminal drawing each run
-// in their own units, lives here too. All three read as null where the source says
+// frames flowed in rows, and that flow lives here too. All three read as null where the source says
 // something they cannot draw.
 
 export type BoxShape =
@@ -277,7 +276,7 @@ const JUNCTION = /^junction\s+([\w-]+)\s*(?:in\s+([\w-]+))?$/
 const ARCH_EDGE = /^([\w-]+)(?:\{group\})?\s*:\s*([TBLR])\s*(<)?\s*(?:--|-\[([^\]]*)\]-)\s*(>)?\s*([TBLR])\s*:\s*([\w-]+)(?:\{group\})?$/
 
 // Which way a side faces, as a step on the grid.
-const STEP: Readonly<Record<Side, readonly [number, number]>> = { T: [0, -1], B: [0, 1], L: [-1, 0], R: [1, 0] }
+export const STEP: Readonly<Record<Side, readonly [number, number]>> = { T: [0, -1], B: [0, 1], L: [-1, 0], R: [1, 0] }
 
 export function parseArchitecture(body: readonly string[]): Architecture | null {
   const groups: ArchGroup[] = []
@@ -571,8 +570,7 @@ export function parseC4(head: string, body: readonly string[]): C4 | null {
 
 // --- Flowing parts into rows --------------------------------------------------------
 
-// The sizes a drawing lays parts out with, in its own units: pixels on a card, cells in
-// the terminal.
+// The sizes a drawing lays parts out with, in pixels.
 export type Metrics = {
   gap: number
   rowGap: number

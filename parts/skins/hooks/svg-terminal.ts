@@ -12,8 +12,15 @@ const HEAD = 6
 const TAIL = 6
 const PROMPT = '<path d="M5 7l5 5-5 5"/><path d="M12 18h7"/>'
 
-// Escape sequences for colour and cursor moves, which a card cannot draw.
+// Escape sequences for colour and cursor moves, which a card cannot draw, and the window
+// titles and character sets a shell sends.
 const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g
+const TITLE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g
+const CHARSET = /\u001b[()][0-9A-Za-z]/g
+// Every other control character a card cannot draw. Tab, newline and carriage return stay: the
+// lines are split on the last two, and tabs become spaces.
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g
+
 
 export type ShellOutput = { stdout: string; stderr: string; interrupted: boolean; timedOutAfterMs?: number; returnCodeInterpretation?: string }
 
@@ -35,9 +42,20 @@ export function shellOutputOf(output: unknown): ShellOutput | null {
 
 type Line = { text: string; isErr: boolean } | { fold: number }
 
-// A stream's lines, colour codes stripped and trailing blank lines dropped.
+// A stream's lines, escape codes stripped and trailing blank lines dropped. A carriage return
+// that is not part of a line end starts the line over, so the line keeps what follows the
+// last piece of it that has text.
 export function streamLines(text: string, isErr: boolean): { text: string; isErr: boolean }[] {
-  const lines = text.replace(ANSI, '').replace(/\r/g, '').replace(/\t/g, '  ').split('\n')
+  // One pass over the known sequences; the control strip then takes any escape a pair left behind.
+  const lines = text
+    .replace(TITLE, '')
+    .replace(CHARSET, '')
+    .replace(ANSI, '')
+    .replace(CONTROL, '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map(line => line.split('\r').filter(piece => piece !== '').at(-1) ?? '')
+    .map(line => line.replace(/\t/g, '  '))
   const end = lines.length - [...lines].reverse().findIndex(line => line.trim() !== '')
 
   return lines.every(line => line.trim() === '') ? [] : lines.slice(0, end).map(line => ({ text: line, isErr }))
@@ -60,7 +78,7 @@ export function terminalSvg(
   width: number,
   hasControl = false,
   colour = false,
-): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+): { source: string; alt: string; entranceMs: number } {
   const lines = outputLines(output)
   const step = staggerStep(Math.max(1, lines.length), 22)
   const status = output.interrupted
@@ -101,8 +119,6 @@ export function terminalSvg(
 
   return {
     source: svgCard(width, height, palette, '', header + rows.join('')),
-    width,
-    height,
     alt: altText(lines.map(line => ('fold' in line ? `… ${line.fold} more lines` : line.text)).join('\n') || 'no output'),
     entranceMs: staggerEnd(Math.max(1, lines.length), step),
   }
