@@ -224,7 +224,7 @@ export const fmtClock = (ms: number) => (ms > 0 ? new Date(ms).toTimeString().sl
 /** `1 error`, `2 errors`. */
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export const fmtUsd = (n: number) => (n >= 100 ? `$${Math.round(n)}` : `$${n.toFixed(2)}`)
+export const fmtUsd = (n: number) => `$${n.toFixed(2)}`
 
 /**
  * How soon a request began to answer: from when it was sent to its first piece of response; null when

@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { gateSummary, keptGate, keptMain, normalizeGate } from '../parts/flightdeck/hooks/core'
+import { fmtUsd, gateSummary, keptGate, keptMain, normalizeGate } from '../parts/flightdeck/hooks/core'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
 const NOW = new Date(2026, 11, 24, 12, 0).getTime()
@@ -318,4 +318,8 @@ test('a kept gate comes back with no question open, and the same total', () => {
 test('an old pulse kept from before is not drawn as new', { options: { panels: ALL } }, async ($, on) => {
   await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 120, calls: 3, errors: 0 }] })
   expect(await drawn($, 66, 'desktop')).not.toContain('PULSE')
+})
+
+test('a cost over a hundred dollars keeps its cents', () => {
+  expect(fmtUsd(271.7130460600004)).toBe('$271.71')
 })
