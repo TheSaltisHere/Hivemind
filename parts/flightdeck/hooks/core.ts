@@ -425,20 +425,20 @@ const SECRETS: [RegExp, string][] = [
   [/\bATATT[A-Za-z0-9_=-]{10,}/g, '•••'],
   // The quote a key may end on is JSON's: {"password":"x"}. An unquoted value runs to whitespace, commas and all.
   [/((?:api[_-]?key|access[_-]?token|token|secret|password|passwd|pwd)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
+  [/(--(?:token|password|api-key|secret)[= ])("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   // A name that ends in one of these, snake-case or not: `aws_secret_access_key = x`. Starts only at a word's
   // start, so the scan stays linear. `max_tokens=` does not match: `token` must end the name.
   [/(\b[A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|(?:access|api|private)[_-]?key)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
-  [/(--(?:token|password|api-key|secret)[= ])("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   // `_PASS` and `_PWD` need the underscore: `COMPASS=` and `BYPASS=` are not passwords.
   [/(\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|_PASS|_PWD)=)\S+/g, '$1•••'],
   // The password in a command line, each read up to 120 characters on: `-u user:pass` (curl), `-pSecret` (mysql),
   // `-p secret` (sshpass, docker login). A `-p` with a space after it in mysql is a flag, not a secret.
-  [/((?:^|\s)(?:-u|--user)(?:\s+|=)[^\s:]+:)\S+/g, '$1•••'],
-  [/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^\n]{0,120}?\s-p)\S+/g, '$1•••'],
-  [/(\bsshpass\b[^\n]{0,120}?\s-p[ \t]*)\S+/g, '$1•••'],
-  [/(\bdocker\s+login\b[^\n]{0,120}?\s-p[ \t]*)\S+/g, '$1•••'],
+  [/(\bcurl\b[^\n;|]{0,120}?\s(?:-u|--user)(?:\s+|=)[^\s:]+:)\S+/g, '$1•••'],
+  [/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^\n;&|]{0,120}?\s-p)(?!rint)\S+/g, '$1•••'],
+  [/(\bsshpass\s+-p[ \t]*)\S+/g, '$1•••'],
+  [/(\bdocker\s+login\b[^\n;&|]{0,120}?\s-p[ \t]*)\S+/g, '$1•••'],
   // A cookie header, request or response: its value is masked whole.
-  [/(\b(?:set-)?cookie\s*:\s*)[^\n]+/gi, '$1•••'],
+  [/(\b(?:set-)?cookie\s*:\s*)[^\s"'=;:]+=[^\n"']+/gi, '$1•••'],
   // The password of a URL's user, any scheme, `/` and all (an AWS secret key has them). It ends before the
   // next `://`, so a try started at one `://` never scans past another.
   [/(:\/\/[^\s/:@]+:)(?:(?!:\/\/)[^\s@])+@/g, '$1•••@'],

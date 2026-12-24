@@ -132,7 +132,7 @@ const TESTS = either(
 const LOADS = command(String.raw`k6|locust|artillery|gatling|jmeter|siege|h2load|oha|bombardier|autocannon`)
 const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list[\w-]*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
 // `-n` is a dry run for a push, though for a commit it is --no-verify and a real commit.
-const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text) && !/\s-n(?=\s|$)/.test(text)
+const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text) && !/\s-[a-zA-Z]*n[a-zA-Z]*(?=\s|$)/.test(text)
 const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(text)
 // A merge that is only queued for later (`--auto`) has not merged anything yet.
 const isMerge: Sign = text =>
@@ -570,7 +570,7 @@ export function isBrokenAfter(work: Work, ran: object, wasBroken: boolean): bool
 const CUT_SHORT = /^\s*(?:\[Request interrupted by user|The user doesn't want to (?:proceed|take))/m
 
 /** Whether the person stopped or refused the run: that says nothing about the code. */
-export function isCutShort(ran: object): boolean {
+function isCutShort(ran: object): boolean {
   const { isError, result, text } = ran as Ran
   const shown = typeof result === 'string' ? result : (text ?? '')
 

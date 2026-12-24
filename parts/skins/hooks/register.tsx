@@ -532,6 +532,7 @@ async function runFolderCommand($: EngineInterface, word: string): Promise<strin
       await $.store.set('folders', withoutFolder(folders, folder))
       await update($, pinnedAtom, () => false)
       await update($, prefsAtom, () => fallback)
+      await refreshUsage($)
 
       return `this folder follows the default: ${fallback.skin}`
     }
