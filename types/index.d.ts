@@ -330,7 +330,6 @@ declare module 'claude-code' {
       doing: Doing
       won: Won
       stuck: Stuck
-      needsYou: boolean
       crew: Helper[]
     }
   }
