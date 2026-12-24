@@ -48,6 +48,8 @@ test('secrets in a command or a line are masked, keeping the name', () => {
     ['curl -u "me":"abc123" https://x', 'curl -u "me":••• https://x'],
     ['mysql -pab"cd db', 'mysql -p••• db'],
     ["bash -c 'mysql -pabc'", "bash -c 'mysql -p•••'"],
+    ['curl -u "$USER":"my abc123" https://x', 'curl -u "$USER":••• https://x'],
+    ['curl -u "${USER:-me}":abc123 https://x', 'curl -u "${USER:••• https://x'],
     ['Set-Cookie: id=xyz; Path=/', 'Set-Cookie: •••'],
   ]
   for (const [input, masked] of cases) expect([input, redact(input)]).toEqual([input, masked])

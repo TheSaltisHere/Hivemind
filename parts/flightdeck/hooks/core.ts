@@ -436,10 +436,10 @@ const SECRETS: [RegExp, string][] = [
   [/(\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|_PASS|_PWD)=)\S+/g, '$1•••'],
   // The password in a command line: `-u user:pass` (but not docker's `-u 1000:1000`), `-pSecret` (mysql, not find's
   // `-print`), `-p secret` (sshpass, docker login). Gaps are at most 120 steps, and end where the command does.
-  [/((?:^|\s)(?:-u|--user)(?:\s+|=)(["'])[^\s:"']+:)(?:\\[\s\S]|(?!\2)[^\\])+/g, '$1•••'],
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(["'])[^\s:"']+:)(?:\\[\s\S]|(?!\2)[^\\])+/.source}(?:\\2(?=[^\\s"'])${WORD})?`, 'g'), '$1•••'],
   [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:"']+:)/.source}${WORD}`, 'g'), '$1•••'],
   // A user name with quotes of its own: -u "$USER":secret.
-  [/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:]+:)(?!•••)\S+/g, '$1•••'],
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:]+:)(?!•••)/.source}${WORD}`, 'g'), '$1•••'],
   [new RegExp(`${/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b(?:"[^"\n]*"|'[^'\n]*'|[^\n;&|"']){0,120}?\s-p)(?!rint[0f]?(?:\s|$))/.source}${WORD}`, 'g'), '$1•••'],
   [new RegExp(`${/(\bsshpass(?:\s+-[vV]|\s+-P\s*\S+){0,4}\s+-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
   [new RegExp(`${/(\bdocker\s+login\b[^\n;&|]{0,120}?\s-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
