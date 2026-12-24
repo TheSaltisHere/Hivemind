@@ -8,7 +8,7 @@ import { NO_SCORE, levelOf } from '../../progress/score'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './pixels'
 import { asking } from './portrait'
-import { WARN_AT, dueLimit, isSameWindow, signLines } from './sign'
+import { WARN_AT, dueLimit, isSameWindow, signLines, spentUntil } from './sign'
 import type { DueLimit, Limit } from './sign'
 import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
@@ -21,6 +21,8 @@ export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Hel
 // The usage limit sign: a count that moves with each new one, the count last shown in full, and the limit it is for.
 const limitSign = atom({ plugin: 'hivemind', key: 'limitSign' } as const, { count: 0, shown: 0, limit: null } as LimitSign)
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
+// The reset of the usage limit that stopped the work, while it is used up: the pet sleeps until then.
+const spent = atom({ plugin: 'hivemind', key: 'spentUntil' } as const, null)
 
 // How much of a call's arguments the pet looks at while Claude writes them, and how often.
 const LOOK_UP_TO = 4000
@@ -348,6 +350,11 @@ export const register: Register = on => {
     const { agentId } = e
 
     if (agentId === undefined) {
+      // A new main turn goes on past a used-up limit: the pet wakes.
+      if ((await read($, spent).catch(() => null)) !== null) {
+        await update($, spent, () => null).catch(() => undefined)
+      }
+
       // A turn nobody typed goes on with the same task: its failures still count.
       if (e.text !== '') {
         failing.clear()
@@ -459,6 +466,28 @@ export const register: Register = on => {
     return done
   })
 
+  // The main reply stops because a usage limit is used up: the pet sleeps until the reset, or until the next turn.
+  on('classic.StopFailure', { error: 'rate_limit' }, async ($, e, next) => {
+    if (e.agent_id === undefined) {
+      try {
+        const limits = (await $.session.usage()).rateLimits.map(limitOf)
+        const now = await $.clock.now()
+        const until = spentUntil(limits, now)
+
+        if (until !== null) {
+          await update($, spent, () => until)
+          $.clock.after(until - now, () => {
+            void update($, spent, last => (last === until ? null : last)).catch(() => undefined)
+          })
+        }
+      } catch {
+        // The sleep is a nicety: a stop never fails for it.
+      }
+    }
+
+    return next(e)
+  })
+
   // The pet has held its sign up in full: it counts as shown, and its window is saved as warned of. A count that has moved
   // on since is not shown. Never throws.
   on('ui.message', { component: 'BesidePrompt', element: 'pet' }, async ($, e, next) => {
@@ -490,6 +519,7 @@ export const register: Register = on => {
     const { floatColumns, maxColumns } = e.props
     const columns = Math.max(COLUMNS, Math.min(WIDEST, Math.floor(floatColumns - 2 * maxColumns - 4)))
     const sign = await waitingSign($, shownSigns)
+    const until = await read($, spent)
     const props: PetProps = {
       isWorking: e.props.isWorking,
       ended: await read($, ended),
@@ -504,6 +534,9 @@ export const register: Register = on => {
 
     // Left out when nothing waits: a prop holds no undefined.
     if (sign !== undefined) props.sign = sign
+
+    // Left out too unless a limit is still used up: the clock is read only when there is one.
+    if (until !== null && until > (await $.clock.now())) props.isSpent = true
 
     // A cell of no width takes no room; the pet floats from it, standing on the message box.
     return (

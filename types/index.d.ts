@@ -255,6 +255,7 @@ export type PetProps = {
   stuck?: Stuck | undefined
   level?: number | undefined // what it has earned decides what it wears
   sign?: { count: number; shown: number; lines: [string, string] } | undefined // the sign to hold up: `count` is its number, `shown` the last one shown in full
+  isSpent?: boolean | undefined // a limit is used up and the work stopped for it: the pet sleeps
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
@@ -343,6 +344,8 @@ declare module 'claude-code' {
 
       score: Score
       limitSign: LimitSign
+      // The reset of the usage limit that stopped the work (ms since the epoch), while it is used up.
+      spentUntil: number | null
       pulse: Beat[]
       waiting: Waiting | null
       spend: Spend

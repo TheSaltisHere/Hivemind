@@ -148,7 +148,7 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
     ...last,
     tick,
     gaze,
-    quiet: isWorking || isDirecting(props) || isFlag(last.pose) ? 0 : last.quiet + 1,
+    quiet: isWorking || isDirecting(props) || isFlag(last.pose) || props.isSpent ? 0 : last.quiet + 1,
     sincePoke: last.sincePoke + 1,
     // A question takes a sign down before it is shown: the sign is due again once the question is answered.
     ...(last.pose === 'limit' && isPending(doing) ? { seenSign: props.sign?.shown ?? 0 } : {}),
@@ -236,7 +236,7 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
     return work({ ...now, quiet: 0, flag: undefined }, doing)
   }
 
-  return isDirect ? to({ ...now, quiet: 0, flag: undefined }, 'delegating') : rest(now)
+  return isDirect ? to({ ...now, quiet: 0, flag: undefined }, 'delegating') : rest(now, props.isSpent === true)
 }
 
 /** After a click, back to where the pet was, unless that is over by now. */
@@ -270,8 +270,9 @@ function work(state: State, doing: PetProps['doing']): State {
   return isDone || !WORKING.has(state.pose) ? to(state, doing.isOver ? 'thinking' : doing.work) : state
 }
 
-function rest(state: State): State {
-  if (state.quiet >= NAP_AFTER) {
+function rest(state: State, isSpent: boolean): State {
+  // Used up, it sleeps at once: a limit that is back wakes it.
+  if (isSpent || state.quiet >= NAP_AFTER) {
     return to(state, 'asleep')
   }
 

@@ -56,6 +56,21 @@ export function dueLimit(limits: Limit[], warned: Record<string, number>, now: n
   return due
 }
 
+/** The reset a used-up limit waits for: the fullest limit nearly spent with a reset to come; of two equally full, the later. */
+export function spentUntil(limits: Limit[], now: number): number | null {
+  let spent: DueLimit | undefined
+
+  for (const limit of limits) {
+    if (!KINDS.has(limit.kind) || limit.pct < WARN_AT || limit.resetsAt === null || limit.resetsAt <= now) continue
+
+    if (spent === undefined || limit.pct > spent.pct || (limit.pct === spent.pct && limit.resetsAt > spent.resetsAt)) {
+      spent = { ...limit, resetsAt: limit.resetsAt }
+    }
+  }
+
+  return spent?.resetsAt ?? null
+}
+
 /** The board on the pet's own pixel grid: white with an edge, two dark lines, and a wood pole to its raised hand. */
 export function signPixels(at: At, lines: [string, string]): Pixel[] {
   const longest = Math.max(...lines.map(line => [...line].length))
