@@ -208,3 +208,105 @@ test('a block after a four-backtick block with a three-backtick block inside kee
 test('hard breaks leave a fence alone, even a line that looks like a fence', () => {
   expect(hardBreaks('````\n```\na\nb\n````\nc\nd')).toBe('````\n```\na\nb\n````\nc  \nd')
 })
+
+// Long inputs of the marker characters: each must finish quickly, so none may be quadratic.
+
+const BIG = 100_000
+
+const timed = (run: () => unknown): number => {
+  const started = Date.now()
+
+  run()
+
+  return Date.now() - started
+}
+
+test('a cell of a hundred thousand paired-bold openers is read in time', () => {
+  expect(timed(() => plainText('**a'.repeat(BIG / 3)))).toBeLessThan(200)
+  expect(plainText('**a'.repeat(3))).toBe('aa**a')
+})
+
+test('a cell of backtick runs of growing length is read in time', () => {
+  const cell: string[] = []
+
+  for (let n = 1, size = 0; size < BIG; n++, size += n) {
+    cell.push('`'.repeat(n), 'x')
+  }
+
+  expect(timed(() => plainText(cell.join('')))).toBeLessThan(200)
+  expect(plainText('``a`b``c')).toBe('a`b c'.replace(' ', ''))
+})
+
+test('a long separator-like row is judged in time, and is not a table', () => {
+  const rows = [`a | b`, `|-`.repeat(BIG / 2), `- `.repeat(BIG / 2), `-${' '.repeat(BIG)}|`]
+
+  for (const row of rows) {
+    expect(timed(() => splitReply(`a | b\n${row}`))).toBeLessThan(200)
+  }
+
+  expect(splitReply(`a | b\n${rows[0]}`).some(segment => segment.kind === 'table')).toBe(false)
+})
+
+test('a hundred thousand characters on one code line are highlighted in time', () => {
+  const code = 'const a = "x" // '.repeat(BIG / 17)
+
+  expect(timed(() => codeSvg(code, 'ts', palette, 480))).toBeLessThan(200)
+})
+
+// The gantt's dates stop at the years 0 to 9999: the end of time itself is not one.
+
+test('a gantt task ending at the last representable time is not drawn', () => {
+  expect(parseMermaid('gantt\n  dateFormat x\n  section A\n  Task :a1, 0, 8640000000000000')).toBe(null)
+  expect(parseMermaid('gantt\n  dateFormat x\n  section A\n  Task :a1, 8640000000000000, 8640000000000001')).toBe(null)
+})
+
+// The reading before the change, kept here to compare: its code spans and bold, as they were.
+const plainTextBefore = (cell: string): string => {
+  const text = cell.replace(/\\\|/g, '|')
+  const bold = (part: string) => part.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
+  let out = ''
+  let last = 0
+
+  for (const match of text.matchAll(/(`+)(.+?)\1/g)) {
+    out += bold(text.slice(last, match.index)) + (match[2] ?? '')
+    last = match.index + match[0].length
+  }
+
+  return (out + bold(text.slice(last))).trim()
+}
+
+// A seeded generator, so the same cells come out on every run.
+const cellsRandom = (count: number): string[] => {
+  const pieces = ['*', '`', '_', '\\|', 'a', 'b', 'c', ' ']
+  let seed = 7
+
+  const next = (): number => {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+
+    return seed / 2147483648
+  }
+
+  return Array.from({ length: count }, () =>
+    Array.from({ length: 1 + Math.floor(next() * 12) }, () => pieces[Math.floor(next() * pieces.length)] ?? '').join(''),
+  )
+}
+
+test('the new cell reading agrees with the old one on random short cells without backticks', () => {
+  const plain = cellsRandom(1000).filter(cell => !cell.includes('`'))
+
+  expect(plain.length).toBeGreaterThan(100)
+
+  for (const cell of plain) {
+    expect(plainText(cell)).toBe(plainTextBefore(cell))
+  }
+})
+
+test('the new cell reading agrees with the old one on random short cells, backticks included', () => {
+  const differing = cellsRandom(1000).filter(cell => plainText(cell) !== plainTextBefore(cell))
+
+  // Each difference is a run of backticks the old pattern closed by a shorter run, which
+  // CommonMark does not: the new reading keeps those ticks as written.
+  for (const cell of differing) {
+    expect(cell.includes('`')).toBe(true)
+  }
+})

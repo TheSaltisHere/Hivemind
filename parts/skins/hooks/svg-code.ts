@@ -50,9 +50,11 @@ export function codeSvg(
   const step = staggerStep(lines.length, 12)
   const gutter = String(all.length).length * 8 + 24
   const maxChars = Math.floor((width - gutter - 24) / (CODE * 0.6))
-  // Only the lines drawn are highlighted: a scan carries on from the line before, so the
-  // first lines come out the same whatever follows them.
-  const tokens = highlight(lines.join('\n'), lang)
+  // Only the lines drawn are highlighted, and each only up to the one character past what
+  // fits, so the ellipsis still shows. A string or comment that opens past that cut may
+  // colour the lines after it wrongly; that is the price of a long line.
+  const shown = lines.map(line => Array.from(line).slice(0, Math.max(0, maxChars + 1)).join(''))
+  const tokens = highlight(shown.join('\n'), lang)
   const color = roleColors(palette)
 
   const rows = lines.map((_, i) => {
@@ -84,7 +86,8 @@ export function codeSvg(
     source: svgCard(width, height, palette, '', header + rows.join('') + footer),
     width,
     height,
-    alt: altText(`${lang || 'code'}:\n${fitText(code, 4000, true, CODE)}`),
+    // The alt keeps about 500 characters, so only the start of the code is measured.
+    alt: altText(`${lang || 'code'}:\n${fitText(code.slice(0, 4000), 4000, true, CODE)}`),
     entranceMs: staggerEnd(lines.length, step, 60),
   }
 }

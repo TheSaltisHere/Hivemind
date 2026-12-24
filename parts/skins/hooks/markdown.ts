@@ -19,7 +19,21 @@ const SHELLS = new Set(['bash', 'sh', 'shell', 'zsh', 'fish', 'console', 'powers
 
 export const isShell = (segment: Segment): boolean => segment.kind === 'code' && SHELLS.has(segment.lang)
 
-const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+// A table's separator row: dashes with optional colons, bars between the cells and at the
+// ends. It is read piece by piece, so a long line costs no more than its length.
+function isSeparator(line: string): boolean {
+  let inner = line.trim()
+
+  if (inner.startsWith('|')) {
+    inner = inner.slice(1)
+  }
+
+  if (inner.endsWith('|')) {
+    inner = inner.slice(0, -1)
+  }
+
+  return inner.split('|').every(cell => /^\s*:?-+:?\s*$/.test(cell))
+}
 
 // An opening fence: its indent, the run of backticks or tildes, and the info string.
 const FENCE = /^(\s*)(`{3,}|~{3,})\s*([\w+#.-]*)/
@@ -78,27 +92,126 @@ export function hardBreaks(markdown: string): string {
     .join('\n')
 }
 
+// Every run of backticks in `text`, as its start and length.
+function tickRuns(text: string): [number, number][] {
+  const runs: [number, number][] = []
+  let at = 0
+
+  for (let next = text.indexOf('`', at); next !== -1; next = text.indexOf('`', at)) {
+    let end = next
+
+    while (text[end] === '`') {
+      end++
+    }
+
+    runs.push([next, end - next])
+    at = end
+  }
+
+  return runs
+}
+
+// The code spans of `text` as CommonMark closes them: a run of backticks opens a span, and
+// the next run of the same length closes it. Each length keeps its place in its own list, so
+// a run is passed once per length and a length with no closer left costs nothing more.
+function codeSpans(text: string): { start: number; inner: [number, number]; end: number }[] {
+  const runs = tickRuns(text)
+  const byLength = new Map<number, number[]>()
+
+  runs.forEach(([, length], k) => {
+    const list = byLength.get(length) ?? []
+
+    list.push(k)
+    byLength.set(length, list)
+  })
+
+  const place = new Map<number, number>()
+  const spans: { start: number; inner: [number, number]; end: number }[] = []
+  let k = 0
+
+  while (k < runs.length) {
+    const [start, length] = runs[k] ?? [0, 0]
+    const list = byLength.get(length) ?? []
+    let at = place.get(length) ?? 0
+
+    while (at < list.length && (list[at] ?? 0) <= k) {
+      at++
+    }
+
+    place.set(length, at)
+
+    if (at === list.length) {
+      k++
+      continue
+    }
+
+    const closer = list[at] ?? 0
+    const [closeAt] = runs[closer] ?? [0, 0]
+
+    spans.push({ start, inner: [start + length, closeAt], end: closeAt + length })
+    k = closer + 1
+  }
+
+  return spans
+}
+
+// `part` with each paired `**text**` reduced to its text. An opener needs text straight after
+// it and a closer needs text straight before it. When an opener finds no closer, no later one
+// does either, so the scan stops there.
+function bold(part: string): string {
+  let out = ''
+  let last = 0
+  let from = 0
+
+  for (let open = part.indexOf('**', from); open !== -1; open = part.indexOf('**', from)) {
+    if (open + 2 >= part.length || /\s/.test(part[open + 2] ?? '')) {
+      from = open + 1
+      continue
+    }
+
+    let close = part.indexOf('**', open + 3)
+
+    while (close !== -1 && /\s/.test(part[close - 1] ?? '')) {
+      close = part.indexOf('**', close + 1)
+    }
+
+    if (close === -1) {
+      break
+    }
+
+    out += part.slice(last, open) + part.slice(open + 2, close)
+    last = close + 2
+    from = last
+  }
+
+  return out + part.slice(last)
+}
+
 // A cell as the reader sees it. Text in a code span keeps every character as written, the
 // ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
-// is a bar, as the table's own escape means.
+// is a bar, as the table's own escape means. Linear in the length of the cell.
 export function plainText(cell: string): string {
   const text = cell.replace(/\\\|/g, '|')
-  const bold = (part: string) => part.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
   let out = ''
   let last = 0
 
-  for (const match of text.matchAll(/(`+)(.+?)\1/g)) {
-    out += bold(text.slice(last, match.index)) + (match[2] ?? '')
-    last = match.index + match[0].length
+  for (const span of codeSpans(text)) {
+    out += bold(text.slice(last, span.start)) + text.slice(span.inner[0], span.inner[1])
+    last = span.end
   }
 
   return (out + bold(text.slice(last))).trim()
 }
 
-export function cellsOf(line: string): string[] {
+// The raw cells of a table row, before they are read.
+const rawCells = (line: string): string[] => {
   const inner = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
 
-  return inner.split(/(?<!\\)\|/).map(plainText)
+  return inner.split(/(?<!\\)\|/)
+}
+
+export function cellsOf(line: string): string[] {
+  return rawCells(line).map(plainText)
 }
 
 const alignOf = (cell: string): Align => {
@@ -176,14 +289,10 @@ export function splitReply(markdown: string, options: SplitOptions = SPLIT_ALL):
       inFence = true
     }
 
-    const header = cellsOf(line)
-    const isTable =
-      options.tables &&
-      !inFence &&
-      line.includes('|') &&
-      SEPARATOR.test(next) &&
-      header.length > 1 &&
-      cellsOf(next).length === header.length
+    // The cells are split only where a table might start, which is rare in a long reply.
+    const candidate = options.tables && !inFence && line.includes('|') && isSeparator(next)
+    const header = candidate ? cellsOf(line) : []
+    const isTable = candidate && header.length > 1 && rawCells(next).length === header.length
 
     if (!isTable) {
       text.push(line)
