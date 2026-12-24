@@ -3,6 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { fmtUsd, gateSummary, keptGate, keptMain, normalizeGate, recordCheck } from '../parts/flightdeck/hooks/core'
+import { PERIODS } from '../parts/flightdeck/hooks/stats'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
 const NOW = new Date(2026, 11, 24, 12, 0).getTime()
@@ -107,7 +108,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
         expect([title, text.includes(title)]).toEqual([title, true])
       }
       if (columns >= 40) {
-        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', 'last 30 min', 'all earned']) {
+        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', '"value":"30"', 'all earned']) {
           expect([value, text.includes(value)]).toEqual([value, true])
         }
       }
@@ -316,8 +317,33 @@ test('a kept gate comes back with no question open, and the same total', () => {
 })
 
 test('an old pulse kept from before is not drawn as new', { options: { panels: ALL } }, async ($, on) => {
-  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 120, calls: 3, errors: 0 }] })
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 400, calls: 3, errors: 0 }] })
   expect(await drawn($, 66, 'desktop')).not.toContain('PULSE')
+})
+
+test('the menu on the pulse picks how far back it looks', { options: { panels: 'pulse' } }, async ($, on) => {
+  const { state } = await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 100, calls: 3, errors: 1 }] })
+  // Nothing in the last 30 minutes: the box is there all the same, so that its menu can be reached.
+  const before = await drawn($, 66, 'desktop')
+  expect(before).toContain('PULSE')
+  expect(before).not.toContain('█')
+
+  await $.ui.select({ plugin: 'hivemind', key: 'pulse-for', value: '180' } as never)
+  expect((state.get('view') as { pulseFor: number }).pulseFor).toBe(180)
+  const after = await drawn($, 66, 'desktop')
+  expect(after).toContain('█')
+})
+
+test('the pulse draws 15 to 30 bars at each narrow width and period', { options: { panels: 'pulse' } }, async ($, on) => {
+  const { state } = await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 100, calls: 3, errors: 1 }] })
+  for (const width of [24, 40, 66]) {
+    for (const period of PERIODS) {
+      state.set('view', { pulseFor: period.minutes })
+      const text = await drawn($, width, 'desktop')
+      const glyphs = [...text].filter(c => '▁▂▃▄▅▆▇█'.includes(c)).length
+      expect([width, period.minutes, glyphs >= 15 && glyphs <= 30]).toEqual([width, period.minutes, true])
+    }
+  }
 })
 
 test('a cost over a hundred dollars keeps its cents', () => {

@@ -5,7 +5,15 @@ const MINUTE = 60_000
 const WINDOW_MS = 5 * 60 * MINUTE
 const MIN_ELAPSED_MS = 30 * MINUTE
 const MIN_PCT = 10
-const PULSE_MINUTES = 30
+/** How far back the pulse can look, in minutes. */
+export const PERIODS = [
+  { minutes: 30, label: '30 min' },
+  { minutes: 60, label: '1 hour' },
+  { minutes: 180, label: '3 hours' },
+  { minutes: 360, label: '6 hours' },
+] as const
+/** The longest of them: how long a minute's calls are kept. */
+export const LONGEST = 360
 const GLYPHS = '▁▂▃▄▅▆▇█'
 
 /**
@@ -36,9 +44,9 @@ export function fmtHour(ms: number): string {
   return `${hour % 12 || 12}:${minute} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
-/** Records one call in `minute` (minutes since the epoch), and keeps the last 30 minutes. */
+/** Records one call in `minute` (minutes since the epoch), and keeps the last six hours. */
 export function beat(list: Beat[], minute: number, isError: boolean): Beat[] {
-  const next = list.filter(b => b.at > minute - PULSE_MINUTES)
+  const next = list.filter(b => b.at > minute - LONGEST)
   const errors = isError ? 1 : 0
   const found = next.find(b => b.at === minute)
   if (!found) return [...next, { at: minute, calls: 1, errors }]
@@ -47,11 +55,12 @@ export function beat(list: Beat[], minute: number, isError: boolean): Beat[] {
 
 export type Bar = { glyph: string; isError: boolean; isQuiet: boolean }
 
-/** The last `count` minutes ending at `minute`, oldest first, each as a bar scaled to the busiest of them. */
-export function bars(list: Beat[], minute: number, count: number): Bar[] {
+/** The last `count` stretches of `per` minutes, the newest one holding `minute`, oldest first, each as a bar scaled to the busiest of them. */
+export function bars(list: Beat[], minute: number, count: number, per: number): Bar[] {
+  const current = Math.floor(minute / per)
   const shown = Array.from({ length: Math.max(0, count) }, (_, i) => {
-    const at = minute - (count - 1 - i)
-    const mine = list.filter(b => b.at === at)
+    const stretch = current - (count - 1 - i)
+    const mine = list.filter(b => Math.floor(b.at / per) === stretch)
     return { calls: mine.reduce((n, b) => n + b.calls, 0), errors: mine.reduce((n, b) => n + b.errors, 0) }
   })
   const busiest = Math.max(0, ...shown.map(s => s.calls))

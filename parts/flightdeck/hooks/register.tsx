@@ -4,7 +4,7 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
 import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
-import { beat, bars, emptyAt, fmtHour } from './stats'
+import { LONGEST, PERIODS, beat, bars, emptyAt, fmtHour } from './stats'
 import {
   DEFAULT_ARCHITECT,
   addCard,
@@ -695,7 +695,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const els = $.ui.resolve(e)
-    const { Box, Text, Button } = els
+    const { Box, Text, Button, Select } = els
     const hasClient = 'Client' in els
     const hasRail = hasClient && !faulted.has(faultKey(e.surface, 'rail.tsx'))
     const hasClock = hasClient && !faulted.has(faultKey(e.surface, 'elapsed.tsx'))
@@ -721,7 +721,8 @@ export const register: Register = (on, options) => {
       read($, waiting),
     ])
     const minuteNow = Math.floor(now / 60_000)
-    const pulseLive = pu.some(b => b.at > minuteNow - 30)
+    // The box stays while its longest period holds a call: hidden with a shorter one empty, its menu could not be reached.
+    const pulseLive = pu.some(b => b.at > minuteNow - LONGEST)
     const fiveHour = u.limits.find(l => l.kind === 'five_hour')
     const level = levelOf(sc.xp)
     const nextExtra = EXTRAS.find(x => x.level > level.level)
@@ -1118,11 +1119,12 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    // ---- pulse: the calls of the last 30 minutes, one bar a minute, red where a call failed
+    // ---- pulse: the calls of the period picked in its menu, red where one failed
     const pulsePanel = (w: number) => {
-      const count = Math.min(30, w - 4)
+      // Some 30 bars, or as many as fit, whatever the period: each stands for `per` minutes.
+      const per = Math.ceil(v.pulseFor / Math.min(30, w - 4))
       const runs: { text: string; color: string }[] = []
-      for (const b of bars(pu, minuteNow, count)) {
+      for (const b of bars(pu, minuteNow, Math.ceil(v.pulseFor / per), per)) {
         const color = b.isError ? C.warn : b.isQuiet ? C.faint : C.gate
         const last = runs[runs.length - 1]
         if (last && last.color === color) last.text += b.glyph
@@ -1135,7 +1137,13 @@ export const register: Register = (on, options) => {
               PULSE
             </Text>
             <Box flexShrink={0}>
-              <Text color={C.dim}>{`last ${count} min`}</Text>
+              <Select
+                key="pulse-for"
+                label="last"
+                value={String(v.pulseFor)}
+                options={PERIODS.map(p => ({ value: String(p.minutes), label: p.label }))}
+                onSelect={value => update($, view, x => ({ ...normalize(DEFAULT_VIEW, x), pulseFor: Number(value) }))}
+              />
             </Box>
           </Box>
           <Box overflow="hidden">
