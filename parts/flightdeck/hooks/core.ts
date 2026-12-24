@@ -406,7 +406,7 @@ export const limitLabel = (kind: string) =>
 // ---------------------------------------------------------------- redaction
 
 // A whole word of a shell command, its quoted pieces and all: 'a'\''b', "a"b, "a\"b". A lone quote takes what follows it.
-const WORD = /(?:(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\])+|\S+)/.source
+const WORD = /(?:(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\])+(?:["'\\]\S+)?|\S+)/.source
 
 // Each pattern runs in time linear in its input: redact sees whole commands, prompts and answers before
 // they are cut, inside hooks a tool call waits on. A pattern that can start at many points of one run of
@@ -438,6 +438,8 @@ const SECRETS: [RegExp, string][] = [
   // `-print`), `-p secret` (sshpass, docker login). Gaps are at most 120 steps, and end where the command does.
   [/((?:^|\s)(?:-u|--user)(?:\s+|=)(["'])[^\s:"']+:)(?:\\[\s\S]|(?!\2)[^\\])+/g, '$1•••'],
   [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:"']+:)/.source}${WORD}`, 'g'), '$1•••'],
+  // A user name with quotes of its own: -u "$USER":secret.
+  [/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:]+:)(?!•••)\S+/g, '$1•••'],
   [new RegExp(`${/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b(?:"[^"\n]*"|'[^'\n]*'|[^\n;&|"']){0,120}?\s-p)(?!rint[0f]?(?:\s|$))/.source}${WORD}`, 'g'), '$1•••'],
   [new RegExp(`${/(\bsshpass(?:\s+-[vV]|\s+-P\s*\S+){0,4}\s+-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
   [new RegExp(`${/(\bdocker\s+login\b[^\n;&|]{0,120}?\s-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
