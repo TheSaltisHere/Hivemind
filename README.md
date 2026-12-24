@@ -130,7 +130,8 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 
 Auto, Light and Dark are chosen with the buttons in the dashboard.
 
-The layout is set with `/hivemind layout`.
+The layout is set with `/hivemind layout`. An agent or server tool whose name contains
+`advisor` or `architect` counts as the architect.
 
 ## What it reads and saves
 
