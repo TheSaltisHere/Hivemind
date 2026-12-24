@@ -431,14 +431,15 @@ const SECRETS: [RegExp, string][] = [
   [/(\b[A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|(?:access|api|private)[_-]?key)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   // `_PASS` and `_PWD` need the underscore: `COMPASS=` and `BYPASS=` are not passwords.
   [/(\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|_PASS|_PWD)=)\S+/g, '$1•••'],
-  // The password in a command line, each read up to 120 characters on: `-u user:pass` (curl), `-pSecret` (mysql),
-  // `-p secret` (sshpass, docker login). A `-p` with a space after it in mysql is a flag, not a secret.
-  [/(\bcurl\b[^\n;|]{0,120}?\s(?:-u|--user)(?:\s+|=)[^\s:]+:)\S+/g, '$1•••'],
-  [/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^\n;&|]{0,120}?\s-p)(?!rint)\S+/g, '$1•••'],
-  [/(\bsshpass\s+-p[ \t]*)\S+/g, '$1•••'],
-  [/(\bdocker\s+login\b[^\n;&|]{0,120}?\s-p[ \t]*)\S+/g, '$1•••'],
-  // A cookie header, request or response: its value is masked whole.
-  [/(\b(?:set-)?cookie\s*:\s*)[^\s"'=;:]+=[^\n"']+/gi, '$1•••'],
+  // The password in a command line: `-u user:pass` (but not docker's `-u 1000:1000`), `-pSecret` (mysql, not find's
+  // `-print`), `-p secret` (sshpass, docker login). Gaps are at most 120 steps, and end where the command does.
+  [/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:]+:)\S+/g, '$1•••'],
+  [/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b(?:"[^"\n]*"|'[^'\n]*'|[^\n;&|"']){0,120}?\s-p)(?!rint[0f]?(?:\s|$))("[^"]*"|'[^']*'|\S+)/g, '$1•••'],
+  [/(\bsshpass(?:\s+-[vV]|\s+-P\s*\S+){0,4}\s+-p[ \t]*)("[^"]*"|'[^']*'|\S+)/g, '$1•••'],
+  [/(\bdocker\s+login\b[^\n;&|]{0,120}?\s-p[ \t]*)("[^"]*"|'[^']*'|\S+)/g, '$1•••'],
+  // A cookie header's value: up to the quote the header began with, or else to the end of the line.
+  [/(["'])((?:set-)?cookie\s*:\s*)[^\s"'=;:]+=(?:\\.|(?!\1)[^\n\\])+/gi, '$1$2•••'],
+  [/(?<!["'](?:set-)?)(\b(?:set-)?cookie\s*:\s*)[^\s"'=;:]+=[^\n]+/gi, '$1•••'],
   // The password of a URL's user, any scheme, `/` and all (an AWS secret key has them). It ends before the
   // next `://`, so a try started at one `://` never scans past another.
   [/(:\/\/[^\s/:@]+:)(?:(?!:\/\/)[^\s@])+@/g, '$1•••@'],

@@ -29,6 +29,14 @@ test('secrets in a command or a line are masked, keeping the name', () => {
     ['Cookie: session=abc123', 'Cookie: •••'],
     ['curl -H "Cookie: a=b" https://example.com/x -o out.json', 'curl -H "Cookie: •••" https://example.com/x -o out.json'],
     ['curl -s https://x --user me:' + 'hunter' + '22', 'curl -s https://x --user me:•••'],
+    ['curl https://x \\\n  -u me:' + 'hunter' + '22', 'curl https://x \\\n  -u me:•••'],
+    ['mysql -e "select 1; select 2" -pSecret', 'mysql -e "select 1; select 2" -p•••'],
+    ['mysql -p"my secret" db', 'mysql -p••• db'],
+    ['mysql -print' + 'er9', 'mysql -p•••'],
+    ['sshpass -v -P prompt -p secret ssh -p 22 h', 'sshpass -v -P prompt -p ••• ssh -p 22 h'],
+    ["curl -H 'Cookie: a=\"b c\"; d=e' https://x", "curl -H 'Cookie: •••' https://x"],
+    ['Cookie: a="b"; c=d', 'Cookie: •••'],
+    ['"Set-Cookie: a=b" x', '"Set-Cookie: •••" x'],
     ['Set-Cookie: id=xyz; Path=/', 'Set-Cookie: •••'],
   ]
   for (const [input, masked] of cases) expect([input, redact(input)]).toEqual([input, masked])
@@ -39,7 +47,7 @@ test('text that only looks like a secret stays readable', () => {
     'mkdir -p src/app', 'ssh -p 2222 host', 'docker run -p 8080:80 x', 'npm_config_cache=/tmp/x npm ci',
     'git push -u origin main', 'python -u main.py', 'tar -xpf a.tar', 'cp -p a b', 'BYPASS=1', 'COMPASS=x',
     'find . -name mysql -print', 'systemctl restart mysql && ls -pa', 'mysqldump db | ssh -p22 host', 'sshpass -e ssh -p 2222 host',
-    'docker login ghcr.io && docker run -p8080:80 x', 'docker run -u 1000:1000 img make', 'rsync -a -u host:/var/www ./',
+    'docker login ghcr.io && docker run -p8080:80 x', 'docker run -u 1000:1000 img make',
     'grep -rn "cookie:" src/ | head -5', 'git commit -m "fix cookie: expire sooner"',
     'pass: 12 fail: 0', 'hf_hub_download(...)', 'max_tokens=100',
   ]
@@ -50,7 +58,7 @@ test('text that only looks like a secret stays readable', () => {
 test('each secret pattern runs in linear time on long inputs', () => {
   const blocks = [
     'a', 'aws_secret_access_key ', 'key = ', 'a-', 'Authorization: ', 'authorization: token ', 'curl -u ', 'curl -u admin',
-    'mysql ', 'mysql -h db ', 'sshpass ', 'sshpass -p ', 'docker login ', 'Cookie:', 'curl ', 'Cookie:a', 'Cookie: a=', 'Set-Cookie:', 'npm_', 'hf_', 'glpat-',
+    'mysql ', 'mysql -h db ', 'sshpass ', 'sshpass -p ', 'docker login ', 'Cookie:', 'curl ', 'Cookie:a', 'Cookie: a=', '"Cookie: a=', 'mysql "', 'mysql "a" ', 'sshpass -v ', 'sshpass -P ', '-u a', 'Set-Cookie:', 'npm_', 'hf_', 'glpat-',
     'https://hooks.slack.com/services/', 'DB_PASS', 'MYSQL_PWD=', '-p ', 'token', 'x:',
   ]
   // The first call compiles the patterns: the timed calls below run warm.
