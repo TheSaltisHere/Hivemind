@@ -33,8 +33,9 @@ Free, for the Claude desktop app. Tested on Mac.
   When Claude asks you a question, it stands on the question with a bubble until you answer. When a turn ends while
   you're in another window, it holds up a flag until you're back: green for finished (not while helpers are still
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
-  a row. At 80% of the 5-hour or weekly limit it holds up a sign with the time until that limit resets, once per limit. It earns a
-  scarf at level 2, a medal at level 4 and a crown at level 7.
+  a row. At 80% of the 5-hour or weekly limit it holds up a sign with the time until that limit resets, once per limit.
+  When a limit is used up it sleeps until the limit resets or you carry on. It earns a scarf at level 2, a medal at
+  level 4 and a crown at level 7.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
   If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
 
