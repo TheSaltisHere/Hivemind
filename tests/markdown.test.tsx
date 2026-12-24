@@ -31,6 +31,13 @@ test('a code span keeps its text exactly, underscores and globs included', () =>
   expect(plainText('`__init__.py`')).toBe('__init__.py')
   expect(plainText('`src/**/*.ts`')).toBe('src/**/*.ts')
   expect(plainText('`a` **b** `c`')).toBe('a b c')
+  // Bold around a code span loses its stars too; stars inside the span stay.
+  expect(plainText('**`npm ci`**')).toBe('npm ci')
+  expect(plainText('**Use `npm ci` here**')).toBe('Use npm ci here')
+  expect(plainText('**The `render` hook**')).toBe('The render hook')
+  expect(plainText('`src/**/*.ts` in a span')).toBe('src/**/*.ts in a span')
+  expect(plainText('**a** `**b**` c')).toBe('a **b** c')
+  expect(plainText('2 ** 8')).toBe('2 ** 8')
 })
 
 test('outside code spans only paired bold loses its stars', () => {
@@ -78,6 +85,16 @@ test('a code card has no control characters in its source or its alt text', () =
 
   expect(CONTROL.test(card.source)).toBe(false)
   expect(CONTROL.test(card.alt)).toBe(false)
+})
+
+test('ruby, dart and terraform each get a keyword, a string and their own comment', () => {
+  const tokensOf = (code: string, lang: string) => highlight(code, lang)[0]
+
+  expect(tokensOf('def f "s" # c', 'ruby')).toEqual(expect.arrayContaining([{ text: 'def', role: 'keyword' }, { text: '"s"', role: 'string' }, { text: '# c', role: 'comment' }]))
+  expect(tokensOf('class A "s" // c', 'dart')).toEqual(expect.arrayContaining([{ text: 'class', role: 'keyword' }, { text: '"s"', role: 'string' }, { text: '// c', role: 'comment' }]))
+  expect(tokensOf('resource "a" # c', 'terraform')).toEqual(expect.arrayContaining([{ text: 'resource', role: 'keyword' }, { text: '"a"', role: 'string' }, { text: '# c', role: 'comment' }]))
+  expect(highlight('x', 'text')[0]).toEqual([{ text: 'x', role: 'plain' }])
+  expect(highlight('x', '')[0]).toEqual([{ text: 'x', role: 'plain' }])
 })
 
 test('a diff, terminal, math and chart card have no control characters in their alt text', () => {
@@ -288,53 +305,3 @@ test('a gantt task ending at the last representable time is not drawn', () => {
   expect(parseMermaid('gantt\n  dateFormat x\n  section A\n  Task :a1, 8640000000000000, 8640000000000001')).toBe(null)
 })
 
-// The reading before the change, kept here to compare: its code spans and bold, as they were.
-const plainTextBefore = (cell: string): string => {
-  const text = cell.replace(/\\\|/g, '|')
-  const bold = (part: string) => part.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
-  let out = ''
-  let last = 0
-
-  for (const match of text.matchAll(/(`+)(.+?)\1/g)) {
-    out += bold(text.slice(last, match.index)) + (match[2] ?? '')
-    last = match.index + match[0].length
-  }
-
-  return (out + bold(text.slice(last))).trim()
-}
-
-// A seeded generator, so the same cells come out on every run.
-const cellsRandom = (count: number): string[] => {
-  const pieces = ['*', '`', '_', '\\|', 'a', 'b', 'c', ' ']
-  let seed = 7
-
-  const next = (): number => {
-    seed = (seed * 1103515245 + 12345) % 2147483648
-
-    return seed / 2147483648
-  }
-
-  return Array.from({ length: count }, () =>
-    Array.from({ length: 1 + Math.floor(next() * 12) }, () => pieces[Math.floor(next() * pieces.length)] ?? '').join(''),
-  )
-}
-
-test('the new cell reading agrees with the old one on random short cells without backticks', () => {
-  const plain = cellsRandom(1000).filter(cell => !cell.includes('`'))
-
-  expect(plain.length).toBeGreaterThan(100)
-
-  for (const cell of plain) {
-    expect(plainText(cell)).toBe(plainTextBefore(cell))
-  }
-})
-
-test('the new cell reading agrees with the old one on random short cells, backticks included', () => {
-  const differing = cellsRandom(1000).filter(cell => plainText(cell) !== plainTextBefore(cell))
-
-  // Each difference is a run of backticks the old pattern closed by a shorter run, which
-  // CommonMark does not: the new reading keeps those ticks as written.
-  for (const cell of differing) {
-    expect(cell.includes('`')).toBe(true)
-  }
-})

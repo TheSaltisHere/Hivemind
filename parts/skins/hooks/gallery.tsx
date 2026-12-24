@@ -144,7 +144,7 @@ export function galleryPane(look: Look, columns: number) {
           )}
       {svg === undefined
         ? section('Code block, highlighted', codeRows(look, 'ts', CODE))
-        : section('Code block card', codeCard(look, 'ts', CODE, svg, width))}
+        : section('Code block card', codeCard(look, 'ts', CODE, svg, width) ?? codeRows(look, 'ts', CODE))}
       {section('Table', replyRows(look, [TABLE], width, svg))}
       {svg === undefined
         ? section('Spinner', spinnerRow(look, look.skin.spinner[0] ?? 'Working', 3, 12_000))

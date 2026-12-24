@@ -125,3 +125,13 @@ test('a formula past the cap shows its source, and the reply is not dropped', as
   expect(drawn.text.includes('MATH')).toBe(false)
   expect(drawn.text.includes('x+x+')).toBe(true)
 })
+
+test('dense code and a table after it both draw as vectors, each within the size cap', async ($, on) => {
+  await started($, on, 'on')
+  const dense = Array.from({ length: 80 }, () => '1;2;3;'.repeat(12)).join('\n')
+  const drawn = await reply($, DESKTOP, `\`\`\`ts\n${dense}\n\`\`\`\n\n| a | b |\n|---|---|\n| 1 | 2 |`)
+
+  expect(drawn.text.includes('stock row')).toBe(false)
+  expect(drawn.svgs).toHaveLength(2)
+  expect(drawn.sources.every(source => source.length <= MAX_SVG_SOURCE)).toBe(true)
+})
