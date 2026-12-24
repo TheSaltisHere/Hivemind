@@ -96,17 +96,19 @@ export function hardBreaks(markdown: string): string {
 // Longer than this a cell stays as written: the patterns below look ahead from every mark.
 const MAX_CELL = 2000
 
-// A `[label](url)` link as the reader sees it: its label, the address left out.
-export const linkLabels = (text: string): string => text.replace(/\[([^[\]]*)\]\([^)\s]{0,2048}\)/g, '$1')
+// A `[label](url)` link or `![alt](src)` image as the reader sees it: its label or alt, the address
+// left out. A code span is kept as written, a link inside it included.
+export const linkLabels = (text: string): string =>
+  text.replace(
+    /(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|!?\[((?:`[^`\n]*`|[^[\]`])*)\]\((?:[^()\s]|\([^()\s]{0,2048}\)){0,2048}\)/g,
+    (all: string, _ticks?: string, label?: string) => label ?? all,
+  )
 
 // A cell as written: `\|` is a bar.
 const sourceCell = (cell: string): string => cell.replace(/\\\|/g, '|').trim()
 
-// A link shows its label; strike and italic marks go where they hug a word, so `2 * 3 * 4` stays.
-const marksOff = (text: string): string =>
-  linkLabels(text)
-    .replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '$1')
-    .replace(/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?!\*)/g, '$1')
+// A strike mark goes where it hugs a word.
+const marksOff = (text: string): string => text.replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '$1')
 
 // A cell as the reader sees it. Text in a code span keeps every character as written, the
 // ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
@@ -120,7 +122,7 @@ export function plainText(cell: string): string {
 
   // A run of ticks is closed by the next run of the same length. Split on it, every third part is a span's text.
   // A span's stars become \x01 so the bold pairs, which may wrap the span, leave them alone.
-  return text
+  return linkLabels(text)
     .split(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/)
     .map((part, i) => (i % 3 === 0 ? marksOff(part) : i % 3 === 1 ? '' : part.replace(/\*/g, '\x01')))
     .join('')

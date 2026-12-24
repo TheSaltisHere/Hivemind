@@ -134,3 +134,30 @@ test('reading the design tool saves nothing, so another session\u2019s prefs sta
   await $.tool.call({ tool: 'mcp__hivemind__design', action: 'show' } as never)
   expect(store.get('prefs')).toBe(saved)
 })
+
+test('pin pins the folder the session is in now, and a later change saves there', async ($, on) => {
+  const where = { cwd: '/work' }
+  const { clock, store } = computer(on, where)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  where.cwd = '/elsewhere'
+  await $.command.run({ command: 'skin', args: 'pin' } as never)
+  await $.command.run({ command: 'skin', args: 'band off' } as never)
+  expect(Object.keys(store.get('folders') as object)).toEqual(['/elsewhere'])
+  expect((store.get('folders') as Record<string, { band: boolean }>)['/elsewhere']?.band).toBe(false)
+})
+
+test('unpin unpins the folder the session was loaded in, though it has moved', async ($, on) => {
+  const where = { cwd: '/work' }
+  const { clock, store } = computer(on, where)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  await $.command.run({ command: 'skin', args: 'pin' } as never)
+  where.cwd = '/elsewhere'
+  await $.command.run({ command: 'skin', args: 'unpin' } as never)
+  expect(Object.keys(store.get('folders') as object)).toEqual([])
+})
