@@ -331,7 +331,7 @@ test('the menu on the pulse picks how far back it looks', { options: { panels: '
   await $.ui.select({ plugin: 'hivemind', key: 'pulse-for', value: '1440' } as never)
   expect((state.get('view') as { pulseFor: number }).pulseFor).toBe(1440)
   const after = await drawn($, 66, 'desktop')
-  expect(after).toContain('█')
+  expect(after).toContain('3 actions')
 
   // A period of an earlier version falls back to the first one.
   state.set('view', { pulseFor: 180 })
@@ -345,10 +345,41 @@ test('the bars of each period fill the width they have, up to 30', { options: { 
     for (const [i, period] of PERIODS.entries()) {
       state.set('view', { pulseFor: period.minutes })
       const text = await drawn($, width, 'desktop')
-      const glyphs = [...text].filter(c => '▁▂▃▄▅▆▇█'.includes(c)).length
-      expect([width, period.minutes, glyphs]).toEqual([width, period.minutes, counts[i]])
+      const boxes = count(text, '"backgroundColor"')
+      expect([width, period.minutes, boxes]).toEqual([width, period.minutes, counts[i]])
     }
   }
+})
+
+test('the pulse says how many actions ran and how many failed, and where its bars start and end', { options: { panels: 'pulse' } }, async ($, on) => {
+  const now = Math.floor(NOW / 60_000)
+  const { state } = await started($, on, { pulse: [{ at: now - 100, calls: 5, errors: 1 }, { at: now, calls: 2, errors: 0 }] })
+  // The last hour holds the two calls of now: the one that failed is older than that.
+  const hour = await drawn($, 66, 'desktop')
+  expect(hour).toContain('2 actions')
+  expect(hour).not.toContain('failed')
+  expect(hour).toContain('1 hour ago')
+  expect(hour).toContain('now')
+
+  state.set('view', { pulseFor: 1440 })
+  const day = await drawn($, 66, 'desktop')
+  expect(day).toContain('7 actions')
+  expect(day).toContain('1 failed')
+  expect(day).toContain('24 hours ago')
+})
+
+test('one action is said as one', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 1, errors: 0 }] })
+  const text = await drawn($, 66, 'desktop')
+  expect(text).toContain('1 action')
+  expect(text).not.toContain('1 actions')
+})
+
+test('on the terminal the pulse draws its bars as glyphs, and on desktop as boxes', { options: { panels: 'pulse' } }, async ($, on) => {
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }] })
+  const glyphs = (text: string) => [...text].filter(c => '▁▂▃▄▅▆▇█'.includes(c)).length
+  expect(glyphs(await drawn($, 66, 'terminal'))).toBeGreaterThan(0)
+  expect(glyphs(await drawn($, 66, 'desktop'))).toBe(0)
 })
 
 test('a cost over a hundred dollars keeps its cents', () => {

@@ -100,15 +100,15 @@ test('bars shows the last minutes, oldest first, scaled to the busiest one', () 
     { at: 12, calls: 6, errors: 0 },
   ]
   expect(bars(list, 12, 4, 1)).toEqual([
-    { glyph: '▁', isError: false, isQuiet: true },
-    { glyph: '▄', isError: true, isQuiet: false },
-    { glyph: '▁', isError: false, isQuiet: true },
-    { glyph: '█', isError: false, isQuiet: false },
+    { level: 0, glyph: '▁', calls: 0, errors: 0 },
+    { level: 4, glyph: '▄', calls: 3, errors: 1 },
+    { level: 0, glyph: '▁', calls: 0, errors: 0 },
+    { level: 8, glyph: '█', calls: 6, errors: 0 },
   ])
 })
 
 test('bars with no calls is all quiet', () => {
-  expect(bars([], 5, 3, 1).map(b => [b.glyph, b.isQuiet])).toEqual([['▁', true], ['▁', true], ['▁', true]])
+  expect(bars([], 5, 3, 1).map(b => [b.glyph, b.level])).toEqual([['▁', 0], ['▁', 0], ['▁', 0]])
   expect(bars([], 5, 0, 1)).toEqual([])
 })
 
@@ -120,8 +120,8 @@ test('bars over a longer period gather several minutes in one bar', () => {
   ]
   // Stretches of six minutes: 6-11, 12-17 and 18-23.
   expect(bars(list, 20, 3, 6)).toEqual([
-    { glyph: '▁', isError: false, isQuiet: true },
-    { glyph: '█', isError: true, isQuiet: false },
-    { glyph: '▄', isError: false, isQuiet: false },
+    { level: 0, glyph: '▁', calls: 0, errors: 0 },
+    { level: 8, glyph: '█', calls: 4, errors: 1 },
+    { level: 4, glyph: '▄', calls: 2, errors: 0 },
   ])
 })

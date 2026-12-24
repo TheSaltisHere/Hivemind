@@ -72,7 +72,8 @@ export function gather(list: readonly Beat[], minute: number): Beat[] {
 export const beat = (list: Beat[], minute: number, isError: boolean): Beat[] =>
   gather([...list, { at: minute, calls: 1, errors: isError ? 1 : 0 }], minute)
 
-export type Bar = { glyph: string; isError: boolean; isQuiet: boolean }
+/** One stretch of the pulse: its level, 0 for no calls and 1 to 8 for the busiest of the bars, and its glyph (the lowest for level 0). */
+export type Bar = { level: number; glyph: string; calls: number; errors: number }
 
 /** The last `count` stretches of `per` minutes, the newest one holding `minute`, oldest first, each as a bar scaled to the busiest of them. */
 export function bars(list: Beat[], minute: number, count: number, per: number): Bar[] {
@@ -84,8 +85,7 @@ export function bars(list: Beat[], minute: number, count: number, per: number): 
   })
   const busiest = Math.max(0, ...shown.map(s => s.calls))
   return shown.map(s => {
-    if (s.calls === 0) return { glyph: GLYPHS[0]!, isError: false, isQuiet: true }
-    const level = Math.min(GLYPHS.length - 1, Math.ceil((s.calls / busiest) * GLYPHS.length) - 1)
-    return { glyph: GLYPHS[level]!, isError: s.errors > 0, isQuiet: false }
+    const level = s.calls === 0 ? 0 : Math.min(GLYPHS.length, Math.ceil((s.calls / busiest) * GLYPHS.length))
+    return { level, glyph: GLYPHS[Math.max(0, level - 1)]!, calls: s.calls, errors: s.errors }
   })
 }

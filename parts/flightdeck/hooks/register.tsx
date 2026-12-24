@@ -89,6 +89,8 @@ import { LOOKS, chooseLook } from '../../window/register'
 // The pane's id keeps its first name, so that the app still knows the pane.
 const PANE = 'flightdeck'
 const TITLE = 'Hivemind'
+/** How tall the pulse's busiest bar is, in lines, where bars are drawn as boxes. */
+const PULSE_HEIGHT = 2.5
 
 
 // ---------------------------------------------------------------- state
@@ -1157,9 +1159,13 @@ export const register: Register = (on, options) => {
       const period = PERIODS.find(p => p.minutes === v.pulseFor) ?? PERIODS[0]
       // Where its bars do not fit, there are fewer, each standing for a multiple of that time.
       const per = period.per * Math.ceil(period.minutes / period.per / (w - 4))
+      const list = bars(pu, minuteNow, Math.ceil(period.minutes / per), per)
+      const calls = list.reduce((n, b) => n + b.calls, 0)
+      const errors = list.reduce((n, b) => n + b.errors, 0)
+      const hue = (b: { calls: number; errors: number }) => (b.errors > 0 ? C.warn : b.calls === 0 ? C.faint : C.gate)
       const runs: { text: string; color: string }[] = []
-      for (const b of bars(pu, minuteNow, Math.ceil(period.minutes / per), per)) {
-        const color = b.isError ? C.warn : b.isQuiet ? C.faint : C.gate
+      for (const b of list) {
+        const color = hue(b)
         const last = runs[runs.length - 1]
         if (last && last.color === color) last.text += b.glyph
         else runs.push({ text: b.glyph, color })
@@ -1180,15 +1186,38 @@ export const register: Register = (on, options) => {
               />
             </Box>
           </Box>
-          <Box overflow="hidden">
-            <Text wrap="truncate" {...(mono ? { mono: true } : {})}>
-              {runs.map(r => (
-                <Text color={r.color}>
-                  {r.text}
-                </Text>
+          <Text wrap="truncate">
+            <Text color={C.text}>{`${calls} ${calls === 1 ? 'action' : 'actions'}`}</Text>
+            {errors > 0 ? <Text color={C.dim}>{' · '}</Text> : null}
+            {errors > 0 ? <Text color={C.warn}>{`${errors} failed`}</Text> : null}
+          </Text>
+          {isTerminal ? (
+            <Box overflow="hidden">
+              <Text wrap="truncate" {...(mono ? { mono: true } : {})}>
+                {runs.map(r => (
+                  <Text color={r.color}>
+                    {r.text}
+                  </Text>
+                ))}
+              </Text>
+            </Box>
+          ) : (
+            <Box justifyContent="space-between" alignItems="flex-end" height={PULSE_HEIGHT}>
+              {list.map(b => (
+                <Box
+                  width={`${Math.floor(90 / list.length)}%`}
+                  height={b.calls === 0 ? 0.15 : (b.level / 8) * PULSE_HEIGHT}
+                  backgroundColor={hue(b)}
+                />
               ))}
-            </Text>
-          </Box>
+            </Box>
+          )}
+          {isTerminal ? null : (
+            <Box justifyContent="space-between">
+              <Text color={C.dim}>{`${period.label} ago`}</Text>
+              <Text color={C.dim}>now</Text>
+            </Box>
+          )}
         </Box>
       )
     }
@@ -1455,7 +1484,7 @@ export const register: Register = (on, options) => {
     // The main box's speed line, the legend's gap and the gap above the log are a row each.
     const used = 2 + legendGap + 5 + (m.speed ? 1 : 0) + 1 + (showArchitect ? 6 : 0) + 6 + (v.gateOpen ? 5 : 0) +
       (cards.length > MAX_CARDS ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3 +
-      (panels.includes('fuel') ? 4 : 0) + (panels.includes('level') ? 5 : 0) + (panels.includes('pulse') ? 4 : 0) +
+      (panels.includes('fuel') ? 4 : 0) + (panels.includes('level') ? 5 : 0) + (panels.includes('pulse') ? (isTerminal ? 5 : 8) : 0) +
       (panels.includes('spend') ? 4 : 0) + (wt ? 4 : 0)
     const bodyRows = e.props.scroll?.bodyRows ?? e.viewport?.rows ?? 40
     const nLog = logRows(bodyRows, used)
