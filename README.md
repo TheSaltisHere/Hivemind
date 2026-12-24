@@ -21,8 +21,8 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Fuel:** your usage limits, and about when the 5-hour one runs out at your pace.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
   - **Pulse:** up to the last 30 minutes, red where something failed.
-  - **Spent:** cost per day over the last 7 days, counted from the day you install it. On a monthly plan it is only an
-    estimate.
+  - **Spent:** what this session has cost so far, straight from Claude Code, and what the last turn cost. On a monthly
+    plan it is only an estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
   buttons at the top of the dashboard.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
@@ -149,8 +149,10 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 - The usage bar (`/skin band`, off by default) has a button that runs `/compact` when you press it.
 - If you also have a mod called `skin-code`, it is given a reply's text and asked whether it draws that reply.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
-  styles you made, styles pinned to folders (with the folder's path), your points, the cost per day (last 7 days)
-  and which usage limit it already warned about.
+  styles you made, styles pinned to folders (with the folder's path), your points and which usage limit it already
+  warned about.
+- It keeps the dashboard's counts and its log with the conversation, in the session file that Claude Code saves on your
+  computer, so they are still there when you open the session again.
 - The mod makes no network requests of its own.
 - In the desktop app, the chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
   Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also
