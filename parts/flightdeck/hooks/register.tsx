@@ -272,19 +272,24 @@ const CENT = 0.01
  */
 async function recordSpend($: EngineInterface, usd: number | undefined) {
   if (usd === undefined) return
+  let added = 0
+  let claimed = false
   try {
-    let added = 0
     await update($, costSeen, seen => {
+      // The first reading since a resume is only a start: nothing is added for what the session cost before it.
+      if (seen === null) return usd
       added = costAdded(seen, usd)
       return added >= CENT ? usd : seen
     })
     if (added < CENT) return
+    claimed = true
     const now = await $.clock.now()
     const day = dayKey(now)
     const saved = await changeSaved($, 'spend', spendFrom, s => spent(s, day, added, now))
     await update($, spend, () => saved)
   } catch {
-    // The panel is a view: a save that fails leaves the spend as it was.
+    // The panel is a view: a save that fails leaves the spend as it was, and the claimed cost is counted again next time.
+    if (claimed) await update($, costSeen, () => usd - added).catch(() => undefined)
   }
 }
 
@@ -296,6 +301,7 @@ async function noteMode($: EngineInterface, mode: string | undefined) {
 
 export const register: Register = (on, options) => {
   const cfg = parseConfig(options)
+  const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
 
@@ -351,6 +357,8 @@ export const register: Register = (on, options) => {
     }
     // The process goes on in another conversation, whose first request may find no fill: no compaction.
     if (e.reason === 'clear' || e.reason === 'resume') await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), hasFill: false }))
+    // The cost count starts again: after a clear from zero, after a resume from the first reading that follows.
+    if (e.reason === 'clear' || e.reason === 'resume') await update($, costSeen, () => (e.reason === 'clear' ? 0 : null))
     return next(e)
   })
 
@@ -1174,7 +1182,7 @@ export const register: Register = (on, options) => {
             )
           })}
           {pace !== null ? (
-            <Text color={pace === 'lasts' ? C.dim : C.amber} wrap="truncate">
+            <Text color={pace === 'lasts' ? C.dim : C.amber} wrap="wrap">
               {pace === 'lasts' ? 'at this pace: lasts until the reset' : `at this pace: empty around ${fmtHour(pace)}`}
             </Text>
           ) : null}
@@ -1190,11 +1198,13 @@ export const register: Register = (on, options) => {
           <Text color={C.arch} bold wrap="truncate">
             {`LEVEL ${level.level}`}
           </Text>
-          <Box flexShrink={1} overflow="hidden">
-            <Text color={C.dim} wrap="truncate">
-              {nextExtra ? `next: ${nextExtra.name}` : 'all extras earned'}
-            </Text>
-          </Box>
+          {isPetOn ? (
+            <Box flexShrink={1} overflow="hidden">
+              <Text color={C.dim} wrap="truncate">
+                {nextExtra ? `next: ${nextExtra.name}` : 'all earned'}
+              </Text>
+            </Box>
+          ) : null}
         </Box>
         {line(
           [
@@ -1212,8 +1222,9 @@ export const register: Register = (on, options) => {
 
     // ---- pulse: the calls of the last 30 minutes, one bar a minute, red where a call failed
     const pulsePanel = (w: number) => {
+      const count = Math.min(30, w - 4)
       const runs: { text: string; color: string }[] = []
-      for (const b of bars(pu, minuteNow, Math.min(30, w - 4))) {
+      for (const b of bars(pu, minuteNow, count)) {
         const color = b.isError ? C.warn : b.isQuiet ? C.faint : C.gate
         const last = runs[runs.length - 1]
         if (last && last.color === color) last.text += b.glyph
@@ -1226,13 +1237,13 @@ export const register: Register = (on, options) => {
               PULSE
             </Text>
             <Box flexShrink={0}>
-              <Text color={C.dim}>last 30 min</Text>
+              <Text color={C.dim}>{`last ${count} min`}</Text>
             </Box>
           </Box>
           <Box overflow="hidden">
             <Text wrap="truncate" {...(mono ? { mono: true } : {})}>
-              {runs.map((r, i) => (
-                <Text key={i} color={r.color}>
+              {runs.map(r => (
+                <Text color={r.color}>
                   {r.text}
                 </Text>
               ))}
@@ -1280,14 +1291,15 @@ export const register: Register = (on, options) => {
     // ---- waiting: the session waits on the person; a boxed row under the title, or a plain first row in mini
     const waitingDetail = (waitsOn: string) => {
       if (waitsOn === 'permission prompt') {
-        const ask = [...g.recent].reverse().find(c => c.verdict === 'ask')
+        // Prompts come one at a time: the oldest one whose call is still open is the one the person is asked about.
+        const ask = g.recent.find(c => c.verdict === 'ask' && callLoop.has(c.id))
         return ask ? `wants to run: ${ask.detail}` : 'needs your OK'
       }
       if (waitsOn === 'input needed') return 'has a question for you'
       return 'needs your answer'
     }
     const waitingMarker = hasBlink ? (
-      <els.Client key="waiting-blink" module="./blink.tsx" props={{ color: C.amber }} />
+      <els.Client key="waiting-blink" module="./blink.tsx" props={{ color: C.amber, off: C.line }} />
     ) : (
       <Text color={C.amber}>▶</Text>
     )

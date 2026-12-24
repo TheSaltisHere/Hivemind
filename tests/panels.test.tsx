@@ -15,6 +15,7 @@ function computer(on: On, five: { percentUsed: number; resetsAt: string } | null
   const clock = mock.clock(on, { now: NOW })
   const store = new Map<string, unknown>()
   const state = new Map<string, unknown>()
+  const failSaves = { spend: false } // a save of the spend is refused, as a full or locked store refuses it
   on('session.cwd', () => ({ value: '/work' }))
   on('session.start', () => ({ cwd: '/work' }))
   on('env.get', () => ({ value: undefined }))
@@ -24,9 +25,10 @@ function computer(on: On, five: { percentUsed: number; resetsAt: string } | null
     const stored = store.has(e.key) ? store.get(e.key) : null
     return (e.isVersioned ? { value: stored, version: 1 } : { value: stored }) as never
   })
-  on('store.set', (_$, e) => (store.set(e.key, e.value), { value: { isSet: true, version: 2 } }) as never)
+  on('store.set', (_$, e) => (failSaves.spend && e.key === 'spend' ? { value: { isSet: false, version: 2 } } : (store.set(e.key, e.value), { value: { isSet: true, version: 2 } })) as never)
   on('state.get', (_$, e) => ({ value: { value: state.get(e.key), version: state.has(e.key) ? 1 : 0 } }) as never)
   on('state.set', (_$, e) => (state.set(e.key, e.value), { value: { isSet: true, version: 1 } }) as never)
+  on('session.end', () => ({ sessionId: 's' }) as never)
   on('ui.log', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
   on('ui.status', () => ({ value: undefined }))
@@ -45,7 +47,7 @@ function computer(on: On, five: { percentUsed: number; resetsAt: string } | null
   on('session.state', (_$, e) => ({ status: e.status }) as never)
   on('session.measure', (_$, e) => ({ changed: e.changed }) as never)
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock row'] }))
-  return { clock, store, state }
+  return { clock, store, state, failSaves }
 }
 
 // Every box with something in it: a limit near its cap, a level, calls in the last minutes, a week of spend, a wait.
@@ -82,12 +84,12 @@ async function drawn($: Engine, bodyColumns: number, surface: string) {
 
 // Starts a session, then sets the atoms it is given, as a session that has been running holds them.
 async function started($: Engine, on: On, atoms: Record<string, unknown>, five: typeof FIVE | null = FIVE) {
-  const { clock, store, state } = computer(on, five)
+  const { clock, store, state, failSaves } = computer(on, five)
   const start = $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await clock.advance(1000)
   await start
   for (const [key, value] of Object.entries(atoms)) state.set(key, value)
-  return { clock, store, state }
+  return { clock, store, state, failSaves }
 }
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -100,7 +102,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
         expect([title, text.includes(title)]).toEqual([title, true])
       }
       if (columns >= 40) {
-        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', 'last 30 min', 'all extras earned']) {
+        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', 'last 30 min', 'all earned']) {
           expect([value, text.includes(value)]).toEqual([value, true])
         }
       }
@@ -108,19 +110,53 @@ for (const surface of ['terminal', 'desktop'] as const) {
   }
 }
 
+// A Bash call that asks for the person's OK, and stays open until it is released, as a call does while it waits.
+function holdAsk(on: On) {
+  const finishers: Array<() => void> = []
+  on('tool.check', () => ({ decision: 'ask' }) as never)
+  on('tool.call', () => new Promise(done => finishers.push(() => done({ result: 'ok' }) as never)) as never)
+  return () => finishers.forEach(finish => finish())
+}
+
 test('the waiting box says what the session waits on, and goes when the session is busy again', { options: { panels: ALL } }, async ($, on) => {
-  await started($, on, { gate: SAVED.gate })
+  const release = holdAsk(on)
+  await started($, on, {})
   expect(await drawn($, 66, 'desktop')).not.toContain('WAITING FOR YOU')
 
+  // The permission check asks; the call it guards is held open until the person answers.
+  await $.tool.check({ tool: 'Bash', input: { command: 'npm test' }, tool_use_id: 'c1' } as never)
+  void $.tool.call({ tool: 'Bash', command: 'npm test', tool_use_id: 'c1' } as never).catch(() => undefined)
   await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' } as never)
   const waiting = await drawn($, 66, 'desktop')
   expect(waiting).toContain('WAITING FOR YOU')
   expect(waiting).toContain('wants to run: Bash → npm test')
   expect(waiting).toContain('WAITING')
+  release()
 
   await $.session.state({ status: 'busy' } as never)
   const busy = await drawn($, 66, 'desktop')
   expect(busy).not.toContain('WAITING FOR YOU')
+})
+
+test('a prompt whose call has ended is no longer waited on', { options: { panels: ALL } }, async ($, on) => {
+  on('tool.check', () => ({ decision: 'ask' }) as never)
+  await started($, on, {})
+  await $.tool.check({ tool: 'Bash', input: { command: 'npm test' }, tool_use_id: 'c1' } as never)
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' } as never)
+  expect(await drawn($, 66, 'desktop')).toContain('needs your OK')
+})
+
+test('of two open prompts, the oldest is the one the box names', { options: { panels: ALL } }, async ($, on) => {
+  const release = holdAsk(on)
+  await started($, on, {})
+  const asks = [['c1', 'npm test'], ['c2', 'npm run build']] as const
+  for (const [id, command] of asks) await $.tool.check({ tool: 'Bash', input: { command }, tool_use_id: id } as never)
+  for (const [id, command] of asks) void $.tool.call({ tool: 'Bash', command, tool_use_id: id } as never).catch(() => undefined)
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' } as never)
+  const waiting = await drawn($, 66, 'desktop')
+  expect(waiting).toContain('wants to run: Bash → npm test')
+  expect(waiting).not.toContain('npm run build')
+  release()
 })
 
 test('a waiting session keeps its wait while it waits on the same thing', { options: { panels: ALL } }, async ($, on) => {
@@ -138,6 +174,18 @@ test('the waiting row is the first row in mini, without a box', { options: { pan
   for (const surface of ['terminal', 'desktop'] as const) {
     expect((await drawn($, 66, surface)).includes('WAITING FOR YOU')).toBe(true)
   }
+})
+
+test('with the pet off, the level box names no next extra, since the pet wears none', { options: { panels: ALL, pet: false } }, async ($, on) => {
+  await started($, on, { ...SAVED, score: { xp: 50, tests: 1, commits: 0, merges: 0 } })
+  const text = await drawn($, 66, 'desktop')
+  expect(text).toContain('LEVEL 1')
+  expect(text).not.toContain('next:')
+})
+
+test('with the pet on, the level box names the next extra', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, { ...SAVED, score: { xp: 50, tests: 1, commits: 0, merges: 0 } })
+  expect(await drawn($, 66, 'desktop')).toContain('next: scarf')
 })
 
 test('the main box keeps the limits when fuel is left out of the panels', { options: { panels: WITHOUT_FUEL } }, async ($, on) => {
@@ -166,4 +214,38 @@ test('a cost step under a cent is not saved until the steps add up', { options: 
   await measure(0.012)
   const spend = store.get('spend') as Record<string, number>
   expect(Math.abs(spend[dayKey(NOW)]! - 0.012) < 1e-9).toBe(true)
+})
+
+// A cost step is counted once: a session that resumes starts from its first reading, and a clear starts the count over.
+const measured = ($: Engine, usd: number) =>
+  $.session.measure({ context: { window: 200000, tokens: 1000 }, rateLimits: [], cost: { usd }, changed: ['cost'] } as never)
+
+test('a resumed session counts its cost from the first reading on, not from what it cost before', { options: { panels: ALL } }, async ($, on) => {
+  const { store } = await started($, on, {})
+  await $.session.end({ reason: 'resume' } as never)
+  await measured($, 10)
+  expect(store.get('spend')).toBeUndefined()
+
+  await measured($, 10.5)
+  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.5) < 1e-9).toBe(true)
+})
+
+test('a cleared session starts its count at zero, so the cost after the clear is all counted', { options: { panels: ALL } }, async ($, on) => {
+  const { store } = await started($, on, {})
+  await measured($, 0.04)
+  await $.session.end({ reason: 'clear' } as never)
+  await measured($, 0.3)
+  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.34) < 1e-9).toBe(true)
+})
+
+test('a cost whose save fails is counted again when a later save works', { options: { panels: ALL } }, async ($, on) => {
+  const { store, failSaves } = await started($, on, {})
+  await measured($, 0)
+  failSaves.spend = true
+  await measured($, 0.5)
+  expect(store.get('spend')).toBeUndefined()
+
+  failSaves.spend = false
+  await measured($, 0.8)
+  expect(Math.abs((store.get('spend') as Record<string, number>)[dayKey(NOW)]! - 0.8) < 1e-9).toBe(true)
 })

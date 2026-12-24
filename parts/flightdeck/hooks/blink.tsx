@@ -1,7 +1,7 @@
-// The waiting marker: a ▶ that blinks on the surface's frame clock. Off, it is a space of the same width, so nothing moves.
+// The waiting marker: a ▶ that blinks on the surface's frame clock. Off, it is still a ▶, in the `off` color, so the text never shifts.
 import type { ClientModule } from 'claude-code'
 
-type Props = { color: string }
+type Props = { color: string; off: string }
 type Ref = { on: boolean }
 type State = { ref: Ref }
 
@@ -20,7 +20,7 @@ const Blink: ClientModule<Props, State> = (props, surface) => {
       })
     }
   }
-  return <Text color={props.color}>{ref.on ? '▶' : ' '}</Text>
+  return <Text color={ref.on ? props.color : props.off}>▶</Text>
 }
 
 export default Blink

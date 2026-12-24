@@ -5,7 +5,7 @@ import { POSES } from '../parts/pet/hooks/poses'
 import { sprite } from '../parts/pet/hooks/sprite'
 import { expect, test } from 'claude-code/testing'
 
-const WEARS: Pose[] = ['idle', 'thinking', 'planning', 'searching', 'reading', 'asleep', 'delegating', 'wave', 'finished', 'stuck', 'limit', 'commit']
+const WEARS: Pose[] = ['idle', 'thinking', 'planning', 'searching', 'reading', 'delegating', 'wave', 'finished', 'stuck', 'limit', 'commit']
 const POSE_NAMES = Object.keys(POSES) as Pose[]
 const look = (pose: Pose, tick: number, level?: number) => ({ pose, tick, helpers: 0, gaze: 0, ...(level === undefined ? {} : { level }) })
 
@@ -17,7 +17,7 @@ for (const pose of POSE_NAMES) {
   })
 }
 
-test('a pose with a costume of its own wears the same at level 7 as at level 1', () => {
+test('a pose with a costume of its own, or asleep under its nightcap, wears the same at level 7 as at level 1', () => {
   const costumed = POSE_NAMES.filter(pose => COSTUMES[pose] !== undefined && !WEARS.includes(pose))
   expect(costumed).toContain('testing')
   for (const pose of POSE_NAMES.filter(pose => !WEARS.includes(pose))) {

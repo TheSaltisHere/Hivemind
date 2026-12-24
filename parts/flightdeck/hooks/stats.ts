@@ -19,7 +19,7 @@ export function emptyAt(limit: { pct: number; resetsAt?: number | null }, now: n
   if (resetsAt === null || resetsAt === undefined || resetsAt <= now) return null
   const start = resetsAt - WINDOW_MS
   const elapsed = now - start
-  if (elapsed < MIN_ELAPSED_MS || elapsed > WINDOW_MS || limit.pct < MIN_PCT) return null
+  if (elapsed < MIN_ELAPSED_MS || limit.pct < MIN_PCT) return null
   if (limit.pct >= 100) return now
   const at = start + (elapsed * 100) / limit.pct
   return at >= resetsAt ? 'lasts' : at

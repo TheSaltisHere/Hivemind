@@ -1,4 +1,5 @@
 // Puts the pet together from its scene, face and costume, as plain rectangles on a small pixel grid.
+import { EXTRAS } from '../../progress/score'
 import { BEHIND, COSTUMES } from './costumes'
 import { extras } from './extras'
 import { signPixels } from './sign'
@@ -17,8 +18,11 @@ type Look = {
 
 // The poses the earned things are worn in: the ones with no costume of their own.
 const WEARS: ReadonlySet<Pose> = new Set<Pose>([
-  'idle', 'thinking', 'planning', 'searching', 'reading', 'asleep', 'delegating', 'wave', 'finished', 'stuck', 'limit', 'commit',
+  'idle', 'thinking', 'planning', 'searching', 'reading', 'delegating', 'wave', 'finished', 'stuck', 'limit', 'commit',
 ])
+
+// The level the crown comes at, from the same table the earned things are read from.
+const CROWN_LEVEL = EXTRAS.find(extra => extra.name === 'crown')?.level ?? Infinity
 
 /** What to draw at a tick, counted from when the pose began. */
 export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose, steps, level, sign }: Look): Pixel[] {
@@ -30,8 +34,8 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
   const isBlinking = tick % 36 >= 34
   const eyes = body.eyes ?? (isBlinking ? 'shut' : 'open')
   const [gazeX, gazeY] = body.gaze ?? [gaze, 0]
-  const isWorn = level !== undefined && COSTUMES[dress] === undefined && WEARS.has(dress)
-  const isCrowned = isWorn && (level ?? 0) >= 7
+  const isWorn = level !== undefined && WEARS.has(dress)
+  const isCrowned = isWorn && (level ?? 0) >= CROWN_LEVEL
 
   const figure = [
     ...(BEHIND[dress]?.(at, tick, arms) ?? []),

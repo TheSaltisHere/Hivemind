@@ -8,14 +8,16 @@ import { EXTRAS, NO_SCORE, levelOf, scored, scoreFrom } from './score'
 
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 
-/** The text of a level-up toast: the medal or scarf the pet earns at that level, if it earns one. */
-const levelUp = (level: number): string => {
-  const extra = EXTRAS.find(found => found.level === level)
+/** The text of a level-up toast: what the pet earns at that level, if anything. */
+const levelUp = (level: number, isPetOn: boolean): string => {
+  const extra = isPetOn ? EXTRAS.find(found => found.level === level) : undefined
 
   return extra === undefined ? `Level ${level}` : `Level ${level}: the pet earned a ${extra.name}`
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const isPetOn = options.pet !== false
+
   on('session.start', { cwd: /./ }, async ($, e, next) => {
     try {
       const stored = await $.store.get('score')
@@ -43,7 +45,7 @@ export const register: Register = on => {
         const level = levelOf(after.xp).level
 
         if (levelOf(before).level < level) {
-          $.ui.toast(levelUp(level))
+          $.ui.toast(levelUp(level, isPetOn))
         }
       }
     } catch {

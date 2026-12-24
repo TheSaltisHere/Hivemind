@@ -148,11 +148,14 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
   }
   const isBusy = state.tick < (SHORT.get(state.pose) ?? 0) && !isMoot(state.pose, props)
 
-  if (won.count !== state.seenWon) {
+  // While the sign is up, a win, an end of the turn and a new stuck run wait until it is down: they are shown then.
+  const isSignUp = state.pose === 'limit' && isBusy
+
+  if (!isSignUp && won.count !== state.seenWon) {
     return { ...state, pose: won.win, tick: 0, seenWon: won.count, quiet: 0, paused: undefined, flag: undefined }
   }
 
-  if (ended.count !== state.seenEnd) {
+  if (!isSignUp && ended.count !== state.seenEnd) {
     const isGood = ended.isGood && !props.stuck?.isOn // an answer while the same run still fails is no success
 
     // Away, the turn ends with a flag: green for done, red for trouble.
@@ -168,7 +171,7 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
 
   // The red flag goes up when the same kind of run has failed again and again. It waits for a question to be answered.
   const stuckCount = props.stuck?.count ?? 0
-  if (stuckCount !== (state.seenStuck ?? 0) && !isPending(doing)) {
+  if (!isSignUp && stuckCount !== (state.seenStuck ?? 0) && !isPending(doing)) {
     if (props.stuck?.isOn) {
       return { ...state, pose: 'stuck', tick: 0, quiet: 0, seenStuck: stuckCount, paused: undefined }
     }

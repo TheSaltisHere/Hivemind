@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { limitOf } from '../../flightdeck/hooks/core'
+import { changeSaved } from '../../progress/saved'
 import type { Doing, Helper, LimitSign, PetProps, Stuck, Won, Work } from '../../../types'
 import { NO_SCORE, levelOf } from '../../progress/score'
 import { STAGE_ROWS } from './moves'
@@ -366,16 +367,18 @@ export const register: Register = on => {
     try {
       const limits = e.rateLimits.map(limitOf)
 
-      if (limits.some(limit => limit.pct >= WARN_AT)) {
-        const now = Date.now()
+      // The pet is drawn in the desktop app only: a measure elsewhere must not use up the warning for the window.
+      if (limits.some(limit => limit.pct >= WARN_AT) && (await $.session.surfaces()).includes('desktop')) {
+        const now = await $.clock.now()
+        // The warnings saved by any session count; this session's own are kept only while the store cannot be read.
         const stored = await $.store.get('warned').then(warnedOf, () => undefined)
-        const due = dueLimit(limits, { ...stored, ...Object.fromEntries(shownSigns) }, now)
+        const due = dueLimit(limits, stored ?? Object.fromEntries(shownSigns), now)
 
         if (due !== undefined) {
           shownSigns.set(due.kind, due.resetsAt)
 
           if (stored !== undefined) {
-            await $.store.set('warned', { ...stored, [due.kind]: due.resetsAt }).catch(() => undefined)
+            await changeSaved($, 'warned', warnedOf, warned => ({ ...warned, [due.kind]: due.resetsAt })).catch(() => undefined)
           }
 
           await update($, limitSign, last => ({ count: last.count + 1, lines: signLines(due, now) })).catch(() => undefined)

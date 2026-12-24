@@ -123,6 +123,19 @@ test('a level up raises a toast, with the medal once level 4 is reached', async 
   expect(toasts.some(text => text.includes('Level 2') && text.includes('scarf'))).toBe(true)
 })
 
+test('with the pet off, a level up toast is only the level, with no medal or scarf to name', { options: { pet: false } }, async ($, on) => {
+  const toasts: string[] = []
+  host(on, store(on, { score: { xp: 90, tests: 9, commits: 0, merges: 0 } }))
+  on('ui.toast', (_$, e) => {
+    toasts.push(String((e as { text?: string }).text ?? ''))
+    return { value: undefined } as never
+  })
+  on('tool.call', () => PASSED as never)
+  await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+
+  expect(toasts).toEqual(['Level 2'])
+})
+
 test('levelOf: 0 points is level 1, 100 starts level 2, 300 starts level 3', () => {
   expect(levelOf(0)).toEqual({ level: 1, into: 0, needs: 100 })
   expect(levelOf(99)).toEqual({ level: 1, into: 99, needs: 100 })

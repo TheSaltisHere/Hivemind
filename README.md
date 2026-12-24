@@ -20,7 +20,7 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Waiting for you:** a blinking line on top when Claude needs your answer.
   - **Fuel:** your usage limits, and about when the 5-hour one runs out at your pace.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
-  - **Pulse:** the last 30 minutes, red where something failed.
+  - **Pulse:** up to the last 30 minutes, red where something failed.
   - **Spent:** cost per day over the last 7 days, counted from the day you install it. On a monthly plan it is only an
     estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
@@ -33,7 +33,7 @@ Free, for the Claude desktop app. Tested on Mac.
   When Claude asks you a question, it stands on the question with a bubble until you answer. When a turn ends while
   you're in another window, it holds up a flag until you're back: green for finished (not while helpers are still
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
-  a row. At 80% of a usage limit it holds up a sign with the time until that limit resets, once per limit. It earns a
+  a row. At 80% of the 5-hour or weekly limit it holds up a sign with the time until that limit resets, once per limit. It earns a
   scarf at level 2, a medal at level 4 and a crown at level 7.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
   If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
@@ -122,12 +122,12 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Architect pattern | `advisor\|architect` | Regular expression (case-insensitive) for the agent types and server tools that count as the on-call architect, e.g. advisor\|architect\|reviewer |
-| Architect label | `ARCHITECT` | Name shown for the architect role |
-| Gate label | `GATE` | Name shown for the permission panel |
 | Pet | on | Show the pixel pet |
 | Dashboard | on | Show the dashboard, its buttons and the `/hivemind` command |
 | GitHub look | on | Color the window and style the chat like GitHub |
+| Architect pattern | `advisor\|architect` | Regular expression (case-insensitive) for the agent types and server tools that count as the on-call architect, e.g. advisor\|architect\|reviewer |
+| Architect label | `ARCHITECT` | Name shown for the architect role |
+| Gate label | `GATE` | Name shown for the permission panel |
 | Panels | `main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log` | Comma-separated panels in display order: main, fuel, architect, gate, agents, loops, receipt, level, pulse, spend, log. Leave one out to hide it. |
 | Motion | `while-active` | Animate the connectors while real work flows (`while-active`), or keep them still (`off`) |
 | Architect moments | on | Show the inferred moment of each consult (before a plan, error repeats, before done) |
