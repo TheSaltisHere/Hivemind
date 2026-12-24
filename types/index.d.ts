@@ -212,8 +212,6 @@ export type Layout = 'auto' | 'compact' | 'wide' | 'mini'
 
 export type View = { expanded: string | null; gateOpen: Bucket | null; layout: Layout | null }
 
-export type Roster = { architectTypes: string[] }
-
 /** How the last turn ended: a count that moves with each one, and whether it ended well. */
 export type Ended = { count: number; isGood: boolean }
 
@@ -335,7 +333,6 @@ declare module 'claude-code' {
       turn: Turn
       receipt: Receipt | null
       view: View
-      roster: Roster
       deckClosed: boolean
 
       ended: Ended

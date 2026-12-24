@@ -7,13 +7,11 @@ import type {
   Bucket,
   Check,
   Gate,
-  Layout,
   LogLine,
   Loop,
   Main,
   Moment,
   Receipt,
-  Roster,
   Tally,
   ToolNote,
   Turn,
@@ -22,6 +20,10 @@ import type {
 } from '../../../types'
 
 // ---------------------------------------------------------------- defaults
+
+/** The agent types and server tools that count as the architect, and the agent cards drawn side by side. */
+export const ARCHITECT = /advisor|architect/i
+export const MAX_CARDS = 3
 
 export const DEFAULT_MAIN: Main = { model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null }
 export const DEFAULT_USAGE: Usage = {
@@ -42,7 +44,6 @@ const ZERO: Tally = { rule: 0, ask: 0, cleared: 0, deny: 0 }
 export const DEFAULT_GATE: Gate = { recent: [], totals: { file: ZERO, shell: ZERO, other: ZERO } }
 export const DEFAULT_TURN: Turn = { edits: 0, errorStreak: 0, errors: 0, isReviewing: false, startedAt: 0, costAtStart: null }
 export const DEFAULT_VIEW: View = { expanded: null, gateOpen: null, layout: null }
-export const DEFAULT_ROSTER: Roster = { architectTypes: [] }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -97,27 +98,8 @@ export type Panel = 'main' | 'fuel' | 'architect' | 'gate' | 'agents' | 'loops' 
 const PANELS: readonly Panel[] = ['main', 'fuel', 'architect', 'gate', 'agents', 'loops', 'receipt', 'level', 'pulse', 'spend', 'log']
 
 export type Config = {
-  architect: RegExp
-  architectLabel: string
-  gateLabel: string
   panels: Panel[]
-  motion: boolean
-  moments: boolean
-  matchDescriptions: boolean
-  maxCards: number
-  paneColumns: number
-  layout: Layout
-  palette: Palette
   openOnStart: boolean
-  statusLine: boolean
-}
-
-const safeRegExp = (source: string, fallback: string) => {
-  try {
-    return new RegExp(source || fallback, 'i')
-  } catch {
-    return new RegExp(fallback, 'i')
-  }
 }
 
 /** The plugin's `/config` values, read leniently: anything malformed falls back to the default. */
@@ -128,70 +110,32 @@ export const parseConfig = (o: Readonly<Record<string, unknown>>): Config => {
     .split(',')
     .map(s => s.trim())
     .filter((p): p is Panel => (PANELS as readonly string[]).includes(p))
-  const layout = str('layout', 'auto')
-  const max = typeof o.maxCards === 'number' ? Math.round(o.maxCards) : 3
-  const cols = typeof o.paneColumns === 'number' && Number.isFinite(o.paneColumns) ? Math.round(o.paneColumns) : 66
   return {
-    architect: safeRegExp(str('architectPattern', ''), 'advisor|architect'),
-    architectLabel: str('architectLabel', 'ARCHITECT'),
-    gateLabel: str('gateLabel', 'GATE'),
     panels: panels.length > 0 ? [...new Set(panels)] : [...PANELS],
-    motion: str('motion', 'while-active') !== 'off',
-    moments: bool('moments', true),
-    matchDescriptions: bool('matchDescriptions', false),
-    maxCards: Math.min(6, Math.max(1, max)),
-    // The body clamps its drawing at 40 columns, so a narrower dock would only clip it.
-    paneColumns: Math.max(40, cols),
-    layout: layout === 'compact' || layout === 'wide' || layout === 'mini' ? layout : 'auto',
-    palette: str('palette', 'theme') === 'pastel' ? 'pastel' : 'theme',
     openOnStart: bool('openOnStart', true),
-    statusLine: bool('statusLine', false),
   }
 }
 
 // ---------------------------------------------------------------- palette
 
-export type Palette = 'theme' | 'pastel'
 export type Colors = Record<'main' | 'agent' | 'gate' | 'cleared' | 'arch' | 'amber' | 'warn' | 'dim' | 'faint' | 'line' | 'text', string>
 
-/**
- * `theme` names the person's own theme colours (they follow light, dark and colour-blind themes), and is used
- * where the mod has not painted the window; WINDOW_COLORS is used where it has.
- * `pastel` is fixed hex tuned for dark terminals.
- */
-export const PALETTES: Record<Palette, Colors> = {
-  theme: {
-    main: 'claude',
-    agent: 'suggestion',
-    gate: 'success',
-    cleared: 'permission',
-    arch: 'merged',
-    amber: 'warning',
-    warn: 'error',
-    dim: 'inactive',
-    faint: 'subtle',
-    line: 'subtle',
-    text: 'text',
-  },
-  pastel: {
-    main: '#7dd3fc',
-    agent: '#93c5fd',
-    gate: '#86efac',
-    cleared: '#5eead4',
-    arch: '#c4b5fd',
-    amber: '#fcd34d',
-    warn: '#fca5a5',
-    dim: '#6b7280',
-    faint: '#3f4654',
-    line: '#3f4654',
-    text: '#e5e7eb',
-  },
+/** The person's own theme colours, used where the mod has not painted the window. */
+export const THEME_COLORS: Colors = {
+  main: 'claude',
+  agent: 'suggestion',
+  gate: 'success',
+  cleared: 'permission',
+  arch: 'merged',
+  amber: 'warning',
+  warn: 'error',
+  dim: 'inactive',
+  faint: 'subtle',
+  line: 'subtle',
+  text: 'text',
 }
 
-/**
- * The chat's own GitHub colours, for a window the mod has painted (its look is `theme`): the panel then
- * matches the chat instead of the app's named colours. `line` is for dividers and quiet borders.
- */
+/** The chat's GitHub colours, for a window the mod has painted. `line` is for dividers and quiet borders. */
 export const WINDOW_COLORS: Record<'light' | 'dark', Colors> = {
   dark: {
     main: '#d97757',
@@ -221,9 +165,8 @@ export const WINDOW_COLORS: Record<'light' | 'dark', Colors> = {
   },
 }
 
-/** The colours a panel is drawn in: the window's own when the mod painted it, otherwise the chosen palette. */
-export const colorsFor = (palette: Palette, mode: 'light' | 'dark' | null): Colors =>
-  palette === 'theme' && mode !== null ? WINDOW_COLORS[mode] : PALETTES[palette]
+/** The colours a panel is drawn in: the window's own when the mod painted it, otherwise the theme's. */
+export const colorsFor = (mode: 'light' | 'dark' | null): Colors => (mode === null ? THEME_COLORS : WINDOW_COLORS[mode])
 
 // ---------------------------------------------------------------- formatting
 
@@ -657,9 +600,9 @@ export const lanes = (cards: AgentCard[], now: number, width: number) => {
 
 /**
  * How many agent cards sit side by side in `width` cells, 20 each and a gap between: at least one, at most
- * `maxCards`. More agents than that draw as swimlanes.
+ * `MAX_CARDS`. More agents than that draw as swimlanes.
  */
-export const cardsFit = (width: number, maxCards: number) => Math.max(1, Math.min(maxCards, Math.floor((width + 1) / 21)))
+export const cardsFit = (width: number) => Math.max(1, Math.min(MAX_CARDS, Math.floor((width + 1) / 21)))
 
 /** How many log lines fit: what the other panels leave, never fewer than 4 nor more than 8. */
 export const logRows = (bodyRows: number, used: number) => Math.max(4, Math.min(8, bodyRows - used - 3))

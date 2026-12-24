@@ -125,21 +125,12 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 | Pet | on | Show the pixel pet |
 | Dashboard | on | Show the dashboard, its buttons and the `/hivemind` command |
 | GitHub look | on | Color the window and style the chat like GitHub |
-| Architect pattern | `advisor\|architect` | Regular expression (case-insensitive) for the agent types and server tools that count as the on-call architect, e.g. advisor\|architect\|reviewer |
-| Architect label | `ARCHITECT` | Name shown for the architect role |
-| Gate label | `GATE` | Name shown for the permission panel |
 | Panels | `main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log` | Comma-separated panels in display order: main, fuel, architect, gate, agents, loops, receipt, level, pulse, spend, log. Leave one out to hide it. |
-| Motion | `while-active` | Animate the connectors while real work flows (`while-active`), or keep them still (`off`) |
-| Architect moments | on | Show the inferred moment of each consult (before a plan, error repeats, before done) |
-| Match agent descriptions | off | Also count an agent type as the architect when its description (not just its name) matches the pattern |
-| Cards before swimlanes | `3` | Agent cards drawn side by side; more agents than this switch to swimlanes (1-6) |
-| Pane width | `66` | Columns the pane asks for when docked beside a fullscreen transcript, 40 or more. Claude Code caps the dock at 45% of the terminal, and a width you dragged it to wins. |
-| Layout | `auto` | `auto`: a summary of at most 8 rows when the pane sits inline above the prompt, two columns from 110 columns when docked, one column otherwise. Or `compact`, `wide` or `mini`. |
-| Palette | `theme` | `theme` uses the chat's GitHub colors on the window this mod paints, and your Claude Code theme (light, dark, color-blind) in a terminal. `pastel` is fixed colors tuned for dark terminals. |
 | Open on start | on | Open the pane when a session starts |
-| Status line | off | Show context, agents, consults and denials in the status line |
 
 Auto, Light and Dark are chosen with the buttons in the dashboard.
+
+The layout is set with `/hivemind layout`.
 
 ## What it reads and saves
 
