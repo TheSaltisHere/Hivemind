@@ -72,7 +72,6 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     const x = 4 + sweep
 
     return {
-      dx: 0,
       arms: [-1, 0],
       gaze: [sweep / 4 - 1, 0.5],
       front: [
@@ -761,7 +760,6 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     const up = side === 0 ? 7 : 2
 
     return {
-      dx: 0,
       lift: side * 0.5,
       arms: [9 - up, up],
       eyes: tick % 32 < 10 ? 'shut' : 'happy',

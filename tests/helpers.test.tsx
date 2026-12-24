@@ -3,6 +3,7 @@ import type { Crew, Mate, Room } from '../parts/pet/hooks/crew'
 import { GREEN } from '../parts/pet/hooks/pixels'
 import type { Work } from '../types'
 import { expect, test } from 'claude-code/testing'
+import { boxesOf } from './stage'
 
 const HOME = 380 - 42 // the pet's corner, as the crew tests have it
 const seat = (n: number) => HOME - 28 - n * PITCH
@@ -17,7 +18,6 @@ const IDLE_80 = { plugin: 'hivemind', surface: 'desktop', component: 'BesideProm
 const TEST_GREEN = '#1a6b2c' // the testing act's marks, as the crew tests have them
 type Shown = { findAll: (query: object) => Promise<unknown[]> }
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; setWindowFocused: (isFocused: boolean) => Promise<void>; unmount: () => Promise<void> }
-type Drawn = { left: number; top: number | null; width: number | null; height: number | null; backgroundColor: string }
 
 // The stage's boxes in columns [from, to) by color, as the crew tests count them.
 const colorsIn = async (ui: unknown, from: number, to: number) =>
@@ -27,33 +27,6 @@ const colorsIn = async (ui: unknown, from: number, to: number) =>
 const boxesFrom = async (ui: unknown, from: number) =>
   boxesOf(await (ui as Shown).findAll({ type: 'Box', in: 'pet' })).filter(box => box.left >= from).map(box => JSON.stringify(box)).sort()
 
-// Every box drawn on the stage with a place and a color; a box is listed in its parent too.
-const boxesOf = (found: unknown): Drawn[] => {
-  const out: Drawn[] = []
-  const walk = (node: unknown): void => {
-    if (typeof node !== 'object' || node === null) {
-      return
-    }
-
-    const { left, top, width, height, backgroundColor } = node as Record<string, unknown>
-
-    if (typeof left === 'number' && typeof backgroundColor === 'string') {
-      out.push({
-        left,
-        top: typeof top === 'number' ? top : null,
-        width: typeof width === 'number' ? width : null,
-        height: typeof height === 'number' ? height : null,
-        backgroundColor,
-      })
-    }
-
-    Object.values(node).forEach(walk)
-  }
-
-  walk(found)
-
-  return out
-}
 
 test('an agent that ended keeps its check when the next agent starts at once', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)

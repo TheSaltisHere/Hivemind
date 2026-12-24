@@ -4,6 +4,7 @@ import type { State } from '../parts/pet/hooks/pet'
 import { GREEN, GREY, RED } from '../parts/pet/hooks/pixels'
 import type { Pose } from '../parts/pet/hooks/pixels'
 import { expect, test } from 'claude-code/testing'
+import { boxesOf } from './stage'
 
 const START: State = {
   pose: 'idle',
@@ -253,33 +254,6 @@ const petBoxes = async (ui: unknown) => boxesOf(await (ui as Shown).findAll({ ty
 const drawnStage = async (ui: unknown) => (await petBoxes(ui)).map(box => JSON.stringify(box)).sort()
 const hasColor = async (ui: unknown, color: string) => (await petBoxes(ui)).some(box => box.backgroundColor === color)
 
-// Every box drawn on the stage with a color; a box is listed in its parent too.
-const boxesOf = (found: unknown): { left: number; top: number | null; width: number | null; height: number | null; backgroundColor: string }[] => {
-  const out: { left: number; top: number | null; width: number | null; height: number | null; backgroundColor: string }[] = []
-  const walk = (node: unknown): void => {
-    if (typeof node !== 'object' || node === null) {
-      return
-    }
-
-    const { left, top, width, height, backgroundColor } = node as Record<string, unknown>
-
-    if (typeof left === 'number' && typeof backgroundColor === 'string') {
-      out.push({
-        left,
-        top: typeof top === 'number' ? top : null,
-        width: typeof width === 'number' ? width : null,
-        height: typeof height === 'number' ? height : null,
-        backgroundColor,
-      })
-    }
-
-    Object.values(node).forEach(walk)
-  }
-
-  walk(found)
-
-  return out
-}
 
 test('away, a turn that ends well while the red flag is up: worried, then the red flag, never a cheer', () => {
   const ended = done(true, { stuck: { count: 1, isOn: true } })

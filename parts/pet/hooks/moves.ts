@@ -119,7 +119,7 @@ const confetti = (x: number, frame: number) => Array.from(
 )
 
 /** Each way at a frame. `end` is the far right of it, `from` where it began; 0 is as far left as it may go. */
-const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = {
+const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: number) => Moment> = {
   /** Types its way along, leaves the code behind it, then runs back for the next line. */
   typing: (frame, end, from) => {
     const start = from < 40 ? end : from
@@ -438,8 +438,6 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
       isOver: frame >= TUG + 44,
     }
   },
-
-  home: (frame, end, from) => ({ x: Math.min(end, from + frame * 2.2), dir: 1, gait: 'walk' }),
 }
 
 // These need more height clear of text.
@@ -641,4 +639,4 @@ function inside({ x, y, w, h, color }: Pixel, width: number): Pixel[] {
 export const isOnPet = (going: Going, x: number, y: number) => x > going.x - 3 && x < going.x + PET_W + 3 && y > going.y - 3 && y < going.y + 28
 
 /** Every kind of work that has a way of its own. */
-export const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal', 'home'].includes(way)) as Work[]
+export const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal'].includes(way)) as Work[]
