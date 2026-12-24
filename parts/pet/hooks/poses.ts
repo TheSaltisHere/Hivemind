@@ -72,7 +72,6 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     const x = 4 + sweep
 
     return {
-      dx: 0,
       arms: [-1, 0],
       gaze: [sweep / 4 - 1, 0.5],
       front: [
@@ -761,7 +760,6 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     const up = side === 0 ? 7 : 2
 
     return {
-      dx: 0,
       lift: side * 0.5,
       arms: [9 - up, up],
       eyes: tick % 32 < 10 ? 'shut' : 'happy',
@@ -1437,4 +1435,7 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       at(36.4, -14.7, 1.4, 2.8, WHITE), at(36.4, -11.2, 1.4, 1.2, WHITE),
     ],
   }),
+
+  /** A usage limit nearly spent: it holds up a sign, its eyes wide at first. The sign itself is drawn by the sprite. */
+  limit: tick => ({ arms: [0, 8], eyes: tick < 12 ? 'wide' : undefined }),
 }

@@ -42,21 +42,6 @@ export const metersKey = (meters: readonly Meter[]): string => meters.map(meter 
 
 const meterText = (meter: Meter): string => `${meter.percent}% ${meter.label}${meter.resets === undefined ? '' : ` · ${meter.resets}`}`
 
-// `five_hour` reads as `5h`, `seven_day` as `7d`; any other kind as its own name.
-export function limitLabel(kind: string): string {
-  const name = kind.toLowerCase()
-
-  if (name.includes('five') || name.includes('5h') || name.includes('5_h')) {
-    return '5h'
-  }
-
-  if (name.includes('seven') || name.includes('7d') || name.includes('week')) {
-    return '7d'
-  }
-
-  return name.replace(/_/g, ' ')
-}
-
 // `countdowns`, by limit label, puts each limit's time to reset beside its meter.
 export function metersOf(usage: UsageSnap, countdowns: Record<string, string> = {}): Meter[] {
   return [

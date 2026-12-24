@@ -3,7 +3,8 @@
 
 export type Align = 'left' | 'right' | 'center'
 
-export type Table = { kind: 'table'; header: string[]; align: Align[]; rows: string[][] }
+// `source` holds the header and rows as written, for the copy; a table without it copies its cells.
+export type Table = { kind: 'table'; header: string[]; align: Align[]; rows: string[][]; source?: string[][] }
 
 // `raw` is the fence as written, for the surfaces that keep Claude Code's own drawing.
 export type Code = { kind: 'code'; lang: string; code: string; raw: string }
@@ -95,11 +96,25 @@ export function hardBreaks(markdown: string): string {
 // Longer than this a cell stays as written: the patterns below look ahead from every mark.
 const MAX_CELL = 2000
 
+// A `[label](url)` link or `![alt](src)` image as the reader sees it: its label or alt, the address
+// left out. A code span is kept as written, a link inside it included.
+export const linkLabels = (text: string): string =>
+  text.replace(
+    /(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|!?\[((?:`[^`\n]*`|[^[\]`])*)\]\((?:[^()\s]|\([^()\s]{0,2048}\)){0,2048}\)/g,
+    (all: string, _ticks?: string, label?: string) => label ?? all,
+  )
+
+// A cell as written: `\|` is a bar.
+const sourceCell = (cell: string): string => cell.replace(/\\\|/g, '|').trim()
+
+// A strike mark goes where it hugs a word.
+const marksOff = (text: string): string => text.replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '$1')
+
 // A cell as the reader sees it. Text in a code span keeps every character as written, the
 // ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
 // is a bar, as the table's own escape means.
 export function plainText(cell: string): string {
-  const text = cell.replace(/\\\|/g, '|').trim()
+  const text = sourceCell(cell)
 
   if (text.length > MAX_CELL) {
     return text
@@ -107,9 +122,9 @@ export function plainText(cell: string): string {
 
   // A run of ticks is closed by the next run of the same length. Split on it, every third part is a span's text.
   // A span's stars become \x01 so the bold pairs, which may wrap the span, leave them alone.
-  return text
+  return linkLabels(text)
     .split(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/)
-    .map((part, i) => (i % 3 === 0 ? part : i % 3 === 1 ? '' : part.replace(/\*/g, '\x01')))
+    .map((part, i) => (i % 3 === 0 ? marksOff(part) : i % 3 === 1 ? '' : part.replace(/\*/g, '\x01')))
     .join('')
     .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
     .replace(/\x01/g, '*')
@@ -215,15 +230,17 @@ export function splitReply(markdown: string, options: SplitOptions = SPLIT_ALL):
     flush()
 
     const rows: string[][] = []
+    const source: string[][] = [rawCells(line).map(sourceCell)]
     i += 2
 
     while (i < lines.length && (lines[i] ?? '').includes('|') && (lines[i] ?? '').trim() !== '') {
       rows.push(fit(cellsOf(lines[i] ?? ''), header.length))
+      source.push(fit(rawCells(lines[i] ?? '').map(sourceCell), header.length))
       i++
     }
 
     i--
-    segments.push({ kind: 'table', header, align: cellsOf(next).map(alignOf), rows })
+    segments.push({ kind: 'table', header, align: cellsOf(next).map(alignOf), rows, source })
   }
 
   flush()
@@ -328,29 +345,6 @@ export const charWidth = (char: string): number => {
 
 export const widthOf = (text: string): number => [...text].reduce((sum, char) => sum + charWidth(char), 0)
 
-// `text` cut to `width` cells, marked with an ellipsis where it lost text.
-function cutCell(text: string, width: number): string {
-  if (widthOf(text) <= width) {
-    return text
-  }
-
-  let kept = ''
-  let used = 0
-
-  for (const char of text) {
-    const next = charWidth(char)
-
-    if (used + next > width - 1) {
-      break
-    }
-
-    kept += char
-    used += next
-  }
-
-  return `${kept}…`
-}
-
 // Natural column widths, narrowed from the widest down until the table fits.
 export function columnWidths(table: Table, maxWidth: number, gap: number): number[] {
   const widths = table.header.map((cell, col) =>
@@ -427,21 +421,21 @@ export function wrapLines(text: string, width: number, maxLines: number, measure
   return [...kept.slice(0, -1), `${chars.join('')}…`]
 }
 
+// A cell padded to `width`. Every cell fits: tableArt's widths are the widest cell of each column.
 export function padCell(text: string, width: number, align: Align): string {
-  const cut = cutCell(text, width)
-  const room = width - widthOf(cut)
+  const room = width - widthOf(text)
 
   if (align === 'right') {
-    return ' '.repeat(room) + cut
+    return ' '.repeat(room) + text
   }
 
   if (align === 'center') {
     const left = Math.floor(room / 2)
 
-    return ' '.repeat(left) + cut + ' '.repeat(room - left)
+    return ' '.repeat(left) + text + ' '.repeat(room - left)
   }
 
-  return cut + ' '.repeat(room)
+  return text + ' '.repeat(room)
 }
 
 // What `/skin copy` puts on the clipboard: the whole reply, or with `code` its last code

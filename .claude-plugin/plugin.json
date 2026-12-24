@@ -1,7 +1,7 @@
 {
   "name": "hivemind",
   "displayName": "Hivemind",
-  "version": "1.13.1",
+  "version": "1.14.0",
   "description": "GitHub Light or Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
   "author": { "name": "TheSaltisHere" },
   "homepage": "https://github.com/TheSaltisHere/Hivemind",
@@ -9,97 +9,35 @@
   "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {
-    "architectPattern": {
-      "title": "Architect pattern",
-      "description": "Regular expression (case-insensitive) for the agent types and server tools that count as the on-call architect, e.g. advisor|architect|reviewer",
-      "type": "string",
-      "default": "advisor|architect"
-    },
-    "architectLabel": {
-      "title": "Architect label",
-      "description": "Name shown for the architect role",
-      "type": "string",
-      "default": "ARCHITECT"
-    },
-    "gateLabel": {
-      "title": "Gate label",
-      "description": "Name shown for the permission panel",
-      "type": "string",
-      "default": "GATE"
-    },
-    "panels": {
-      "title": "Panels",
-      "description": "Comma-separated panels in display order: main, architect, gate, agents, loops, receipt, log. Leave one out to hide it.",
-      "type": "string",
-      "default": "main,architect,gate,agents,loops,receipt,log"
-    },
-    "motion": {
-      "title": "Motion",
-      "description": "Animate the connectors while real work flows, or keep them still",
-      "type": "string",
-      "options": [
-        "while-active",
-        "off"
-      ],
-      "default": "while-active"
-    },
-    "moments": {
-      "title": "Architect moments",
-      "description": "Show the inferred moment of each consult (before a plan, error repeats, before done)",
+    "pet": {
+      "title": "Pet",
+      "description": "Show the pixel pet",
       "type": "boolean",
       "default": true
     },
-    "matchDescriptions": {
-      "title": "Match agent descriptions",
-      "description": "Also count an agent type as the architect when its description (not just its name) matches the pattern",
+    "dashboard": {
+      "title": "Dashboard",
+      "description": "Show the dashboard, its buttons and the /hivemind command",
       "type": "boolean",
-      "default": false
+      "default": true
     },
-    "maxCards": {
-      "title": "Cards before swimlanes",
-      "description": "Agent cards drawn side by side; more agents than this switch to swimlanes (1-6)",
-      "type": "number",
-      "default": 3
+    "look": {
+      "title": "GitHub look",
+      "description": "Color the window and style the chat like GitHub",
+      "type": "boolean",
+      "default": true
     },
-    "paneColumns": {
-      "title": "Pane width",
-      "description": "Columns the pane asks for when docked beside a fullscreen transcript, 40 or more. Claude Code caps the dock at 45% of the terminal, and a width you dragged it to wins.",
-      "type": "number",
-      "default": 66
-    },
-    "layout": {
-      "title": "Layout",
-      "description": "auto: a summary of at most 8 rows when the pane sits inline above the prompt, two columns from 110 columns when docked, one column otherwise",
+    "panels": {
+      "title": "Panels",
+      "description": "Comma-separated panels in display order: main, fuel, architect, gate, agents, loops, receipt, level, pulse, spend, log. Leave one out to hide it.",
       "type": "string",
-      "options": [
-        "auto",
-        "compact",
-        "wide",
-        "mini"
-      ],
-      "default": "auto"
-    },
-    "palette": {
-      "title": "Palette",
-      "description": "theme uses the chat's GitHub colours on the window this mod paints, and your Claude Code theme (light, dark, colour-blind) in a terminal; pastel is fixed colours tuned for dark terminals",
-      "type": "string",
-      "options": [
-        "theme",
-        "pastel"
-      ],
-      "default": "theme"
+      "default": "main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log"
     },
     "openOnStart": {
       "title": "Open on start",
       "description": "Open the pane when a session starts",
       "type": "boolean",
       "default": true
-    },
-    "statusLine": {
-      "title": "Status line",
-      "description": "Show context, agents, consults and denials in the status line",
-      "type": "boolean",
-      "default": false
     }
   }
 }

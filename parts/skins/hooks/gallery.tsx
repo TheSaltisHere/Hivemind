@@ -17,7 +17,7 @@ import {
 } from './rows'
 import type { Look } from './rows'
 import { codeRows } from './code-rows'
-import { shellRows } from './shell-rows'
+import { SHELL_FOLD, shellRows } from './shell-rows'
 
 // Every element the skin draws, numbered, from the same builders the transcript uses, so
 // a note on #4 is a note on the real thing.
@@ -35,7 +35,7 @@ const TABLE: Table = {
   ],
 }
 
-const SHELL_FOLD = { stdout: { head: 8, tail: 4 }, stderr: { head: 8, tail: 4 } }
+const SHELL_AT = { stdout: SHELL_FOLD, stderr: SHELL_FOLD }
 
 const CODE = [
   '// Rate limit per route, keyed by user',
@@ -98,7 +98,7 @@ export function galleryPane(look: Look, columns: number) {
               'pnpm test --filter hub',
               { stdout: 'Test Files  12 passed (12)\n     Tests  148 passed (148)', stderr: '', interrupted: false },
               false,
-              SHELL_FOLD,
+              SHELL_AT,
             ),
             shellRows(
               look,
@@ -110,7 +110,7 @@ export function galleryPane(look: Look, columns: number) {
                 exitCode: 2,
               },
               true,
-              SHELL_FOLD,
+              SHELL_AT,
             ),
             shellRows(
               look,
@@ -121,7 +121,7 @@ export function galleryPane(look: Look, columns: number) {
                 interrupted: false,
               },
               false,
-              SHELL_FOLD,
+              SHELL_AT,
             ),
           )
         : section(

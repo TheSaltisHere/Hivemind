@@ -3,7 +3,7 @@ import type { Win, Work } from '../../../types'
 
 export type Trick = 'hop' | 'love' | 'wave' | 'dance' | 'backflip' | 'magic'
 export type Rest = 'idle' | 'coffee' | 'football' | 'guitar' | 'nightowl'
-export type Pose = Work | Win | Trick | Rest | 'cheering' | 'worried' | 'asleep' | 'dizzy' | 'grumpy' | 'finished' | 'stuck'
+export type Pose = Work | Win | Trick | Rest | 'cheering' | 'worried' | 'asleep' | 'dizzy' | 'grumpy' | 'finished' | 'stuck' | 'limit'
 export type Pixel = { x: number; y: number; w: number; h: number; color: string }
 export type At = (x: number, y: number, w: number, h: number, color?: string) => Pixel
 export type Eyes = 'open' | 'shut' | 'happy' | 'wide' | 'cross' | 'swirl' | 'swirlBack'

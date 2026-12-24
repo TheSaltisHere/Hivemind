@@ -2,8 +2,8 @@ import { linesOf, unquote } from './mermaid-lex'
 
 // The kinds of Mermaid that lay out data rather than steps: treemaps, which nest values
 // by indentation, and packet diagrams, which lay fields along a run of bits. Both read
-// as null where the source says something they cannot draw. The layouts both drawings
-// share (the squarified treemap, a packet's rows) live here too.
+// as null where the source says something they cannot draw. The squarified treemap and a
+// packet's rows live here too.
 
 export type TreeNode = { label: string; value: number; children: TreeNode[] }
 

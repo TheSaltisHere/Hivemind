@@ -1,7 +1,8 @@
 import type { AlertType, Block, Line, Run, RunStyle, Task } from './blocks'
+import { inlineRuns } from './blocks'
 import { safeHref, touchOf } from './links'
 import { isDarkText } from './light'
-import { hardBreaks } from './markdown'
+import { hardBreaks, linkLabels } from './markdown'
 import type { Look } from './rows'
 import type { Palette } from './skin'
 
@@ -35,22 +36,27 @@ function pathSlot(look: Look, text: string): keyof Palette {
   return touch === 'created' ? 'ok' : touch === 'edited' ? 'warn' : 'read'
 }
 
-function runText(look: Look, run: Run) {
+// `plain` is the colour of every run but code, where a done item is drawn muted.
+function runText(look: Look, run: Run, plain?: string) {
   const { Link, Text } = look.ui
   const { palette } = look.skin
   const slot = run.style === 'path' ? pathSlot(look, run.text) : SLOTS[run.style]
   const href = run.style === 'url' && look.links === true ? safeHref(run.text) : null
+  const other = run.style === 'code' ? undefined : plain
 
   // A URL the engine's Link takes is one where the surface draws links; any other is text.
   if (href !== null) {
     return (
-      <Text color={palette.web} underline>
+      <Text color={other ?? palette.web} underline>
         <Link href={href}>{run.text}</Link>
       </Text>
     )
   }
 
-  const color = run.style === 'code' && look.prefs.code === 'accent' ? accentRed(palette) : slot === undefined ? palette.fg : palette[slot]
+  const color =
+    run.style === 'code' && look.prefs.code === 'accent'
+      ? accentRed(palette)
+      : other ?? (slot === undefined ? palette.fg : palette[slot])
 
   return (
     <Text
@@ -114,6 +120,9 @@ function alertBox(look: Look, type: AlertType, body: string) {
   )
 }
 
+// A longer item is one plain run: the scan for marks is not worth it on a whole paragraph.
+const LONG_ITEM = 2000
+
 function taskRows(look: Look, items: readonly Task[]) {
   const { Box, Text } = look.ui
   const { palette } = look.skin
@@ -122,12 +131,16 @@ function taskRows(look: Look, items: readonly Task[]) {
 
   return (
     <Box flexDirection="column">
-      {items.map(item => (
-        <Box flexDirection="row" paddingLeft={item.depth * 2}>
-          <Text color={item.done ? palette.ok : palette.muted}>{`${item.done ? mark.done : mark.open} `}</Text>
-          <Text color={item.done ? palette.muted : palette.fg}>{item.text}</Text>
-        </Box>
-      ))}
+      {items.map(item => {
+        const runs: Run[] = item.text.length > LONG_ITEM ? [{ style: 'plain', text: item.text }] : inlineRuns(linkLabels(item.text))
+
+        return (
+          <Box flexDirection="row" paddingLeft={item.depth * 2}>
+            <Text color={item.done ? palette.ok : palette.muted}>{`${item.done ? mark.done : mark.open} `}</Text>
+            <Text>{runs.map(run => runText(look, run, item.done ? palette.muted : undefined))}</Text>
+          </Box>
+        )
+      })}
       <Text color={palette.muted}>{`${done}/${items.length} done`}</Text>
     </Box>
   )

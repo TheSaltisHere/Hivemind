@@ -1,10 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Doing, Helper, PetProps, Stuck, Won, Work } from '../../../types'
+import { limitOf } from '../../flightdeck/hooks/core'
+import { changeSaved } from '../../progress/saved'
+import type { Doing, Helper, LimitSign, PetProps, Stuck, Won, Work } from '../../../types'
+import { NO_SCORE, levelOf } from '../../progress/score'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './pixels'
 import { asking } from './portrait'
+import { WARN_AT, dueLimit, isSameWindow, signLines, spentUntil } from './sign'
+import type { DueLimit, Limit } from './sign'
 import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
@@ -13,6 +18,11 @@ const won = atom({ plugin: 'hivemind', key: 'won' } as const, { count: 0, win: '
 const stuck = atom({ plugin: 'hivemind', key: 'stuck' } as const, { count: 0, isOn: false } as Stuck)
 // Each running agent's little one: the work it does now, and how it ended once it is over.
 export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Helper[])
+// The usage limit sign: a count that moves with each new one, the count last shown in full, and the limit it is for.
+const limitSign = atom({ plugin: 'hivemind', key: 'limitSign' } as const, { count: 0, shown: 0, limit: null } as LimitSign)
+const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
+// The reset of the usage limit that stopped the work, while it is used up: the pet sleeps until then.
+const spent = atom({ plugin: 'hivemind', key: 'spentUntil' } as const, null)
 
 // How much of a call's arguments the pet looks at while Claude writes them, and how often.
 const LOOK_UP_TO = 4000
@@ -120,6 +130,37 @@ const withLastEnded = (list: Helper[]): Helper[] => {
 
 const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
 
+/** The limits warned of, by kind, as the store holds them: a value that is not a number is left out. */
+const warnedOf = (stored: unknown): Record<string, number> => {
+  const warned: Record<string, number> = {}
+
+  if (typeof stored === 'object' && stored !== null) {
+    for (const [kind, at] of Object.entries(stored)) {
+      if (typeof at === 'number' && Number.isFinite(at)) warned[kind] = at
+    }
+  }
+
+  return warned
+}
+
+/** The limit sign as the store holds it. A reload can meet the old shape (`lines`, no `shown`): that one falls back to the start. */
+const signOf = (stored: unknown): LimitSign => {
+  const value = stored as Partial<LimitSign> | null | undefined
+
+  return typeof value?.count === 'number' && typeof value.shown === 'number'
+    ? { count: value.count, shown: value.shown, limit: limitOfSign(value.limit) }
+    : { count: 0, shown: 0, limit: null }
+}
+
+/** The limit a sign is for, as the store holds it: nothing when it is not a whole limit. */
+const limitOfSign = (stored: unknown): LimitSign['limit'] => {
+  const limit = stored as Partial<NonNullable<LimitSign['limit']>> | null | undefined
+
+  return typeof limit?.kind === 'string' && typeof limit.pct === 'number' && typeof limit.resetsAt === 'number'
+    ? { kind: limit.kind, pct: limit.pct, resetsAt: limit.resetsAt }
+    : null
+}
+
 /** An agent that waits, for an approval or for one of its own, is still at work. */
 const isAtWork = ({ status }: { status: string }) => ['running', 'waiting', 'pending'].includes(status)
 
@@ -132,6 +173,38 @@ async function keepWorking($: EngineInterface, trim: (list: Helper[]) => Helper[
   }
 }
 
+/** The limit due a sign now: not one whose window this session has shown, and not one the saved warnings hold. */
+async function dueNow(
+  $: EngineInterface,
+  limits: Limit[],
+  shownSigns: ReadonlyMap<string, number>,
+  now: number,
+): Promise<DueLimit | undefined> {
+  const fresh = limits.filter(limit => {
+    const shown = shownSigns.get(limit.kind)
+
+    return shown === undefined || limit.resetsAt === null || !isSameWindow(shown, limit.resetsAt)
+  })
+  const stored = await $.store.get('warned').then(warnedOf, () => undefined)
+
+  return dueLimit(fresh, stored ?? {}, now)
+}
+
+/** The sign to hold up now: the limit waiting to be shown, if its reset is still to come and no session has shown it for its window. */
+async function waitingSign($: EngineInterface, shownSigns: ReadonlyMap<string, number>): Promise<PetProps['sign']> {
+  const sign = signOf(await read($, limitSign))
+
+  if (sign.limit === null || sign.count === sign.shown) return undefined
+
+  const now = await $.clock.now()
+
+  if (sign.limit.resetsAt <= now) return undefined
+
+  const due = await dueNow($, [sign.limit], shownSigns, now)
+
+  return due === undefined ? undefined : { count: sign.count, shown: sign.shown, lines: signLines(due, now) }
+}
+
 export const register: Register = on => {
   let isBroken = false // the last run failed, and nothing has passed since
   let failures = 0 // test runs failed since the last that passed
@@ -140,6 +213,7 @@ export const register: Register = on => {
   const failing = new Map<Work, number>() // failed runs in a row, by kind of run
   let stuckOn: Work | undefined // the kind of run the red flag is for
   let isRaised = false // the red flag goes up once a turn
+  const shownSigns = new Map<string, number>() // the signs shown this session, by limit: they hold when the store cannot
 
   // The pet only watches: every call goes on exactly as it came.
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
@@ -276,6 +350,11 @@ export const register: Register = on => {
     const { agentId } = e
 
     if (agentId === undefined) {
+      // A new main turn goes on past a used-up limit: the pet wakes.
+      if ((await read($, spent).catch(() => null)) !== null) {
+        await update($, spent, () => null).catch(() => undefined)
+      }
+
       // A turn nobody typed goes on with the same task: its failures still count.
       if (e.text !== '') {
         failing.clear()
@@ -335,6 +414,97 @@ export const register: Register = on => {
   // A cleared or resumed session starts with no agents: one whose end is never heard must not keep the pet directing.
   on('session.end', { reason: /^(clear|resume)$/ }, async ($, e, next) => {
     await update($, crew, () => []).catch(() => undefined)
+    isBroken = false
+    failures = 0
+    failing.clear()
+    stuckOn = undefined
+    isRaised = false
+
+    return next(e)
+  })
+
+  // A limit nearly spent is due a sign once for each window. The sign counts as shown only when the pet has held it up in full
+  // (see the hook below), so a measure saves nothing: it only makes the sign due.
+  on('session.measure', { changed: 'rateLimits' }, async ($, e, next) => {
+    const done = await next(e)
+
+    try {
+      const limits = e.rateLimits.map(limitOf)
+
+      // The pet is drawn in the desktop app only: a measure elsewhere must not make a sign due for the window.
+      if (limits.some(limit => limit.pct >= WARN_AT) && (await $.session.surfaces()).includes('desktop')) {
+        const now = await $.clock.now()
+        const due = await dueNow($, limits, shownSigns, now)
+
+        if (due !== undefined) {
+          const limit = { kind: due.kind, pct: due.pct, resetsAt: due.resetsAt }
+          const held = await waitingSign($, shownSigns)
+
+          await update($, limitSign, last => {
+            const sign = signOf(last)
+            // A sign waiting for its limit keeps its count and lines: only its own figures are renewed, if this measure has them.
+            const waiting = held?.count === sign.count && sign.count !== sign.shown ? sign.limit : null
+
+            if (waiting !== null) {
+              const own = limits.find(
+                other => other.kind === waiting.kind && other.resetsAt !== null && isSameWindow(other.resetsAt, waiting.resetsAt),
+              )
+
+              return own === undefined || own.resetsAt === null
+                ? sign
+                : { ...sign, limit: { kind: own.kind, pct: own.pct, resetsAt: own.resetsAt } }
+            }
+
+            return { ...sign, count: sign.count + 1, limit }
+          }).catch(() => undefined)
+        }
+      }
+    } catch {
+      // The sign is a nicety: a measure never fails for it.
+    }
+
+    return done
+  })
+
+  // The main reply stops because a usage limit is used up: the pet sleeps until the reset, or until the next turn.
+  on('classic.StopFailure', { error: 'rate_limit' }, async ($, e, next) => {
+    if (e.agent_id === undefined) {
+      try {
+        const limits = (await $.session.usage()).rateLimits.map(limitOf)
+        const now = await $.clock.now()
+        const until = spentUntil(limits, now)
+
+        if (until !== null) {
+          await update($, spent, () => until)
+          $.clock.after(until - now, () => {
+            void update($, spent, last => (last === until ? null : last)).catch(() => undefined)
+          })
+        }
+      } catch {
+        // The sleep is a nicety: a stop never fails for it.
+      }
+    }
+
+    return next(e)
+  })
+
+  // The pet has held its sign up in full: it counts as shown, and its window is saved as warned of. A count that has moved
+  // on since is not shown. Never throws.
+  on('ui.message', { component: 'BesidePrompt', element: 'pet' }, async ($, e, next) => {
+    const shown = (e.data as { shown?: unknown } | null)?.shown
+    const sign = signOf(await read($, limitSign).catch(() => undefined))
+
+    if (typeof shown === 'number' && sign.limit !== null && sign.count === shown && sign.shown !== shown) {
+      const limit = sign.limit
+
+      await update($, limitSign, last => {
+        const now = signOf(last)
+
+        return now.count === shown ? { ...now, shown } : now
+      }).catch(() => undefined)
+      shownSigns.set(limit.kind, limit.resetsAt)
+      await changeSaved($, 'warned', warnedOf, warned => ({ ...warned, [limit.kind]: limit.resetsAt })).catch(() => undefined)
+    }
 
     return next(e)
   })
@@ -348,16 +518,25 @@ export const register: Register = on => {
     // The message box lies between two gutters alike; the pet has its whole length, a little short of the far end.
     const { floatColumns, maxColumns } = e.props
     const columns = Math.max(COLUMNS, Math.min(WIDEST, Math.floor(floatColumns - 2 * maxColumns - 4)))
+    const sign = await waitingSign($, shownSigns)
+    const until = await read($, spent)
     const props: PetProps = {
       isWorking: e.props.isWorking,
       ended: await read($, ended),
       doing: await read($, doing),
       won: await read($, won),
       stuck: await read($, stuck),
+      level: levelOf((await read($, score)).xp).level,
       helpers: await read($, crew),
       columns,
       isLight: (await read($, windowMode)) === 'light',
     }
+
+    // Left out when nothing waits: a prop holds no undefined.
+    if (sign !== undefined) props.sign = sign
+
+    // Left out too unless a limit is still used up: the clock is read only when there is one.
+    if (until !== null && until > (await $.clock.now())) props.isSpent = true
 
     // A cell of no width takes no room; the pet floats from it, standing on the message box.
     return (

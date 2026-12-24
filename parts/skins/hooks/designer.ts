@@ -1,5 +1,5 @@
 import type { CustomSkin, Prefs } from '../../../types'
-import { DEFAULT_PREFS, TOGGLES, tablesOr } from './command'
+import { DEFAULT_PREFS, TOGGLES, flagOr, tablesOr } from './command'
 import type { ToggleWord } from './command'
 import { buildCustom, resolveSkin, SLOT_HELP, skinNames } from './custom'
 import { SKINS } from './themes'
@@ -97,10 +97,9 @@ function settings(input: Input, state: DesignState): DesignOutcome {
     return fail(state, `unknown setting "${unknown}"; the settings are ${SETTING_WORDS.join(', ')}`)
   }
 
-  const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback)
   const icons = asked.icons === 'ascii' || asked.icons === 'unicode' ? asked.icons : state.prefs.icons
   const flags = Object.fromEntries(
-    (Object.keys(TOGGLES) as ToggleWord[]).map(word => [TOGGLES[word], flag(asked[word], state.prefs[TOGGLES[word]])]),
+    (Object.keys(TOGGLES) as ToggleWord[]).map(word => [TOGGLES[word], flagOr(asked[word], state.prefs[TOGGLES[word]])]),
   )
   const prefs: Prefs = {
     ...state.prefs,

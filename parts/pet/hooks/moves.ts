@@ -119,7 +119,7 @@ const confetti = (x: number, frame: number) => Array.from(
 )
 
 /** Each way at a frame. `end` is the far right of it, `from` where it began; 0 is as far left as it may go. */
-const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = {
+const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: number) => Moment> = {
   /** Types its way along, leaves the code behind it, then runs back for the next line. */
   typing: (frame, end, from) => {
     const start = from < 40 ? end : from
@@ -438,8 +438,6 @@ const WAYS: Record<Way, (frame: number, end: number, from: number) => Moment> = 
       isOver: frame >= TUG + 44,
     }
   },
-
-  home: (frame, end, from) => ({ x: Math.min(end, from + frame * 2.2), dir: 1, gait: 'walk' }),
 }
 
 // These need more height clear of text.
@@ -467,6 +465,11 @@ function wayOf(going: Going, { pose, props, isStill }: Now): Way | undefined {
 
   if (pose === 'trophy' && props.won.isComeback === true) {
     return 'goal'
+  }
+
+  // Holding up a sign it stands still.
+  if (pose === 'limit') {
+    return undefined
   }
 
   if (!props.isWorking) {
@@ -585,7 +588,11 @@ function momentOf(going: Going): Moment | undefined {
 }
 
 /** All there is to draw on the stage: the little ones first, behind the pet and its things. */
-export function scene(going: Going, look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined }, crew: Pixel[] = []): Pixel[] {
+export function scene(
+  going: Going,
+  look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined; level?: number | undefined; sign?: [string, string] | undefined },
+  crew: Pixel[] = [],
+): Pixel[] {
   const width = going.end + HOME_INSET
   const moment: Partial<Moment> =
     going.hand !== undefined || (going.air !== undefined && going.air.rest === 0)
@@ -632,4 +639,4 @@ function inside({ x, y, w, h, color }: Pixel, width: number): Pixel[] {
 export const isOnPet = (going: Going, x: number, y: number) => x > going.x - 3 && x < going.x + PET_W + 3 && y > going.y - 3 && y < going.y + 28
 
 /** Every kind of work that has a way of its own. */
-export const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal', 'home'].includes(way)) as Work[]
+export const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal'].includes(way)) as Work[]

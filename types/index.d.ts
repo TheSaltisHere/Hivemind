@@ -114,7 +114,7 @@ export type Main = {
   steps: number
   isRunning: boolean
   /** The main loop's last answered request: time to its first piece of response. Null until one is
-   *  measured, absent in older state; a `tokPerS` kept by 0.5.0 and earlier is ignored. */
+   *  measured, absent in older state; a `tokPerS` from older state is ignored. */
   speed?: { ttftMs: number } | null
 }
 
@@ -212,8 +212,6 @@ export type Layout = 'auto' | 'compact' | 'wide' | 'mini'
 
 export type View = { expanded: string | null; gateOpen: Bucket | null; layout: Layout | null }
 
-export type Roster = { architectTypes: string[] }
-
 /** How the last turn ended: a count that moves with each one, and whether it ended well. */
 export type Ended = { count: number; isGood: boolean }
 
@@ -255,10 +253,28 @@ export type PetProps = {
   doing: Doing
   won: Won
   stuck?: Stuck | undefined
+  level?: number | undefined // what it has earned decides what it wears
+  sign?: { count: number; shown: number; lines: [string, string] } | undefined // the sign to hold up: `count` is its number, `shown` the last one shown in full
+  isSpent?: boolean | undefined // a limit is used up and the work stopped for it: the pet sleeps
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
 }
+
+/** Points earned for real work, kept across sessions, and what they were earned for. */
+export type Score = { xp: number; tests: number; commits: number; merges: number }
+
+/** The usage limit sign: `count` moves with each new one, `shown` is the last one held up in full, `limit` is what it is for. */
+export type LimitSign = { count: number; shown: number; limit: { kind: string; pct: number; resetsAt: number } | null }
+
+/** One minute's tool calls: `at` is the minute since the epoch. */
+export type Beat = { at: number; calls: number; errors: number }
+
+/** Since when the session waits on the person, and on what. */
+export type Waiting = { since: number; on: string }
+
+/** Dollars by local day, `2026-12-24`. */
+export type Spend = Record<string, number>
 
 declare module 'claude-code' {
   // What skins adds to `$` for other mods.
@@ -318,7 +334,6 @@ declare module 'claude-code' {
       turn: Turn
       receipt: Receipt | null
       view: View
-      roster: Roster
       deckClosed: boolean
 
       ended: Ended
@@ -326,6 +341,16 @@ declare module 'claude-code' {
       won: Won
       stuck: Stuck
       crew: Helper[]
+
+      score: Score
+      limitSign: LimitSign
+      // The reset of the usage limit that stopped the work (ms since the epoch), while it is used up.
+      spentUntil: number | null
+      pulse: Beat[]
+      waiting: Waiting | null
+      spend: Spend
+      // The session's cost as last added to `spend`; null before the first reading.
+      costSeen: number | null
     }
   }
 }

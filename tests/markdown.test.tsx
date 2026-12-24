@@ -59,6 +59,7 @@ test('a table cell with code, globs and an escaped bar survives the split', () =
     header: ['file', 'note'],
     align: ['left', 'left'],
     rows: [['__init__.py', 'src/**/*.ts a | b']],
+    source: [['file', 'note'], ['`__init__.py`', '`src/**/*.ts` a | b']],
   })
 })
 
@@ -305,3 +306,30 @@ test('a gantt task ending at the last representable time is not drawn', () => {
   expect(parseMermaid('gantt\n  dateFormat x\n  section A\n  Task :a1, 8640000000000000, 8640000000000001')).toBe(null)
 })
 
+
+test('a link shows its label, and a strike mark goes when it hugs a word', () => {
+  expect(plainText('[docs](https://x.dev)')).toBe('docs')
+  expect(plainText('~~old~~ and *new*')).toBe('old and *new*')
+  expect(plainText('2 * 3 * 4')).toBe('2 * 3 * 4')
+  expect(plainText('`[x](y) *z*`')).toBe('[x](y) *z*')
+})
+
+test('the copy of a table keeps its markdown, links and marks as written', () => {
+  const [table] = splitReply('| a | b |\n|---|---|\n| [docs](https://x.dev) | ~~old~~ |')
+
+  expect(tableMarkdown(table as Table)).toContain('| [docs](https://x.dev) | ~~old~~ |')
+})
+
+test('a single star that does not hug a word stays, in a cell and in a heading', () => {
+  for (const text of ['src/*.ts, lib/*.ts', '5*x + y*2', 'foo*, bar*']) {
+    expect(plainText(text)).toBe(text)
+    expect(splitBlocks(`# ${text}`, { prose: true })).toEqual([{ kind: 'heading', level: 1, text }])
+  }
+})
+
+test('a link shows its label, a code span keeps its link text, and an image shows its alt', () => {
+  expect(plainText('[`c`](u)')).toBe('c')
+  expect(plainText('`[label](url)`')).toBe('[label](url)')
+  expect(plainText('[docs](https://en.wikipedia.org/wiki/A_(b))')).toBe('docs')
+  expect(plainText('![img](u.png)')).toBe('img')
+})

@@ -15,7 +15,7 @@ type Props = {
   mono: boolean
 }
 
-type Ref = { phase: number; active: boolean }
+type Ref = { phase: number; active: boolean; isTicking: boolean }
 type State = { ref: Ref }
 
 const STEP_MS = 110
@@ -24,10 +24,12 @@ const SPARE = 4
 
 const Rail: ClientModule<Props, State> = (props, surface) => {
   const { Box, Text } = surface.elements
-  const ref = surface.state?.ref ?? { phase: 0, active: props.active }
+  const ref = surface.state?.ref ?? { phase: 0, active: props.active, isTicking: false }
   ref.active = props.active
-  if (surface.state === undefined) {
-    surface.setState({ ref })
+  if (surface.state === undefined) surface.setState({ ref })
+  // Reduced motion draws the line still, so no timer runs until the system stops asking for it.
+  if (!surface.isMotionReduced && !ref.isTicking) {
+    ref.isTicking = true
     surface.every(STEP_MS, () => {
       if (ref.active) {
         ref.phase += 1
@@ -52,7 +54,7 @@ const Rail: ClientModule<Props, State> = (props, surface) => {
   )
   const face = props.mono ? { mono: true } : {}
 
-  if (!props.active) {
+  if (!props.active || surface.isMotionReduced) {
     return line(
       <Text color={props.dim} {...face}>
         {cells.join('')}
