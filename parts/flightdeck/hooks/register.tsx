@@ -15,6 +15,7 @@ import {
   DEFAULT_USAGE,
   DEFAULT_VIEW,
   EDIT_TOOLS,
+  LISTED,
   afterCall,
   applyStep,
   bucketOf,
@@ -1028,7 +1029,7 @@ export const register: Register = (on, options) => {
           {open
             ? g.recent
                 .filter(c => c.bucket === open)
-                .slice(-5)
+                .slice(-LISTED)
                 .map(c => (
                   // The verdict sits in a box of its own width, not padded with spaces, which a graphical surface collapses.
                   <Box width={w - 4} columnGap={1} overflow="hidden">

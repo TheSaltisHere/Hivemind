@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { fmtUsd, gateSummary, keptGate, keptMain, normalizeGate } from '../parts/flightdeck/hooks/core'
+import { fmtUsd, gateSummary, keptGate, keptMain, normalizeGate, recordCheck } from '../parts/flightdeck/hooks/core'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
 const NOW = new Date(2026, 11, 24, 12, 0).getTime()
@@ -343,4 +343,27 @@ test('a clear writes none of the kept values, which would save them as zeros wit
   const kept = writes.filter(w => KEPT.includes(w.key))
   expect([...new Set(kept.map(w => w.key))].sort()).toEqual([...KEPT].sort())
   for (const w of kept) expect([w.key, w.lasts]).toEqual([w.key, 'transcript'])
+})
+
+test('opening a kind lists its last five checks, however many of another kind came after', { options: { panels: ALL } }, async ($, on) => {
+  on('tool.check', () => ({ decision: 'allow' }) as never)
+  const { state } = await started($, on, {})
+  const check = (tool: string, input: object, id: string) => $.tool.check({ tool, input, tool_use_id: id } as never)
+  for (let i = 0; i < 7; i += 1) await check('Read', { file_path: `/work/note${i}.md` }, `f${i}`)
+  for (let i = 0; i < 120; i += 1) await check('Bash', { command: `echo ${i}` }, `b${i}`)
+
+  const gate = normalizeGate(state.get('gate'))
+  expect(gate.recent.length).toBe(40)
+  expect(gate.totals.file.rule).toBe(7)
+  expect(gate.totals.shell.rule).toBe(120)
+  state.set('view', { gateOpen: 'file' })
+  const text = await drawn($, 66, 'desktop')
+  for (let i = 0; i < 7; i += 1) expect([i, text.includes(`note${i}.md`)]).toEqual([i, i >= 2])
+})
+
+test('a question still open stays, however many checks come after', () => {
+  const check = (id: string, verdict: 'ask' | 'rule') => ({ id, bucket: 'shell' as const, verdict, inSubagent: false, detail: 'Bash' })
+  let gate = recordCheck(normalizeGate(null), check('wait', 'ask'))
+  for (let i = 0; i < 60; i += 1) gate = recordCheck(gate, check(`c${i}`, 'rule'))
+  expect([gate.recent.length, gate.recent[0]?.id, gate.recent.at(-1)?.id]).toEqual([40, 'wait', 'c59'])
 })
