@@ -368,6 +368,18 @@ test('the pulse says how many actions ran and how many failed, and where its bar
   expect(day).toContain('24 hours ago')
 })
 
+test('a bar is as tall as its share of the busiest one, and red where something failed', { options: { panels: 'pulse' } }, async ($, on) => {
+  const now = Math.floor(NOW / 60_000)
+  await started($, on, { pulse: [{ at: now - 20, calls: 8, errors: 0 }, { at: now - 10, calls: 4, errors: 1 }] })
+  const text = await drawn($, 66, 'desktop')
+  const bars = [...text.matchAll(/\{[^{}]*"backgroundColor"[^{}]*\}/g)].map(b => JSON.parse(b[0]) as { height: number; backgroundColor: string })
+  const tall = bars.filter(b => b.height > 0.15)
+  expect(bars.length).toBe(30)
+  expect(tall.map(b => b.height)).toEqual([2.5, 1.25])
+  expect(new Set(bars.map(b => b.backgroundColor)).size).toBe(3)
+  expect(['error', '#f85149']).toContain(tall[1]!.backgroundColor)
+})
+
 test('one action is said as one', { options: { panels: 'pulse' } }, async ($, on) => {
   await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 1, errors: 0 }] })
   const text = await drawn($, 66, 'desktop')
@@ -378,7 +390,8 @@ test('one action is said as one', { options: { panels: 'pulse' } }, async ($, on
 test('on the terminal the pulse draws its bars as glyphs, and on desktop as boxes', { options: { panels: 'pulse' } }, async ($, on) => {
   await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000), calls: 2, errors: 0 }] })
   const glyphs = (text: string) => [...text].filter(c => '▁▂▃▄▅▆▇█'.includes(c)).length
-  expect(glyphs(await drawn($, 66, 'terminal'))).toBeGreaterThan(0)
+  expect(glyphs(await drawn($, 66, 'terminal'))).toBe(30)
+  expect(glyphs(await drawn($, 24, 'terminal'))).toBe(15)
   expect(glyphs(await drawn($, 66, 'desktop'))).toBe(0)
 })
 

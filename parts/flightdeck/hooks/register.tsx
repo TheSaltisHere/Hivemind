@@ -1186,14 +1186,14 @@ export const register: Register = (on, options) => {
               />
             </Box>
           </Box>
-          <Text wrap="truncate">
+          <Text>
             <Text color={C.text}>{`${calls} ${calls === 1 ? 'action' : 'actions'}`}</Text>
             {errors > 0 ? <Text color={C.dim}>{' · '}</Text> : null}
             {errors > 0 ? <Text color={C.warn}>{`${errors} failed`}</Text> : null}
           </Text>
           {isTerminal ? (
             <Box overflow="hidden">
-              <Text wrap="truncate" {...(mono ? { mono: true } : {})}>
+              <Text wrap="truncate">
                 {runs.map(r => (
                   <Text color={r.color}>
                     {r.text}
