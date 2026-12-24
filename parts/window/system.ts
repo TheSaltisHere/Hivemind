@@ -14,15 +14,20 @@ const PROBES = [
 
 // The probe that answered last, so the timer asks one system rather than all three.
 let answering: (typeof PROBES)[number] | undefined
+// The last answer there was. A slow or missing probe then does not flip the window to dark.
+let lastDark: boolean | undefined
 
-// The system's appearance, Undefined when no probe answers.
+// The system's appearance. Undefined only when no probe has answered yet.
 export async function systemDark($: EngineInterface): Promise<boolean | undefined> {
-  for (const probe of answering === undefined ? PROBES : [answering, ...PROBES]) {
+  const asked = answering === undefined ? PROBES : [answering, ...PROBES.filter(probe => probe !== answering)]
+
+  for (const probe of asked) {
     try {
       const dark = probe.dark(await $.process.run([...probe.argv], { timeoutMs: 2000 }))
 
       if (dark !== undefined) {
         answering = probe
+        lastDark = dark
         return dark
       }
     } catch {
@@ -31,5 +36,5 @@ export async function systemDark($: EngineInterface): Promise<boolean | undefine
   }
 
   answering = undefined
-  return undefined
+  return lastDark
 }

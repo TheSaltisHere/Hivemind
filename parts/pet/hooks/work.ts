@@ -131,7 +131,8 @@ const TESTS = either(
 )
 const LOADS = command(String.raw`k6|locust|artillery|gatling|jmeter|siege|h2load|oha|bombardier|autocannon`)
 const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list[\w-]*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
-const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text)
+// `-n` is a dry run for a push, though for a commit it is --no-verify and a real commit.
+const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text) && !/\s-n(?=\s|$)/.test(text)
 const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(text)
 // A merge that is only queued for later (`--auto`) has not merged anything yet.
 const isMerge: Sign = text =>
@@ -139,7 +140,7 @@ const isMerge: Sign = text =>
 const NO_MERGE = /not mergeable|already merged|merge queue|^GraphQL:|HTTP [45]\d\d|^X /m
 // Set-up and dry runs: they run no test, whatever the words say.
 const SET_UP = /^(?:tap|karma|jasmine|codecept|stryker|wdio|mutmut|vitest|tox) (?:init|config|report|results|show|install|help|stop|list)(?=\s|$)/
-const TESTS_NOTHING = /\s(?:-{1,2}dump-config|-?-dry(?:-?run)?(?:=\S+)?|--build-only|--cmake-only|--without-testing|-help|-showTestPlans)(?=\s|$)/
+const TESTS_NOTHING = /\s(?:-{1,2}dump-config|-?-dry(?:-?run)?(?:=\S+)?|--build-only|--cmake-only|--no-run|--without-testing|-help|-showTestPlans)(?=\s|$)/
 // A bats count, and a list of tests, run none.
 const SETUP = either(
   text => SET_UP.test(text),
@@ -551,7 +552,8 @@ export function isBrokenAfter(work: Work, ran: object, wasBroken: boolean): bool
   const { deny, isError } = ran as Ran
   const { text, isUnfinished } = outputOf(ran as Ran)
 
-  if (!PROOFS.has(work) || deny !== undefined || isUnfinished) {
+  // A run the person stopped or refused says nothing about the code, so what was known stays.
+  if (!PROOFS.has(work) || deny !== undefined || isUnfinished || isCutShort(ran)) {
     return wasBroken
   }
 

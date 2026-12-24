@@ -85,6 +85,9 @@ test('after a failed run it debugs, until one passes', () => {
   expect(isBrokenAfter('searching', { isError: true, result: 'Exit code 1' }, false)).toBe(false)
   expect(isBrokenAfter('searching', { result: 'ok' }, true)).toBe(true)
   expect(isBrokenAfter('testing', { result: { stdout: '4 passed' } }, true)).toBe(false)
+  // A run the person stopped or refused says nothing about the code: what was known stays.
+  expect(isBrokenAfter('testing', { isError: true, result: '[Request interrupted by user for tool use]' }, false)).toBe(false)
+  expect(isBrokenAfter('testing', { isError: true, result: "The user doesn't want to proceed with this tool use" }, true)).toBe(true)
   expect(workOf('Edit', { file_path: '/a/model.py' }, true)).toBe('debugging')
   expect(workOf('Edit', { file_path: '/a/data.csv' }, true)).toBe('sorting')
 })
@@ -97,6 +100,11 @@ test('a commit is a win, a clash is not, and a push outdoes a commit', () => {
   expect(winOf('git merge a', { isError: true, result: 'Auto-merging a\nCONFLICT (content): Merge conflict in a' })).toBe(undefined)
   expect(winOf('cat log.txt', { result: 'CONFLICT (content)' })).toBe(undefined)
   expect(winOf(commandOf('Bash', { command: "cat > a.sh <<'EOF'\ngit push\nEOF" }), { result: 'ok' })).toBe(undefined)
+  // `-n` is a dry run for a push, but --no-verify for a commit, which is a real commit.
+  expect(winOf('git push -n origin main', { result: { stdout: 'To github.com:a/b.git\n * [new branch]      main -> main' } })).toBe(undefined)
+  expect(winOf('git commit -n -m fix', { result: { stdout: '[main 1a2b3c] fix' } })).toBe('commit')
+  // `--no-run` compiles the tests and runs none: no trophy.
+  expect(winOf('cargo test --no-run', { result: { stdout: 'Executable unittests src/lib.rs (target/debug/deps/x)' } })).toBe(undefined)
 })
 
 const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }

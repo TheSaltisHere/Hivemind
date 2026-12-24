@@ -201,7 +201,7 @@ export function crewPixels(crew: Crew, tick: number, isStill: boolean, floor: nu
     pixels.push(...written(`+${Math.min(9, crew.more)}`, maker(top.x, floor - 9 - (isTalking ? 11 : 9))))
   }
 
-  return pixels.flatMap(pixel => onStage(pixel, floor))
+  return pixels
 }
 
 /** Where a part of a little one moves to: its body raised or moved aside; the props stay where the act puts them. */
@@ -231,16 +231,6 @@ function pixelsOf(mate: Mate, tick: number, isStill: boolean, floor: number): Pi
   const shut = [2.6, 6.4].flatMap(x => [body(x - 0.2, 1.8, 1.4, 2.4, CLAY), body(x - 0.5, 3, 2, 0.7, DARK)])
 
   return [...little(body), ...shut, put(9, -3 - (isStill ? 0 : mate.tick * 0.4), 1.6, 1.6, GREY)]
-}
-
-/** What is on the stage: nothing above its top, left of its left side, or below the floor; nothing empty. */
-function onStage({ x, y, w, h, color }: Pixel, floor: number): Pixel[] {
-  const left = Math.max(0, x)
-  const top = Math.max(0, y)
-  const right = x + w
-  const bottom = Math.min(floor, y + h)
-
-  return right - left > 0.01 && bottom - top > 0.01 ? [{ x: left, y: top, w: right - left, h: bottom - top, color }] : []
 }
 
 type Put = (x: number, y: number, w: number, h: number, color?: string) => Pixel

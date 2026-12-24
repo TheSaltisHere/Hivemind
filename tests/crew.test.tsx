@@ -76,11 +76,21 @@ const boxesOf = (found: unknown): Drawn[] => {
 
 const BLUE_LINE = '#1158c7' // the reading act's lines: a dark blue, which reads on the page in both looks
 
+// The little ones as scene() draws them: it keeps them on the stage, so that is what the bounds are for.
+const drawnCrew = (pixels: Pixel[]): Pixel[] => {
+  const going = setOut(WIDTH)
+  const look = { pose: 'idle' as const, tick: 0, helpers: 0, gaze: 0 }
+  const alone = scene(going, look)
+  const both = scene(going, look, pixels)
+
+  return both.slice(0, both.length - alone.length)
+}
+
 test('every kind of work has an act of its own, in its place beside the little one', () => {
   // The body alone, standing where the act puts it: the pixels that are not an act.
-  const body = new Set(crewPixels({ mates: [mate('a', 0, 'thinking', 'in')].map(m => ({ ...m, x: 20 })), more: 0 }, 0, false, FLOOR).map(key))
+  const body = new Set(drawnCrew(crewPixels({ mates: [mate('a', 0, 'thinking', 'in')].map(m => ({ ...m, x: 20 })), more: 0 }, 0, false, FLOOR)).map(key))
   const at = (work: Work, since: number) =>
-    crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, false, FLOOR)
+    drawnCrew(crewPixels({ mates: [{ ...mate('a', 0, work, 'at', since), x: 20 }], more: 0 }, 0, false, FLOOR))
 
   for (const work of WORK) {
     let most = 0
