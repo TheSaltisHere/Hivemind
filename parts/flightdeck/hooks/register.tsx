@@ -826,6 +826,8 @@ export const register: Register = (on, options) => {
     // A terminal's border row stands apart from the text above it; a graphical surface draws the
     // border flush against it, so the legend keeps one row of air there.
     const legendGap = isTerminal ? 0 : 1
+    // Half a row between boxes that no connector joins. A terminal has no half rows: there they stand together, as before, and only the log stands off.
+    const boxGap = isTerminal ? 0 : 0.5
 
     // A line of coloured pieces, drawn as a row of boxes the way the log draws its lines. A Text nesting
     // coloured Texts truncates as one line in a terminal, but the desktop app wraps each nested piece on its
@@ -1032,7 +1034,7 @@ export const register: Register = (on, options) => {
               GATE · permissions
             </Text>
             <Box flexShrink={0}>
-              <Text color={C.dim}>{`${s.total} checks`}</Text>
+              <Text color={C.dim}>{plural(s.total, 'check')}</Text>
             </Box>
           </Box>
           {strip.length === 0 ? <Text color={C.faint}>no checks yet</Text> : markRow(strip.map(checkMark))}
@@ -1098,20 +1100,26 @@ export const register: Register = (on, options) => {
           {u.limits.slice(0, 2).map(l => {
             const lg = gauge(l.pct, 10)
             const resetIn = fmtResetIn(l.resetsAt, now)
-            return line(
-              [
-                {
-                  spans: [
-                    { text: `${limitLabel(l.kind)} `, dim: true },
-                    { text: lg.on, color: l.pct >= 80 ? C.warn : C.main },
-                    { text: lg.off, color: C.faint },
-                    { text: ` ${Math.round(l.pct)}%`, bold: true },
-                  ],
-                },
-                resetIn ? { spans: [{ text: `↻${resetIn}`, dim: true }], lead: 1 } : null,
+            const bar: Piece = {
+              spans: [
+                { text: `${limitLabel(l.kind)} `, dim: true },
+                { text: lg.on, color: l.pct >= 80 ? C.warn : C.main },
+                { text: lg.off, color: C.faint },
+                { text: ` ${Math.round(l.pct)}%`, bold: true },
               ],
-              w - 4,
-              1,
+            }
+            const reset = resetIn ? `↻${resetIn}` : ''
+            // At the right edge, as the other boxes' own notes are; left out where the bar needs the room.
+            const hasReset = reset !== '' && widthOf(bar) + 2 + cellWidth(reset) <= w - 4
+            return (
+              <Box justifyContent="space-between">
+                {line([bar], hasReset ? w - 6 - cellWidth(reset) : w - 4)}
+                {hasReset ? (
+                  <Box flexShrink={0}>
+                    <Text color={C.dim}>{reset}</Text>
+                  </Box>
+                ) : null}
+              </Box>
             )
           })}
           {pace !== null ? (
@@ -1219,7 +1227,7 @@ export const register: Register = (on, options) => {
             </Box>
           ) : (
             // A surface without a picture element (the terminal's table has none) says the sentence in words. The box
-            // has a height of its own, as the app takes the picture out while it redraws: without it, each scroll is undone.
+            // has a height of its own, as the app takes the picture out while it redraws: without it, a scroll near the end is pulled back.
             'Svg' in els ? (
               <Box flexDirection="column" height={3} flexShrink={0}>
                 <els.Svg source={blocksSvg(list, ink)} alt={alt} height={BLOCKS_HEIGHT} />
@@ -1319,8 +1327,8 @@ export const register: Register = (on, options) => {
       const isNarrow = w < 40
       const header = (
         <Box justifyContent="space-between" width={w}>
-          <Text bold wrap="truncate">
-            {isNarrow ? `agents · ${running.length}/${cards.length}` : `agents · ${running.length} running · ${cards.length} total`}
+          <Text color={C.agent} bold wrap="truncate">
+            {isNarrow ? `AGENTS · ${running.length}/${cards.length}` : `AGENTS · ${running.length} running · ${cards.length} total`}
           </Text>
           <Box flexShrink={0}>
             <Text color={C.faint}>{`1-${Math.min(cards.length, useLanes ? 6 : fit)}${isNarrow ? '' : ' expand'}`}</Text>
@@ -1445,7 +1453,7 @@ export const register: Register = (on, options) => {
       const isNarrow = w < 40
       return (
         <Box width={w} columnGap={1}>
-          <Text bold>{isNarrow ? 'loops' : 'other loops'}</Text>
+          <Text color={C.agent} bold>{isNarrow ? 'LOOPS' : 'OTHER LOOPS'}</Text>
           <Text color={C.dim}>{isNarrow ? `${lp.length} · ${active} active` : `${lp.length} seen · ${active} active`}</Text>
           {markRow(
             dots.map(l => (
@@ -1497,11 +1505,11 @@ export const register: Register = (on, options) => {
     }
 
     // ---- log: whatever rows the other panels leave, 4 to 8
-    // The main box's speed line, the legend's gap and the gap above the log are a row each.
+    // The main box's speed line, the legend's gap and the gap above the log are a row each; so are the gaps between the boxes, as half rows rounded up.
     const used = 2 + legendGap + 5 + (m.speed ? 1 : 0) + 1 + (showArchitect ? 6 : 0) + 6 + (v.gateOpen ? 5 : 0) +
       (cards.length > MAX_CARDS ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3 +
       (panels.includes('fuel') ? 4 : 0) + (panels.includes('level') ? 5 : 0) + (panels.includes('pulse') ? (isTerminal ? 5 : 8) : 0) +
-      (panels.includes('spend') ? 4 : 0) + (wt ? 4 : 0)
+      (panels.includes('spend') ? 4 : 0) + (wt ? 4 : 0) + (isTerminal ? 0 : Math.ceil(panels.length / 2))
     const bodyRows = e.props.scroll?.bodyRows ?? e.viewport?.rows ?? 40
     const nLog = logRows(bodyRows, used)
     const shownLines = (viewed ? lines.filter(l => l.agentId === viewed) : lines).slice(-nLog)
@@ -1509,9 +1517,9 @@ export const register: Register = (on, options) => {
       l.kind === 'error' ? C.warn : l.kind === 'consult' ? C.arch : l.who === 'main' ? C.main : l.who === 'gate' ? C.gate : l.who === 'you' ? C.text : C.agent
     // Below 40 columns a line keeps its minute, not its second, and a shorter name.
     const logPanel = (w: number) => (
-      <Box flexDirection="column" borderStyle="round" borderColor={C.line} paddingX={1} marginTop={1} width={w}>
-        <Text color={C.dim} wrap="truncate">
-          {viewed ? 'session log · this agent' : 'session log'}
+      <Box flexDirection="column" borderStyle="round" borderColor={C.line} paddingX={1} marginTop={boxGap || 1} width={w}>
+        <Text color={C.dim} bold wrap="truncate">
+          {viewed ? 'LOG · this agent' : 'LOG · this session'}
         </Text>
         {shownLines.length === 0 ? <Text color={C.faint}>nothing yet</Text> : null}
         {shownLines.map(l => (
@@ -1581,7 +1589,7 @@ export const register: Register = (on, options) => {
                 ? null
                 : rail(`link-${p}`, p === 'architect' ? advising : m.isRunning, p === 'architect' ? C.arch : C.main, w)
             return (
-              <Box flexDirection="column">
+              <Box flexDirection="column" {...(boxGap && i > 0 && !link && p !== 'log' && !(prev === 'agents' && agentsEndsConnected) ? { marginTop: boxGap } : {})}>
                 {link}
                 {draw(p, w)}
                 {p === 'agents' ? expandedPanel(w) : null}
