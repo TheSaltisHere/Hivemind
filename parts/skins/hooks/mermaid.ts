@@ -128,6 +128,16 @@ const NODE =
 const EDGE =
   /^(?:(-->|---|-\.->|-\.-|==>|===)\s*(?:\|([^|]*)\|)?|(--|-\.|==)\s*([^|>-][^>]*?)\s*(-->|---|\.->|\.-|==>|===))\s*/
 
+// The marks of a box's shape, `[(db)]`, `[/in/]`, `[\out\]`, are not label text. A quoted
+// label keeps what is inside its quotes.
+const SHAPE_MARKS = /^(?:\((.*)\)|[/\\](.*)[/\\])$/
+
+function labelOf(raw: string, at: number): string {
+  const inner = at === 4 && !raw.trimStart().startsWith('"') ? SHAPE_MARKS.exec(raw.trim()) : null
+
+  return unquote(inner?.[1] ?? inner?.[2] ?? raw)
+}
+
 function readNode(text: string): { node: FlowNode; label: boolean; rest: string } | null {
   const match = NODE.exec(text)
 
@@ -141,7 +151,7 @@ function readNode(text: string): { node: FlowNode; label: boolean; rest: string 
   const shape: Shape = at === 3 || at === 6 ? 'diamond' : at === 0 || at === 1 || at === 5 ? 'round' : 'box'
 
   return {
-    node: { id, label: at === -1 ? id : unquote(groups[at] ?? ''), shape },
+    node: { id, label: at === -1 ? id : labelOf(groups[at] ?? '', at), shape },
     label: at !== -1,
     rest: text.slice(whole.length).trim(),
   }

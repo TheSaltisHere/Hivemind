@@ -1,3 +1,4 @@
+import { charWidth, widthOf } from './markdown'
 import { highlight, roleColors } from './highlight'
 import type { Token } from './highlight'
 import type { Palette } from './skin'
@@ -11,7 +12,28 @@ const LINE_H = 20
 const CODE = 12.5
 const MAX_LINES = 80
 
-// Cuts a token list to `max` characters, ending in an ellipsis when it lost text.
+// The start of `text` that fits `max` cells, and at most four characters for each cell, so a
+// run of zero-width marks is cut too.
+function prefix(text: string, max: number): string {
+  let used = 0
+  let count = 0
+  let out = ''
+
+  for (const char of text) {
+    used += charWidth(char)
+    count++
+
+    if (used > max || count > 4 * max) {
+      break
+    }
+
+    out += char
+  }
+
+  return out
+}
+
+// Cuts a token list to `max` cells, ending in an ellipsis when it lost text.
 function cutTokens(tokens: readonly Token[], max: number): Token[] {
   let room = max
   const kept: Token[] = []
@@ -21,13 +43,13 @@ function cutTokens(tokens: readonly Token[], max: number): Token[] {
       break
     }
 
-    const chars = [...token.text]
+    const width = widthOf(token.text)
 
-    if (chars.length <= room) {
+    if (width <= room) {
       kept.push(token)
-      room -= chars.length
+      room -= width
     } else {
-      kept.push({ text: `${chars.slice(0, Math.max(0, room - 1)).join('')}…`, role: token.role })
+      kept.push({ text: `${prefix(token.text, room - 1)}…`, role: token.role })
       room = 0
     }
   }
@@ -50,10 +72,10 @@ export function codeSvg(
   const step = staggerStep(lines.length, 12)
   const gutter = String(all.length).length * 8 + 24
   const maxChars = Math.floor((width - gutter - 24) / (CODE * 0.6))
-  // Only the lines drawn are highlighted, and each only up to the one character past what
-  // fits, so the ellipsis still shows. A string or comment that opens past that cut may
+  // Only the lines drawn are highlighted, and each only up to the two cells past what fits
+  // (a wide character can take two), so the ellipsis still shows. A string or comment that opens past that cut may
   // colour the lines after it wrongly; that is the price of a long line.
-  const shown = lines.map(line => Array.from(line).slice(0, Math.max(0, maxChars + 1)).join(''))
+  const shown = lines.map(line => prefix(line, Math.max(0, maxChars + 2)))
   const tokens = highlight(shown.join('\n'), lang)
   const color = roleColors(palette)
 

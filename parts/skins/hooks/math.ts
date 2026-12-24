@@ -71,6 +71,9 @@ const SYMBOLS: Readonly<Record<string, readonly [string, Role]>> = {
   '&': ['&', 'ord'], '#': ['#', 'ord'], '_': ['_', 'ord'], colon: [':', 'punct'],
 }
 
+// The spacing commands as plain text: a space, or nothing for `\!`.
+const RAW_SPACES: Readonly<Record<string, string>> = { ',': ' ', ';': ' ', ':': ' ', '>': ' ', ' ': ' ', '!': '' }
+
 const SPACES: Readonly<Record<string, number>> = {
   ',': 1 / 6, ':': 2 / 9, '>': 2 / 9, ';': 5 / 18, '!': -1 / 6, ' ': 1 / 3, quad: 1, qquad: 2, enspace: 0.5,
   thinspace: 1 / 6, medspace: 2 / 9, thickspace: 5 / 18, negthinspace: -1 / 6,
@@ -234,8 +237,14 @@ const inAlphabet = (name: string) => (node: Sym): Sym => {
   return { ...node, text, italic: false }
 }
 
+// Groups nested deeper than this are not parsed: the formula is shown as its source.
+const MAX_NESTING = 100
+
+class TooDeep extends Error {}
+
 class Parser {
   private at = 0
+  private nesting = 0
 
   constructor(private readonly tokens: readonly Token[]) {}
 
@@ -274,7 +283,24 @@ class Parser {
     return token !== undefined && test(token)
   }
 
+  // Every production that recurses goes through here, so unbraced nesting counts too.
+  private deeper<T>(parse: () => T): T {
+    if (++this.nesting > MAX_NESTING) {
+      throw new TooDeep()
+    }
+
+    try {
+      return parse()
+    } finally {
+      this.nesting--
+    }
+  }
+
   private list(stop: (token: Token) => boolean): MathNode[] {
+    return this.deeper(() => this.items(stop))
+  }
+
+  private items(stop: (token: Token) => boolean): MathNode[] {
     const items: MathNode[] = []
 
     for (;;) {
@@ -346,6 +372,10 @@ class Parser {
 
   // An argument: a braced group, or a single token as TeX takes it (\frac12 is ½).
   private arg(): MathNode {
+    return this.deeper(() => this.argument())
+  }
+
+  private argument(): MathNode {
     this.skipSpace()
     const token = this.peek()
 
@@ -404,9 +434,9 @@ class Parser {
           break
         }
 
-        text += token.text === '{' || token.text === '}' || token.text === '$' ? '' : token.text
+        text += token.text === '{' || token.text === '}' || token.text === '$' ? '' : token.text === '~' ? ' ' : token.text
       } else {
-        text += token.name.length === 1 ? token.name : (GREEK[token.name] ?? SYMBOLS[token.name]?.[0] ?? '')
+        text += token.name.length === 1 ? (RAW_SPACES[token.name] ?? token.name) : (GREEK[token.name] ?? SYMBOLS[token.name]?.[0] ?? '')
       }
     }
 
@@ -461,6 +491,10 @@ class Parser {
   }
 
   private atom(): MathNode | null {
+    return this.deeper(() => this.atomOf())
+  }
+
+  private atomOf(): MathNode | null {
     const token = this.take()
 
     if (token === undefined) {
@@ -728,7 +762,17 @@ class Parser {
   }
 }
 
-export const parseTex = (tex: string): MathNode => new Parser(tokenize(tex)).top()
+export function parseTex(tex: string): MathNode {
+  try {
+    return new Parser(tokenize(tex)).top()
+  } catch (error) {
+    if (error instanceof TooDeep) {
+      return sym(tex, 'word')
+    }
+
+    throw error
+  }
+}
 
 // --- Spacing ------------------------------------------------------------------------
 
@@ -858,7 +902,24 @@ export function linear(node: MathNode, compact = false): string {
     case 'row': {
       const gaps = gapsOf(node.items, compact)
 
-      return node.items.map((item, i) => ((gaps[i] ?? 0) > 0 ? ' ' : '') + linear(item, compact)).join('')
+      // Each item is drawn once: a nested row would otherwise draw its neighbours again at every level.
+      const texts = node.items.map(item => linear(item, compact))
+
+      return node.items
+        .map((item, i) => {
+          const text = texts[i] ?? ''
+          const after = node.items[i + 1]
+          const before = node.items[i - 1]
+          const slash = item.kind === 'frac' && item.bar && text.includes('/')
+          // A slash fraction or a root with nothing between it and the next item reads as one
+          // word, so it gets brackets. A fraction after a letter or number needs them too.
+          const touchesNext = after !== undefined && after.kind !== 'space' && (gaps[i + 1] ?? 0) === 0 && !['close', 'op', 'punct', 'rel'].includes(roleOf(after))
+          const touchesPrev = before !== undefined && (gaps[i] ?? 0) === 0 && /[\p{L}\p{N}]$/u.test(texts[i - 1] ?? '')
+          const bracket = (item.kind === 'sqrt' || slash) && (touchesNext || (slash && touchesPrev))
+
+          return ((gaps[i] ?? 0) > 0 ? ' ' : '') + (bracket ? `(${text})` : text)
+        })
+        .join('')
     }
     case 'frac': {
       const num = linear(node.num, compact)

@@ -441,20 +441,30 @@ function xyBody(chart: XyChart, palette: Palette, width: number): Body {
   let height = y1 + 30
 
   if (named) {
+    // Names run on a row until the next one would pass the card's right edge, then wrap.
+    const right = width - PAD
     let x = x0
+    let row = height
 
     for (const [i, series] of chart.series.entries()) {
-      const name = seriesName(chart, i)
+      const name = fitText(seriesName(chart, i), right - x0 - 20, false, 11.5)
+      const item = 20 + measure(name, false, 11.5)
+
+      if (x > x0 && x + item > right) {
+        x = x0
+        row += 22
+      }
+
       parts.push(
         series.kind === 'line'
-          ? `<line x1="${x}" y1="${height + 6}" x2="${x + 14}" y2="${height + 6}" stroke="${colorOf(series)}" stroke-width="2.2" stroke-linecap="round"/>`
-          : `<rect x="${x}" y="${height}" width="12" height="12" rx="3" fill="${colorOf(series)}" fill-opacity=".85"/>`,
-        `<text x="${x + 20}" y="${height + 10}" font-size="11.5" style="fill:${palette.muted}">${escape(name)}</text>`,
+          ? `<line x1="${x}" y1="${row + 6}" x2="${x + 14}" y2="${row + 6}" stroke="${colorOf(series)}" stroke-width="2.2" stroke-linecap="round"/>`
+          : `<rect x="${x}" y="${row}" width="12" height="12" rx="3" fill="${colorOf(series)}" fill-opacity=".85"/>`,
+        `<text x="${x + 20}" y="${row + 10}" font-size="11.5" style="fill:${palette.muted}">${escape(name)}</text>`,
       )
-      x += 20 + measure(name, false, 11.5) + 20
+      x += item + 20
     }
 
-    height += 22
+    height = row + 22
   }
 
   return { body: parts.join(''), height: height + 12 }
