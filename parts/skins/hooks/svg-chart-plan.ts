@@ -1,9 +1,70 @@
-import { HOUR, lengthOf, ticksOf } from './chart-art'
 import type { Gantt, Journey, Kanban, Timeline } from './mermaid'
 import type { Palette } from './skin'
 import { HEADER_H, PAD, seriesColor, text, wrapText } from './svg-chart-kit'
 import type { Body } from './svg-chart-kit'
 import { fitText, measure, riseDelay } from './svg-kit'
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+const STEPS = [HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY]
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+interface Tick {
+  at: number
+  label: string
+}
+
+const twoDigits = (n: number): string => String(n).padStart(2, '0')
+
+const dayOf = (at: number): string => {
+  const date = new Date(at)
+
+  return `${MONTHS[date.getUTCMonth()] ?? ''} ${date.getUTCDate()}`
+}
+
+// Ticks a label apart at most every eight columns: hours, days, weeks, then whole
+// calendar months.
+function ticksOf(min: number, max: number, width: number): Tick[] {
+  const most = Math.max(2, Math.floor(width / 8))
+  const step = STEPS.find(candidate => (max - min) / candidate <= most)
+  const ticks: Tick[] = []
+
+  if (step !== undefined) {
+    for (let at = Math.ceil(min / step) * step; at <= max; at += step) {
+      const date = new Date(at)
+      ticks.push({ at, label: step < DAY ? `${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())}` : dayOf(at) })
+    }
+
+    return ticks
+  }
+
+  const start = new Date(min)
+  const onFirst = min === Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1)
+  const first = start.getUTCFullYear() * 12 + start.getUTCMonth() + (onFirst ? 0 : 1)
+  const months = (max - min) / (30 * DAY)
+  const every = [1, 3, 6, 12].find(candidate => months / candidate <= most) ?? Math.ceil(months / most / 12) * 12
+
+  for (let month = Math.ceil(first / every) * every; ; month += every) {
+    const year = Math.floor(month / 12)
+    const at = Date.UTC(year, month % 12, 1)
+
+    if (at > max) {
+      break
+    }
+
+    ticks.push({ at, label: every >= 12 ? String(year) : `${MONTHS[month % 12] ?? ''} ${year}` })
+  }
+
+  return ticks
+}
+
+function lengthOf(ms: number): string {
+  const [unit, size] = ms >= DAY ? ['d', DAY] : ms >= HOUR ? ['h', HOUR] : ['m', MINUTE]
+  const count = ms / size
+
+  return `${Number(count.toFixed(count < 10 && count % 1 !== 0 ? 1 : 0))}${unit}`
+}
 
 // The planning kinds as card bodies: gantt bars on a time axis, a timeline rail with its
 // events as chips, a journey's mood as a curve, a kanban board as panels.

@@ -245,6 +245,9 @@ async function followTheme($: EngineInterface, theme?: unknown): Promise<void> {
     : undefined
 }
 
+// The vector element a reply draws its blocks with: the desktop's, and none on the terminal.
+const svgOf = (surface: RenderSurface, ui: Ui & { Svg?: SvgElement }): SvgElement | undefined => (surface === 'terminal' ? undefined : ui.Svg)
+
 // Every surface's element table names Svg, but the terminal draws it as nothing, so
 // vector icons are for the other surfaces only.
 const lookOf = (
@@ -623,7 +626,7 @@ async function drawMarkdown($: EngineInterface, args: SkinsMarkdownArgs): Promis
   }
 
   const ui = $.ui.resolve({ surface: args.surface, component: 'AssistantMessage' })
-  const svg = args.surface !== 'terminal' && active.prefs.tables === 'on' && 'Svg' in ui ? ui.Svg : undefined
+  const svg = svgOf(args.surface, ui)
   const links = active.prefs.links && (args.surface !== 'terminal' || hyperlinks)
 
   return replyRows({ ...lookOf(ui, active, args.surface), links, isFirstDraw: () => false }, segments, Math.max(20, Math.floor(args.columns)), svg)
@@ -1161,8 +1164,10 @@ export const register: Register = on => {
     const result = await next(e)
     const active = await activeSkin($)
     const isHeadless = e.surfaces.length === 0 || e.traits.includes('bare') || e.traits.includes('print')
+    // A terminal alone draws a Mermaid fence as code, so there is no chart to ask for.
+    const drawsCharts = e.surfaces.some(surface => surface !== 'terminal')
 
-    if (active === null || !active.prefs.charts || !active.prefs.hints || isHeadless) {
+    if (active === null || !active.prefs.charts || !active.prefs.hints || isHeadless || !drawsCharts) {
       return result
     }
 
@@ -1189,10 +1194,10 @@ export const register: Register = on => {
       return next(e)
     }
 
-    // Every surface's table names Svg, but the terminal draws it as nothing. As text, tables
-    // are text grids and code the app's own selectable blocks.
+    // Tables and code are text grids with tables off; charts and formulas draw their vector
+    // element wherever the surface has one.
     const ui = $.ui.resolve(e)
-    const svg = e.surface !== 'terminal' && active.prefs.tables === 'on' && 'Svg' in ui ? ui.Svg : undefined
+    const svg = svgOf(e.surface, ui)
     lastColumns = e.viewport?.columns
     const copy = (copied: string) => {
       void $.ui.copy({ text: copied, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
@@ -1222,7 +1227,7 @@ export const register: Register = on => {
     }
 
     const ui = $.ui.resolve(e)
-    const svg = e.surface !== 'terminal' && active.prefs.tables === 'on' && 'Svg' in ui ? ui.Svg : undefined
+    const svg = svgOf(e.surface, ui)
     const copy = (copied: string) => {
       void $.ui.copy({ text: copied, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
     }
