@@ -15,11 +15,13 @@ function systems(on: On, answer: () => Answer) {
   on('process.run', (_$, e) => {
     asked.push(JSON.stringify(e))
 
-    if (answer() === 'fails') {
+    const given = answer()
+
+    if (given === 'fails') {
       throw new Error('timed out')
     }
 
-    return { value: { dark: DARK, light: LIGHT, none: NO_ANSWER }[answer()] } as never
+    return { value: { dark: DARK, light: LIGHT, none: NO_ANSWER }[given] } as never
   })
 
   return asked
