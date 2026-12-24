@@ -6,7 +6,12 @@ import type { Beat } from '../../../types'
 const CHUNK = 2 * 1024 * 1024
 
 /** The requests of the main conversation, by id, and every call that ran, its agents' too, by id. */
-export type Past = { requests: Set<string>; calls: Map<string, Beat> }
+export type Past = {
+  /** What is dated later (milliseconds) is counted live, and left out here. */
+  until: number
+  requests: Set<string>
+  calls: Map<string, Beat>
+}
 
 /**
  * Adds what one line of a session file says. Only a real key has bare quotes around it: inside a text they are escaped,
@@ -14,7 +19,7 @@ export type Past = { requests: Set<string>; calls: Map<string, Beat> }
  */
 export function noteLine(past: Past, line: string, isMain: boolean): void {
   const at = Date.parse(/"timestamp":"([^"]+)"/.exec(line)?.[1] ?? '')
-  if (!Number.isFinite(at)) return
+  if (!Number.isFinite(at) || at > past.until) return
   const request = isMain && !line.includes('"isSidechain":true') ? /"requestId":"([^"]+)"/.exec(line)?.[1] : undefined
   if (request !== undefined) past.requests.add(request)
   if (!line.includes('"type":"tool_result"')) return
@@ -38,15 +43,19 @@ async function readFile($: EngineInterface, path: string, note: (line: string) =
   note(rest)
 }
 
-/** The session's past, from its file and its agents' files; null where it keeps none. */
-export async function readPast($: EngineInterface): Promise<Past | null> {
-  const { transcriptPath } = await $.session.info()
-  if (transcriptPath === '') return null
-  const past: Past = { requests: new Set(), calls: new Map() }
-  if (await $.fs.exists(transcriptPath)) await readFile($, transcriptPath, line => noteLine(past, line, true))
-  const folder = transcriptPath.replace(/\.jsonl$/, '/subagents')
-  for (const file of await $.fs.list(folder).catch(() => [])) {
-    if (file.name.endsWith('.jsonl')) await readFile($, `${folder}/${file.name}`, line => noteLine(past, line, false))
+/** The agents' files of a folder and of those within it: a workflow keeps its own in one of them. */
+async function readAgents($: EngineInterface, folder: string, past: Past): Promise<void> {
+  for (const entry of await $.fs.list(folder).catch(() => [])) {
+    const path = `${folder}/${entry.name}`
+    if (entry.kind === 'dir') await readAgents($, path, past)
+    else if (/^agent-.*\.jsonl$/.test(entry.name)) await readFile($, path, line => noteLine(past, line, false))
   }
+}
+
+/** The session's past up to `until`, from its file and its agents' files. */
+export async function readPast($: EngineInterface, path: string, until: number): Promise<Past> {
+  const past: Past = { until, requests: new Set(), calls: new Map() }
+  if (await $.fs.exists(path)) await readFile($, path, line => noteLine(past, line, true))
+  await readAgents($, path.replace(/\.jsonl$/, '/subagents'), past)
   return past
 }
