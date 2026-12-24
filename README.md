@@ -8,7 +8,7 @@
 
 Free, for the Claude desktop app. Tested on Mac.
 
-![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers and runs in light mode](docs/demo-real.gif)
+![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers, asks for an approval, holds up a green and a red flag, cleans up and solves a merge conflict, and runs in light mode](docs/demo-real.gif)
 
 *First a real session, partly sped up, then a few animated extras.*
 
@@ -29,7 +29,7 @@ Free, for the Claude desktop app. Tested on Mac.
   same kind of run, such as the tests, fails 3 times in a row.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
 
-![Twelve of the pet's scenes](docs/pet.svg)
+![Sixteen of the pet's scenes](docs/pet.svg)
 
 ![The pet with four helpers, each acting out what its agent does](docs/helpers.svg)
 
