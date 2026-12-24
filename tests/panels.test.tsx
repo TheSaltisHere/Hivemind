@@ -294,8 +294,8 @@ test('a plugin\'s own write of the main box is kept as written, running or not',
 
 test('a kept main comes back idle, with its steps kept', () => {
   const back = keptMain({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: true, speed: { ttftMs: 300 } })
-  expect(back).toEqual({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: false, speed: null })
-  expect(keptMain(null)).toEqual({ model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null })
+  expect(back).toEqual({ model: 'claude-opus-5-5', effort: 'high', mode: 'auto', steps: 12, isRunning: false, speed: null, isWhole: false })
+  expect(keptMain(null)).toEqual({ model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null, isWhole: false })
 })
 
 test('a kept gate comes back with no question open, and the same total', () => {

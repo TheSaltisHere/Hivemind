@@ -116,6 +116,8 @@ export type Main = {
   /** The main loop's last answered request: time to its first piece of response. Null until one is
    *  measured, absent in older state; a `tokPerS` from older state is ignored. */
   speed?: { ttftMs: number } | null
+  /** Whether its steps, and the pulse, hold the time before the mod counted too. */
+  isWhole: boolean
 }
 
 export type Usage = {

@@ -4,7 +4,8 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
 import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
-import { LONGEST, PERIODS, beat, bars, emptyAt, fmtHour } from './stats'
+import { LONGEST, PERIODS, beat, bars, emptyAt, fmtHour, gather } from './stats'
+import { readPast } from './history'
 import {
   DEFAULT_ARCHITECT,
   addCard,
@@ -202,7 +203,8 @@ async function reopen($: EngineInterface) {
 }
 
 async function resetAll($: EngineInterface) {
-  await update($, main, m => ({ ...DEFAULT_MAIN, model: normalize(DEFAULT_MAIN, m).model, mode: normalize(DEFAULT_MAIN, m).mode }), { lasts: 'transcript' })
+  // A reset starts from zero: the past is not counted again.
+  await update($, main, m => ({ ...DEFAULT_MAIN, model: normalize(DEFAULT_MAIN, m).model, mode: normalize(DEFAULT_MAIN, m).mode, isWhole: true }), { lasts: 'transcript' })
   await update($, architect, () => DEFAULT_ARCHITECT)
   await update($, gate, () => DEFAULT_GATE, { lasts: 'transcript' })
   await update($, agents, () => [])
@@ -235,6 +237,21 @@ async function costNow($: EngineInterface): Promise<number | null> {
 /** Shows the session's cost as the host reports it; null means it could not be read, and the cost stays as it was. */
 async function setCost($: EngineInterface, usd: number | null) {
   if (usd !== null) await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), costUsd: usd }))
+}
+
+/** Counts once what the session did before the mod counted it, from the session's own file; what is counted meanwhile stays. */
+async function countPast($: EngineInterface): Promise<void> {
+  const before = await getMain($)
+  if (before.isWhole) return
+  const from = Math.floor((await $.clock.now()) / 60_000)
+  const past = await readPast($)
+  if (past === null) return
+  const now = Math.floor((await $.clock.now()) / 60_000)
+  await update($, pulse, p => gather([...past.calls.values(), ...listOf<Beat>(p).filter(b => b.at > from)], now), { lasts: 'transcript' })
+  await update($, main, m => {
+    const x = normalize(DEFAULT_MAIN, m)
+    return { ...x, steps: Math.max(x.steps, past.requests.size + x.steps - before.steps), isWhole: true }
+  }, { lasts: 'transcript' })
 }
 
 async function noteMode($: EngineInterface, mode: string | undefined) {
@@ -275,6 +292,8 @@ export const register: Register = (on, options) => {
     if (cfg.openOnStart) void openPane($).catch(() => undefined)
     const done = await next(e)
     if (resumedWindow > 0) await readCompactWindow($, resumedWindow)
+    // Not waited for: a long session's file takes a moment to read.
+    void countPast($).catch(() => undefined)
     return done
   })
 
@@ -369,7 +388,9 @@ export const register: Register = (on, options) => {
   // /clear, /resume and /branch empty the state and skip session.start: the cost is read again there, as it is on each turn.
   on('classic.SessionStart', { source: /^(clear|resume|fork)$/ }, async ($, e, next) => {
     await setCost($, await costNow($))
-    return next(e)
+    const done = await next(e)
+    void countPast($).catch(() => undefined)
+    return done
   })
 
   on('turn.start', { turnId: /^/ }, async ($, e, next) => {

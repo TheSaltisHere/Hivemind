@@ -53,10 +53,10 @@ const keptAt = (at: number, minute: number) => {
   return Math.floor(at / size) * size
 }
 
-/** Records one call in `minute` (minutes since the epoch), and keeps the last month: the older, the coarser. */
-export function beat(list: Beat[], minute: number, isError: boolean): Beat[] {
+/** Counts calls of the same minute, hour or day together, as seen from `minute`, and keeps the last month: the older, the coarser. */
+export function gather(list: readonly Beat[], minute: number): Beat[] {
   const next: Beat[] = []
-  for (const b of [...list, { at: minute, calls: 1, errors: isError ? 1 : 0 }]) {
+  for (const b of list) {
     if (b.at <= minute - LONGEST) continue
     const at = keptAt(b.at, minute)
     const same = next.find(n => n.at === at)
@@ -67,6 +67,10 @@ export function beat(list: Beat[], minute: number, isError: boolean): Beat[] {
   }
   return next
 }
+
+/** Records one call in `minute` (minutes since the epoch). */
+export const beat = (list: Beat[], minute: number, isError: boolean): Beat[] =>
+  gather([...list, { at: minute, calls: 1, errors: isError ? 1 : 0 }], minute)
 
 export type Bar = { glyph: string; isError: boolean; isQuiet: boolean }
 
