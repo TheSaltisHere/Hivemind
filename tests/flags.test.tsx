@@ -218,6 +218,30 @@ test('unfocused, a turn that goes wrong holds up the red flag', async ($, on) =>
   await ui.unmount()
 })
 
+const FAILED_RUN = { isError: true, result: 'Exit code 1' }
+const RUN_TESTS = { tool: 'Bash', command: 'npm test' }
+
+test('three failed runs raise the red flag, unless the session was cleared in between', async ($, on) => {
+  on('clock.now', () => ({ value: 1 }) as never) // the dashboard asks for it once a call has failed
+  on('turn.start', () => ({ turnId: 't' }) as never)
+  on('session.end', () => ({ sessionId: 's' }) as never)
+  on('tool.call', () => FAILED_RUN as never)
+  await $.turn.start({ text: 'a', turnId: 't1' } as never)
+  const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
+  await ui.advance(2000)
+  for (let i = 0; i < 2; i += 1) {
+    await $.tool.call(RUN_TESTS as never)
+  }
+  await $.session.end({ reason: 'clear' } as never)
+  await $.tool.call(RUN_TESTS as never)
+  expect(await untilColor(ui, RED, 6000)).toBe(false)
+
+  await $.tool.call(RUN_TESTS as never)
+  await $.tool.call(RUN_TESTS as never)
+  expect(await untilColor(ui, RED, 6000)).toBe(true)
+  await ui.unmount()
+})
+
 type Shown = { findAll: (query: object) => Promise<unknown[]> }
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; setWindowFocused: (isFocused: boolean) => Promise<void>; unmount: () => Promise<void> }
 

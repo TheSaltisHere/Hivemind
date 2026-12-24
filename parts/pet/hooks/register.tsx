@@ -407,6 +407,11 @@ export const register: Register = on => {
   // A cleared or resumed session starts with no agents: one whose end is never heard must not keep the pet directing.
   on('session.end', { reason: /^(clear|resume)$/ }, async ($, e, next) => {
     await update($, crew, () => []).catch(() => undefined)
+    isBroken = false
+    failures = 0
+    failing.clear()
+    stuckOn = undefined
+    isRaised = false
 
     return next(e)
   })
