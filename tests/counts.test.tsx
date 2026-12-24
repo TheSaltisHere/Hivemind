@@ -109,13 +109,29 @@ test('a key in a header, in an address, or as an address\'s user is masked', () 
   for (const [input, masked] of cases) expect([input, redact(input)]).toEqual([input, masked])
 })
 
+test('those keys are hidden in every form they are written in', () => {
+  const key = 'AbC123secretvalue99'
+  const forms = [
+    `{"X-Auth-Key": "${key}"}`,
+    `{'X-Auth-Key': '${key}'}`,
+    `-d "{\\"X-Auth-Key\\": \\"${key}\\"}"`,
+    `git clone https://${key}:x-oauth-basic@github.com/a/b`,
+    `git clone https://${key}:@github.com/a/b`,
+    `https://s3.x/?X-Amz-Date=1&X-Amz-Signature=${key}&b=2`,
+    `https://s.x/?X-Goog-Signature=${key}`,
+    `https://x.io/?subscription-key=${key}`,
+  ]
+  for (const form of forms) expect([form, redact(form).includes(key)]).toEqual([form, false])
+  expect(redact(`{"X-Auth-Key": "${key}", "page": "2"}`)).toBe('{"X-Auth-Key": "•••", "page": "2"}')
+})
+
 test('text that only looks like those keys stays readable', () => {
   const plain = ['git clone ssh://git@github.com/a/b', 'curl "https://x.io/?page=2"', 'max-key: 5']
   for (const input of plain) expect([input, redact(input)]).toEqual([input, input])
 })
 
 test('the three new patterns run in linear time on long inputs', () => {
-  const blocks = ['x-', '?key=', '://a']
+  const blocks = ['x-', '?key=', '://a', '?a-', 'x-key:', '://aaaaaaaaaaaaaaaaaaaa:', 'a']
   redact('warm up')
   for (const block of blocks) {
     const input = block.repeat(Math.ceil(200_000 / block.length)).slice(0, 200_000)

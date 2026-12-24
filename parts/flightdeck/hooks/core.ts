@@ -393,11 +393,12 @@ const SECRETS: [RegExp, string][] = [
   // next `://`, so a try started at one `://` never scans past another.
   [/(:\/\/[^\s/:@]+:)(?:(?!:\/\/)[^\s@])+@/g, '$1•••@'],
   // A key in a header: `X-Auth-Key: x`, `x-api-key: x`, `X-Vault-Token: x`. The name starts at an `x-` that is not inside a word.
-  [/((?<![A-Za-z0-9-])x-[a-z0-9-]{0,40}?(?:key|token|secret|signature)["']?\s*:\s*)[^\s"']+/gi, '$1•••'],
-  // A key in an address's query: `?key=`, `&sig=`, `&apikey=`. The value runs to the next `&`, quote or `#`.
-  [/([?&](?:key|sig|signature|auth|apikey|subscription-key)=)[^\s&"'#]+/gi, '$1•••'],
-  // A token as an address's whole user, 16 characters or more, so `ssh://git@host` stays.
-  [/(:\/\/)[^\s/:@]{16,}@/g, '$1•••@'],
+  // Name and value may be in quotes, escaped ones too, as in JSON.
+  [/((?<![A-Za-z0-9-])x-[a-z0-9-]{0,40}?(?:key|token|secret|signature)\\?["']?\s*:\s*\\?["']?)(?:[^\s"'\\]|\\(?!["']))+/gi, '$1•••'],
+  // A key in an address's query: `?key=`, `&sig=`, `&X-Amz-Signature=`. The value runs to the next `&`, quote or `#`.
+  [/([?&](?:[a-z0-9_.-]{0,40}[_.-])?(?:key|sig|signature|auth|apikey)=)[^\s&"'#]+/gi, '$1•••'],
+  // A token as an address's whole user, 16 characters or more, so `ssh://git@host` stays. A password may follow it.
+  [/(:\/\/)[^\s/:@]{16,}(?=(?::[^\s/@]*)?@)/g, '$1•••'],
 ]
 
 /** What the gate drill-down may store: credentials masked before anything is written to state. */
