@@ -1218,8 +1218,15 @@ export const register: Register = (on, options) => {
               </Text>
             </Box>
           ) : (
-            // A surface without a picture element (the terminal's table has none) says the sentence in words.
-            'Svg' in els ? <els.Svg source={blocksSvg(list, ink)} alt={alt} height={BLOCKS_HEIGHT} /> : <Text color={C.dim}>{alt}</Text>
+            // A surface without a picture element (the terminal's table has none) says the sentence in words. The box
+            // has a height of its own, as the app takes the picture out while it redraws: without it, each scroll is undone.
+            'Svg' in els ? (
+              <Box flexDirection="column" height={3} flexShrink={0}>
+                <els.Svg source={blocksSvg(list, ink)} alt={alt} height={BLOCKS_HEIGHT} />
+              </Box>
+            ) : (
+              <Text color={C.dim}>{alt}</Text>
+            )
           )}
           {isTerminal ? null : (
             <Box justifyContent="space-between">
