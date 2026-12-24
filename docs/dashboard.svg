@@ -138,18 +138,18 @@
     <rect x="62" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
     <rect x="73" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
     <rect x="84" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <text x="122" y="544.5" fill="#8d96a0">4.10</text>
-    <text x="158" y="544.5" fill="#8d96a0">Tu</text>
-    <rect x="182" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <rect x="193" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <rect x="204" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <rect x="215" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <rect x="226" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <text x="242" y="544.5" fill="#8d96a0">6.80</text>
-    <text x="278" y="544.5" fill="#8d96a0">We</text>
-    <rect x="302" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <rect x="313" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
-    <text x="362" y="544.5" fill="#8d96a0">3.30</text>
+    <text x="98" y="544.5" fill="#8d96a0">4.10</text>
+    <text x="144" y="544.5" fill="#8d96a0">Tu</text>
+    <rect x="168" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
+    <rect x="179" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
+    <rect x="190" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
+    <rect x="201" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
+    <rect x="212" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
+    <text x="228" y="544.5" fill="#8d96a0">6.80</text>
+    <text x="254" y="544.5" fill="#8d96a0">We</text>
+    <rect x="278" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
+    <rect x="289" y="536.5" width="8" height="8" rx="2" fill="#d97757"/>
+    <text x="303" y="544.5" fill="#8d96a0">3.30</text>
 
     <g transform="translate(0 254)">
       <rect x="24.5" y="312.5" width="391" height="63" rx="10" fill="none" stroke="#30363d"/>
@@ -302,18 +302,18 @@
     <rect x="62" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
     <rect x="73" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
     <rect x="84" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <text x="122" y="544.5" fill="#5b636b">4.10</text>
-    <text x="158" y="544.5" fill="#5b636b">Tu</text>
-    <rect x="182" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <rect x="193" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <rect x="204" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <rect x="215" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <rect x="226" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <text x="242" y="544.5" fill="#5b636b">6.80</text>
-    <text x="278" y="544.5" fill="#5b636b">We</text>
-    <rect x="302" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <rect x="313" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
-    <text x="362" y="544.5" fill="#5b636b">3.30</text>
+    <text x="98" y="544.5" fill="#5b636b">4.10</text>
+    <text x="144" y="544.5" fill="#5b636b">Tu</text>
+    <rect x="168" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
+    <rect x="179" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
+    <rect x="190" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
+    <rect x="201" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
+    <rect x="212" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
+    <text x="228" y="544.5" fill="#5b636b">6.80</text>
+    <text x="254" y="544.5" fill="#5b636b">We</text>
+    <rect x="278" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
+    <rect x="289" y="536.5" width="8" height="8" rx="2" fill="#a34c2b"/>
+    <text x="303" y="544.5" fill="#5b636b">3.30</text>
 
     <g transform="translate(0 254)">
       <rect x="24.5" y="312.5" width="391" height="63" rx="10" fill="none" stroke="#cfc0a4"/>
