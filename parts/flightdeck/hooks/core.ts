@@ -405,6 +405,9 @@ export const limitLabel = (kind: string) =>
 
 // ---------------------------------------------------------------- redaction
 
+// A whole word of a shell command, its quoted pieces and all: 'a'\''b', "a"b, "a\"b". A lone quote takes what follows it.
+const WORD = /(?:(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\])+(?:["'\\]\S+)?|\S+)/.source
+
 // Each pattern runs in time linear in its input: redact sees whole commands, prompts and answers before
 // they are cut, inside hooks a tool call waits on. A pattern that can start at many points of one run of
 // characters and scan to the run's end each time (`\b` before a class that holds `-` or `.`) is quadratic.
@@ -425,20 +428,24 @@ const SECRETS: [RegExp, string][] = [
   [/\bATATT[A-Za-z0-9_=-]{10,}/g, '•••'],
   // The quote a key may end on is JSON's: {"password":"x"}. An unquoted value runs to whitespace, commas and all.
   [/((?:api[_-]?key|access[_-]?token|token|secret|password|passwd|pwd)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
+  [/(--(?:token|password|api-key|secret)[= ])("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   // A name that ends in one of these, snake-case or not: `aws_secret_access_key = x`. Starts only at a word's
   // start, so the scan stays linear. `max_tokens=` does not match: `token` must end the name.
   [/(\b[A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|(?:access|api|private)[_-]?key)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
-  [/(--(?:token|password|api-key|secret)[= ])("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   // `_PASS` and `_PWD` need the underscore: `COMPASS=` and `BYPASS=` are not passwords.
   [/(\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|_PASS|_PWD)=)\S+/g, '$1•••'],
-  // The password in a command line, each read up to 120 characters on: `-u user:pass` (curl), `-pSecret` (mysql),
-  // `-p secret` (sshpass, docker login). A `-p` with a space after it in mysql is a flag, not a secret.
-  [/((?:^|\s)(?:-u|--user)(?:\s+|=)[^\s:]+:)\S+/g, '$1•••'],
-  [/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^\n]{0,120}?\s-p)\S+/g, '$1•••'],
-  [/(\bsshpass\b[^\n]{0,120}?\s-p[ \t]*)\S+/g, '$1•••'],
-  [/(\bdocker\s+login\b[^\n]{0,120}?\s-p[ \t]*)\S+/g, '$1•••'],
-  // A cookie header, request or response: its value is masked whole.
-  [/(\b(?:set-)?cookie\s*:\s*)[^\n]+/gi, '$1•••'],
+  // The password in a command line: `-u user:pass` (but not docker's `-u 1000:1000`), `-pSecret` (mysql, not find's
+  // `-print`), `-p secret` (sshpass, docker login). Gaps are at most 120 steps, and end where the command does.
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(["'])[^\s:"']+:)(?:\\[\s\S]|(?!\2)[^\\])+/.source}(?:\\2(?=[^\\s"'])${WORD})?`, 'g'), '$1•••'],
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:"']+:)/.source}${WORD}`, 'g'), '$1•••'],
+  // A user name with quotes of its own: -u "$USER":secret.
+  [new RegExp(`${/((?:^|\s)(?:-u|--user)(?:\s+|=)(?!\d+:\d+(?:\s|$))[^\s:]+:)(?!•••)/.source}${WORD}`, 'g'), '$1•••'],
+  [new RegExp(`${/(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b(?:"[^"\n]*"|'[^'\n]*'|[^\n;&|"']){0,120}?\s-p)(?!rint[0f]?(?:\s|$))/.source}${WORD}`, 'g'), '$1•••'],
+  [new RegExp(`${/(\bsshpass(?:\s+-[vV]|\s+-P\s*\S+){0,4}\s+-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
+  [new RegExp(`${/(\bdocker\s+login\b[^\n;&|]{0,120}?\s-p[ \t]*)/.source}${WORD}`, 'g'), '$1•••'],
+  // A cookie header's value: up to the quote the header began with, or else to the end of the line.
+  [new RegExp(`${/(["'])((?:set-)?cookie\s*:\s*)[^\s"'=;:]+=(?:\\.|(?!\1)[^\n\\])*/.source}(?:\\1(?:${WORD})?)?`, 'gi'), '$1$2•••$1'],
+  [/(?<!["'](?:set-)?)(\b(?:set-)?cookie\s*:\s*)[^\s"'=;:]+=[^\n]+/gi, '$1•••'],
   // The password of a URL's user, any scheme, `/` and all (an AWS secret key has them). It ends before the
   // next `://`, so a try started at one `://` never scans past another.
   [/(:\/\/[^\s/:@]+:)(?:(?!:\/\/)[^\s@])+@/g, '$1•••@'],

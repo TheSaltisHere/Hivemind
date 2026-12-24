@@ -106,10 +106,13 @@ export function plainText(cell: string): string {
   }
 
   // A run of ticks is closed by the next run of the same length. Split on it, every third part is a span's text.
+  // A span's stars become \x01 so the bold pairs, which may wrap the span, leave them alone.
   return text
     .split(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/)
-    .map((part, i) => (i % 3 === 0 ? part.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1') : i % 3 === 1 ? '' : part))
+    .map((part, i) => (i % 3 === 0 ? part : i % 3 === 1 ? '' : part.replace(/\*/g, '\x01')))
     .join('')
+    .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
+    .replace(/\x01/g, '*')
     .trim()
 }
 

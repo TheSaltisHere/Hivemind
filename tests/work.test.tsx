@@ -102,6 +102,8 @@ test('a commit is a win, a clash is not, and a push outdoes a commit', () => {
   expect(winOf(commandOf('Bash', { command: "cat > a.sh <<'EOF'\ngit push\nEOF" }), { result: 'ok' })).toBe(undefined)
   // `-n` is a dry run for a push, but --no-verify for a commit, which is a real commit.
   expect(winOf('git push -n origin main', { result: { stdout: 'To github.com:a/b.git\n * [new branch]      main -> main' } })).toBe(undefined)
+  expect(winOf('git push -nu origin main', { result: { stdout: 'To github.com:a/b.git\n * [new branch]      main -> main' } })).toBe(undefined)
+  expect(winOf('git push -fn origin main', { result: { stdout: 'To github.com:a/b.git\n * [new branch]      main -> main' } })).toBe(undefined)
   expect(winOf('git commit -n -m fix', { result: { stdout: '[main 1a2b3c] fix' } })).toBe('commit')
   // `--no-run` compiles the tests and runs none: no trophy.
   expect(winOf('cargo test --no-run', { result: { stdout: 'Executable unittests src/lib.rs (target/debug/deps/x)' } })).toBe(undefined)

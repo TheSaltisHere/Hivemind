@@ -66,6 +66,13 @@ test('the usage is not asked for while the band is off, and fills at once when i
 
   await $.command.run({ command: 'skin', args: 'band on' } as never)
   expect(usage()).toBe(1)
+
+  // A folder with the band off goes back to a default that has it on.
+  await $.command.run({ command: 'skin', args: 'pin' } as never)
+  await $.command.run({ command: 'skin', args: 'band off' } as never)
+  expect(usage()).toBe(1)
+  await $.command.run({ command: 'skin', args: 'unpin' } as never)
+  expect(usage()).toBe(2)
 })
 
 test('the listing has a row for every on/off setting, countdown too', () => {
