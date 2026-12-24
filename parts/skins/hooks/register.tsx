@@ -529,11 +529,15 @@ async function runFolderCommand($: EngineInterface, word: string): Promise<strin
   const prefs = await read($, prefsAtom)
 
   switch (word) {
-    case 'pin':
-      await $.store.set('folders', withFolder(folders, folder, prefs))
+    case 'pin': {
+      // The folder the session is in now; later saves and an unpin use it too.
+      const here = await $.session.cwd()
+      loadedFolder = here
+      await $.store.set('folders', withFolder(folders, here, prefs))
       await update($, pinnedAtom, () => true)
 
       return 'this folder keeps its own look'
+    }
     case 'unpin': {
       const fallback = parsePrefs(await $.store.get('prefs'), names)
       await $.store.set('folders', withoutFolder(folders, folder))

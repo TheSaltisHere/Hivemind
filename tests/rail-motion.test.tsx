@@ -34,3 +34,13 @@ test('with reduced motion a live connector is drawn still, with no packets and n
   expect(ticks.length).toBe(0)
   expect(drawn.includes('●')).toBe(false)
 })
+
+test('when the system stops asking for reduced motion, the drawn connector starts to move, on one timer', () => {
+  const { surface, ticks } = surfaceWith(true)
+  Rail(props, surface as never)
+  surface.isMotionReduced = false
+  Rail(props, surface as never)
+  Rail(props, surface as never)
+
+  expect(ticks.length).toBe(1)
+})

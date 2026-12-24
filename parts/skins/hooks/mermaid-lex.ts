@@ -12,8 +12,10 @@ export const unquote = (text: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
-// The pieces of a line split at each `;` outside double quotes.
+// The pieces of a line split at each `;` outside double quotes. With an odd number of quotes
+// none of them pair up, so every `;` splits.
 function splitOutsideQuotes(line: string): string[] {
+  const odd = (line.split('"').length - 1) % 2 === 1
   const pieces: string[] = []
   let quoted = false
   let start = 0
@@ -21,7 +23,7 @@ function splitOutsideQuotes(line: string): string[] {
   for (let i = 0; i < line.length; i++) {
     if (line[i] === '"') {
       quoted = !quoted
-    } else if (line[i] === ';' && !quoted) {
+    } else if (line[i] === ';' && (odd || !quoted)) {
       pieces.push(line.slice(start, i))
       start = i + 1
     }

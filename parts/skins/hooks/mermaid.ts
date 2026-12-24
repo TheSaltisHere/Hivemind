@@ -130,7 +130,7 @@ const EDGE =
 
 // The marks of a box's shape, `[(db)]`, `[/in/]`, `[\out\]`, are not label text. A quoted
 // label keeps what is inside its quotes.
-const SHAPE_MARKS = /^(?:\((.*)\)|[/\\](.*)[/\\])$/
+const SHAPE_MARKS = /^(?:\(([^()]*)\)|[/\\](.*)[/\\])$/
 
 function labelOf(raw: string, at: number): string {
   const inner = at === 4 && !raw.trimStart().startsWith('"') ? SHAPE_MARKS.exec(raw.trim()) : null

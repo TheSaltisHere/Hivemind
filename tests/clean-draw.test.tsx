@@ -149,6 +149,7 @@ test('a line of 100,000 combining marks is cut, not drawn whole', () => {
 test('terminal output keeps no control character but tab and newline, and no sequence survives', () => {
   expect(streamLines('a\u001b\u001b[31m[0mb', false)[0]?.text).toBe('a[0mb')
   expect(streamLines('a\u0007\u0008\u007fb\tc', false)[0]?.text).toBe('ab  c')
+  expect(streamLines('a\u009b\u009db', false)[0]?.text).toBe('ab')
   expect(streamLines('x\u001by', false)[0]?.text).toBe('xy')
 })
 
@@ -192,4 +193,24 @@ test('an unclosed title sequence repeated 200,000 times is linear', () => {
 
   expect(streamLines(text, false).length).toBeGreaterThanOrEqual(0)
   expect(performance.now() - started).toBeLessThan(1000)
+})
+
+// A bar after a root or a slash fraction is a closing bar, not an item the fraction must be kept from.
+test('a root or a slash fraction before a bar gets no brackets', () => {
+  expect(linear(parseTex('|\\sqrt{x}|'))).toBe('|√x|')
+  expect(linear(parseTex('|\\frac{a}{b}|'))).toBe('|a/b|')
+  expect(linear(parseTex('‖\\sqrt{x}‖'))).toBe('‖√x‖')
+})
+
+// With an odd number of quotes, the quotes are not paired, so every `;` ends a statement.
+test('a line with an odd number of quotes splits at every semicolon', () => {
+  expect(statementsOf(['A[5" pipe] --> B; B --> C'])).toEqual(['A[5" pipe] --> B', 'B --> C'])
+  expect(statementsOf(['A["x;y"] --> B; C'])).toEqual(['A["x;y"] --> B', 'C'])
+})
+
+// A round shape mark takes only its own brackets: text with brackets of its own stays.
+test('a box label with brackets of its own keeps them', () => {
+  const chart = parseMermaid('flowchart LR\n  A[(a) and (b)] --> B[(Users DB)]')
+
+  expect(chart?.kind === 'flow' ? chart.nodes.map(node => node.label) : null).toEqual(['(a) and (b)', 'Users DB'])
 })

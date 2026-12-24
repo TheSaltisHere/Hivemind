@@ -913,7 +913,8 @@ export function linear(node: MathNode, compact = false): string {
           const slash = item.kind === 'frac' && item.bar && text.includes('/')
           // A slash fraction or a root with nothing between it and the next item reads as one
           // word, so it gets brackets. A fraction after a letter or number needs them too.
-          const touchesNext = after !== undefined && after.kind !== 'space' && (gaps[i + 1] ?? 0) === 0 && !['close', 'op', 'punct', 'rel'].includes(roleOf(after))
+          // A bar after it closes the bars around it, so it does not count as touching.
+          const touchesNext = after !== undefined && after.kind !== 'space' && (gaps[i + 1] ?? 0) === 0 && !['close', 'op', 'punct', 'rel'].includes(roleOf(after)) && !['|', '‖'].includes(texts[i + 1] ?? '')
           const touchesPrev = before !== undefined && (gaps[i] ?? 0) === 0 && /[\p{L}\p{N}]$/u.test(texts[i - 1] ?? '')
           const bracket = (item.kind === 'sqrt' || slash) && (touchesNext || (slash && touchesPrev))
 
