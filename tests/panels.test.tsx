@@ -495,3 +495,69 @@ test('a question still open stays, however many checks come after', () => {
   for (let i = 0; i < 60; i += 1) gate = recordCheck(gate, check(`c${i}`, 'rule'))
   expect([gate.recent.length, gate.recent[0]?.id, gate.recent.at(-1)?.id]).toEqual([40, 'wait', 'c59'])
 })
+
+// The strings drawn under a node, at any depth, in the order they are drawn.
+function textOf(node: unknown): string {
+  if (typeof node === 'string') return node
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (node && typeof node === 'object') return textOf((node as { children?: unknown }).children)
+  return ''
+}
+
+test('the panels stand half a row apart on desktop, and touch on a terminal', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, SAVED)
+  // A panel's wrapper: the box whose child is the bordered panel with that text in it.
+  const wrapperOf = (tree: unknown, title: string) =>
+    nodesIn(tree).find(n => n.type === 'Box' && Array.isArray((n as { children?: unknown }).children) && ((n as { children: Drawn[] }).children).some(c => c.props?.borderStyle !== undefined && textOf(c).includes(title)))
+  const logBox = (tree: unknown) => nodesIn(tree).find(n => n.props?.borderStyle !== undefined && textOf(n).startsWith('LOG · this session'))
+
+  const desktop = await $.ui.render(PANE(66, 'desktop'))
+  for (const title of ['FUEL', 'PULSE', 'LEVEL 7', 'SPENT']) expect([title, wrapperOf(desktop, title)?.props?.marginTop]).toEqual([title, 0.5])
+  expect(wrapperOf(desktop, ' · main')?.props?.marginTop).toBe(undefined)
+  expect(logBox(desktop)?.props?.marginTop).toBe(0.5)
+  const holder = nodesIn(desktop).find(n => Array.isArray((n as { children?: unknown }).children) && ((n as { children: unknown[] }).children).includes(wrapperOf(desktop, 'FUEL')))
+  // One box per panel drawn: the architect, agents and loops boxes have nothing to show here, so they are left out.
+  expect((holder as { children: unknown[] }).children.length).toBe(ALL.split(',').length - 3)
+
+  const terminal = await $.ui.render(PANE(66, 'terminal'))
+  for (const title of ['FUEL', 'PULSE', 'LEVEL 7', 'SPENT', ' · main']) expect([title, wrapperOf(terminal, title)?.props?.marginTop]).toEqual([title, undefined])
+  expect(logBox(terminal)?.props?.marginTop).toBe(1)
+})
+
+test('the titles of the agents, loops and log are in capitals, and the agents and loops titles take the agent colour', { options: { panels: ALL } }, async ($, on) => {
+  const agent = { id: 'a1', type: 'Explore', model: 'claude-haiku-5-5', description: 'find the cards', status: 'running', spawnedAt: NOW - 60_000, endedAt: null, ctx: 1000, out: 10, steps: 3, lastStop: null, tools: [] }
+  await started($, on, { ...SAVED, agents: [agent], loops: [{ id: 'L1', steps: 2, lastAt: NOW, isDone: false }], windowMode: 'dark' })
+  const tree = await $.ui.render(PANE(66, 'desktop'))
+  const text = JSON.stringify(tree)
+  for (const title of ['AGENTS · 1 running · 1 total', 'OTHER LOOPS', 'LOG · this session']) expect([title, text.includes(title)]).toEqual([title, true])
+  for (const old of ['agents · ', 'other loops', 'session log']) expect([old, text.includes(old)]).toEqual([old, false])
+  for (const title of ['AGENTS · 1 running · 1 total', 'OTHER LOOPS']) {
+    const node = nodesIn(tree).find(n => n.type === 'Text' && textOf(n) === title)
+    expect([title, node?.props?.color, node?.props?.bold]).toEqual([title, WINDOW_COLORS.dark.agent, true])
+  }
+})
+
+test('the reset time sits at the right edge of its fuel row, and a narrow row keeps its percentage', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, SAVED)
+  const fuelBox = (tree: unknown) => nodesIn(tree).find(n => n.props?.borderStyle !== undefined && textOf(n).startsWith('FUEL'))
+  const wide = fuelBox(await $.ui.render(PANE(66, 'desktop')))
+  const row = ((wide as { children: Drawn[] }).children).find(c => c.props?.justifyContent === 'space-between') as { children: Drawn[] }
+  expect(textOf(row.children.at(-1))).toMatch(/^↻\S+$/)
+  expect(textOf(row.children[0])).toContain('82%')
+  expect(textOf(row.children[0])).not.toContain('↻')
+
+  expect(textOf(fuelBox(await $.ui.render(PANE(24, 'desktop'))))).toContain('82%')
+})
+
+test('one check is said as one, and two as two', { options: { panels: ALL } }, async ($, on) => {
+  const zero = { rule: 0, ask: 0, cleared: 0, deny: 0 }
+  const { state } = await started($, on, {})
+  state.set('gate', { recent: [{ id: 't1', bucket: 'shell', verdict: 'ask', inSubagent: false, detail: 'Bash → npm test' }], totals: { file: zero, shell: { ...zero, ask: 1 }, other: zero } })
+  let text = await drawn($, 66, 'desktop')
+  expect(text).toContain('1 check')
+  expect(text).not.toContain('1 checks')
+
+  state.set('gate', { recent: [], totals: { file: { ...zero, cleared: 1 }, shell: { ...zero, ask: 1 }, other: zero } })
+  text = await drawn($, 66, 'desktop')
+  expect(text).toContain('2 checks')
+})
