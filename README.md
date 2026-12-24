@@ -8,7 +8,7 @@
 
 Free, for the Claude desktop app. Tested on Mac.
 
-![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers, asks a question, holds up a green and a red flag, cleans up and solves a merge conflict, and runs in light mode](docs/demo-real.gif)
+![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers, asks a question, holds up a green and a red flag, cleans up and solves a merge conflict, warns of a usage limit, sleeps when it is used up, and earns a scarf, a medal and a crown; the dashboard's fuel, level, pulse and spent boxes; and light mode](docs/demo-real.gif)
 
 *First a real session, partly sped up, then a few animated extras.*
 
@@ -29,7 +29,7 @@ Free, for the Claude desktop app. Tested on Mac.
   and makes code and tables easier to read. `/skin` changes the style, or ask Claude to make you one.
 - **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net,
   drives a truck for deploys, sweeps up when code is linted, and ties two ropes together in a merge conflict. There
-  are 45 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
+  are 46 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
   When Claude asks you a question, it stands on the question with a bubble until you answer. When a turn ends while
   you're in another window, it holds up a flag until you're back: green for finished (not while helpers are still
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
@@ -176,6 +176,7 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 | `parts/pet/hooks/sprite.ts` | puts the pet together from its scene, face and costume |
 | `parts/pet/hooks/moves.ts` | how the pet gets about on the message box |
 | `parts/pet/hooks/crew.ts` | the little helpers of the running agents |
+| `parts/progress` | the points, the levels and what is saved of them |
 | `parts/window/register.tsx` | the window's colors |
 | `parts/skins` | the chat style |
 | `parts/flightdeck` | the dashboard |
