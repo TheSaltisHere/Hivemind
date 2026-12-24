@@ -640,8 +640,8 @@ function tableDrawing(look: Look, table: Table, maxWidth: number) {
 
 // The drawing if the app can take it, else null: past the cap the app drops the whole reply
 // to its own drawing.
-function withinCap<T extends { source: string }>(drawing: T): T | null {
-  return drawing.source.length > MAX_SVG_SOURCE ? null : drawing
+function withinCap<T extends { source: string }>(drawing: T | null): T | null {
+  return drawing === null || drawing.source.length > MAX_SVG_SOURCE ? null : drawing
 }
 
 // A diff fence: the diff card on the desktop, numbered rows on the terminal, with Copy for
@@ -880,7 +880,7 @@ export function codeCard(look: Look, lang: string, code: string, Svg: SvgElement
 // card is past the size cap too).
 function chartCard(look: Look, chart: Chart, source: string, Svg: SvgElement, columns: number, key: string) {
   const built = chartSvg(chart, look.skin.palette, cardWidth(columns), look.copy !== undefined)
-  const drawn = built === null ? null : withinCap(built)
+  const drawn = withinCap(built)
 
   return drawn === null ? codeCard(look, 'mermaid', source, Svg, columns, key) : cardWithCopy(look, Svg, drawn, key, source)
 }
