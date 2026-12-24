@@ -75,7 +75,7 @@ test('scrolling the dashboard draws the same panel again, with no picture that c
   const down = await drawn($, 10)
 
   // (a) The app takes a picture out of the panel while it redraws. Only a box with a height of its own keeps the panel
-  // as tall in that moment; without it, the scroll is pulled back up on every step.
+  // as tall in that moment; without it, a scroll near the end is pulled back up.
   for (const pane of [top, down]) {
     const pictures = picturesIn(JSON.parse(pane))
     expect(pictures.map(p => p.alt)).toEqual([expect.stringContaining('1 action')])

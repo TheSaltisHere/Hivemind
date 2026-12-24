@@ -1219,7 +1219,7 @@ export const register: Register = (on, options) => {
             </Box>
           ) : (
             // A surface without a picture element (the terminal's table has none) says the sentence in words. The box
-            // has a height of its own, as the app takes the picture out while it redraws: without it, each scroll is undone.
+            // has a height of its own, as the app takes the picture out while it redraws: without it, a scroll near the end is pulled back.
             'Svg' in els ? (
               <Box flexDirection="column" height={3} flexShrink={0}>
                 <els.Svg source={blocksSvg(list, ink)} alt={alt} height={BLOCKS_HEIGHT} />
