@@ -239,19 +239,31 @@ async function setCost($: EngineInterface, usd: number | null) {
   if (usd !== null) await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), costUsd: usd }))
 }
 
-/** Counts once what the session did before the mod counted it, from the session's own file; what is counted meanwhile stays. */
+/**
+ * Counts once what the session did before the mod counted it, from the session's own file; what is counted meanwhile is added.
+ * Two may run at once, a reset may come between, and the window may go to another session: only the first to finish writes, and only to its own.
+ */
 async function countPast($: EngineInterface): Promise<void> {
   const before = await getMain($)
   if (before.isWhole) return
-  const from = Math.floor((await $.clock.now()) / 60_000)
-  const past = await readPast($)
-  if (past === null) return
-  const now = Math.floor((await $.clock.now()) / 60_000)
-  await update($, pulse, p => gather([...past.calls.values(), ...listOf<Beat>(p).filter(b => b.at > from)], now), { lasts: 'transcript' })
+  const [{ transcriptPath }, old, start] = await Promise.all([$.session.info(), read($, pulse), $.clock.now()])
+  if (transcriptPath === '') return
+  const past = await readPast($, transcriptPath, start)
+  if ((await $.session.info()).transcriptPath !== transcriptPath) return
+  let isMine = false
   await update($, main, m => {
     const x = normalize(DEFAULT_MAIN, m)
-    return { ...x, steps: Math.max(x.steps, past.requests.size + x.steps - before.steps), isWhole: true }
+    isMine = !x.isWhole
+    return isMine ? { ...x, steps: Math.max(x.steps, past.requests.size + x.steps - before.steps), isWhole: true } : x
   }, { lasts: 'transcript' })
+  if (!isMine) return
+  const from = Math.floor(start / 60_000)
+  const known = listOf<Beat>(old).find(b => b.at === from) ?? { calls: 0, errors: 0 }
+  const now = Math.floor((await $.clock.now()) / 60_000)
+  await update($, pulse, p => gather([
+    ...past.calls.values(),
+    ...listOf<Beat>(p).filter(b => b.at >= from).map(b => (b.at === from ? { at: from, calls: b.calls - known.calls, errors: b.errors - known.errors } : b)),
+  ].filter(b => b.calls > 0), now), { lasts: 'transcript' })
 }
 
 async function noteMode($: EngineInterface, mode: string | undefined) {
@@ -388,9 +400,7 @@ export const register: Register = (on, options) => {
   // /clear, /resume and /branch empty the state and skip session.start: the cost is read again there, as it is on each turn.
   on('classic.SessionStart', { source: /^(clear|resume|fork)$/ }, async ($, e, next) => {
     await setCost($, await costNow($))
-    const done = await next(e)
-    void countPast($).catch(() => undefined)
-    return done
+    return next(e)
   })
 
   on('turn.start', { turnId: /^/ }, async ($, e, next) => {
@@ -412,6 +422,8 @@ export const register: Register = (on, options) => {
       const p = promptLine(redact(e.text))
       await say($, p.who, p.text)
     }
+    // A session opened inside a running window skips session.start; by its first turn its kept values are back.
+    void countPast($).catch(() => undefined)
     return next(e)
   })
 
