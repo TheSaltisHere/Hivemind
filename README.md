@@ -103,7 +103,7 @@ Type these to Claude in a session:
 | --- | --- |
 | `/hivemind` | open the dashboard |
 | `/hivemind close` | close the dashboard |
-| `/hivemind reset` | clear what it has counted: agents, loops, log, gate, turn and receipt, and the layout choice |
+| `/hivemind reset` | clear what it has counted: requests, compactions, pulse, agents, loops, architect, log, gate, turn and receipt, and the layout choice |
 | `/hivemind layout auto`, `compact`, `wide` or `mini` | set the dashboard's layout |
 | `/skin` | open the chat style settings |
 | `/skin <name>` | switch style; the built-in names are listed below the table |

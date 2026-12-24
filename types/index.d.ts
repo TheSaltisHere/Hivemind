@@ -164,6 +164,8 @@ export type Gate = { recent: Check[]; totals: Record<Bucket, Tally> }
 export type ToolNote = { text: string; isError: boolean }
 
 export type AgentCard = {
+  /** Which agent of the session it is, the first being 1. */
+  n: number
   id: string
   type: string
   model: string
@@ -193,6 +195,8 @@ export type LogLine = {
 }
 
 export type Turn = {
+  /** Agents started in it. */
+  agents: number
   edits: number
   errorStreak: number
   errors: number
