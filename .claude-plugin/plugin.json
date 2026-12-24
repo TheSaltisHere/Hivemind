@@ -1,7 +1,7 @@
 {
   "name": "hivemind",
   "displayName": "Hivemind",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "description": "GitHub Light or Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
   "author": { "name": "TheSaltisHere" },
   "homepage": "https://github.com/TheSaltisHere/Hivemind",
@@ -29,9 +29,9 @@
     },
     "panels": {
       "title": "Panels",
-      "description": "Comma-separated panels in display order: main, fuel, architect, gate, agents, loops, receipt, level, pulse, spend, log. Leave one out to hide it.",
+      "description": "Comma-separated panels in display order: main, fuel, spend, agents, loops, architect, receipt, pulse, gate, level, log. Leave one out to hide it.",
       "type": "string",
-      "default": "main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log"
+      "default": "main,fuel,spend,agents,loops,architect,receipt,pulse,gate,level,log"
     },
     "openOnStart": {
       "title": "Open on start",

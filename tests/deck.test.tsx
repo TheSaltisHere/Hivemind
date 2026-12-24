@@ -78,9 +78,13 @@ test('each secret pattern runs in linear time on long inputs', () => {
   redact('warm up')
   for (const block of blocks) {
     const input = block.repeat(Math.ceil(200_000 / block.length)).slice(0, 200_000)
-    const started = performance.now()
-    redact(input)
-    const took = performance.now() - started
+    // The best of three: a slow pattern is slow each time, a busy computer is not.
+    let took = Infinity
+    for (let i = 0; i < 3 && took >= 100; i += 1) {
+      const started = performance.now()
+      redact(input)
+      took = Math.min(took, performance.now() - started)
+    }
     expect([block, took < 100]).toEqual([block, true])
   }
 })

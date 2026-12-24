@@ -273,9 +273,6 @@ export type Beat = { at: number; calls: number; errors: number }
 /** Since when the session waits on the person, and on what. */
 export type Waiting = { since: number; on: string }
 
-/** Dollars by local day, `2026-12-24`. */
-export type Spend = Record<string, number>
-
 declare module 'claude-code' {
   // What skins adds to `$` for other mods.
   interface EngineInterface {
@@ -348,9 +345,6 @@ declare module 'claude-code' {
       spentUntil: number | null
       pulse: Beat[]
       waiting: Waiting | null
-      spend: Spend
-      // The session's cost as last added to `spend`; null before the first reading.
-      costSeen: number | null
     }
   }
 }

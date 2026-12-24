@@ -95,7 +95,7 @@ export const normalizeLog = (stored: unknown): LogLine[] =>
 // ---------------------------------------------------------------- config
 
 export type Panel = 'main' | 'fuel' | 'architect' | 'gate' | 'agents' | 'loops' | 'receipt' | 'level' | 'pulse' | 'spend' | 'log'
-const PANELS: readonly Panel[] = ['main', 'fuel', 'architect', 'gate', 'agents', 'loops', 'receipt', 'level', 'pulse', 'spend', 'log']
+const PANELS: readonly Panel[] = ['main', 'fuel', 'spend', 'agents', 'loops', 'architect', 'receipt', 'pulse', 'gate', 'level', 'log']
 
 export type Config = {
   panels: Panel[]
@@ -224,7 +224,7 @@ export const fmtClock = (ms: number) => (ms > 0 ? new Date(ms).toTimeString().sl
 /** `1 error`, `2 errors`. */
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export const fmtUsd = (n: number) => (n >= 100 ? `$${Math.round(n)}` : `$${n.toFixed(2)}`)
+export const fmtUsd = (n: number) => `$${n.toFixed(2)}`
 
 /**
  * How soon a request began to answer: from when it was sent to its first piece of response; null when
@@ -450,6 +450,16 @@ export const settleCheck = (g: Gate, id: string, didRun: boolean): Gate => {
     totals: { ...g.totals, [c.bucket]: { ...t, ask: Math.max(0, t.ask - 1), [verdict]: t[verdict] + 1 } },
   }
 }
+
+/** A gate kept from before, coming back: a question still open is refused, since nobody can answer it now. The total stays. */
+export const keptGate = (stored: unknown): Gate => {
+  let g = normalizeGate(stored)
+  for (const c of g.recent) if (c.verdict === 'ask') g = settleCheck(g, c.id, false)
+  return g
+}
+
+/** A main kept from before, coming back: no turn is running after a restart or resume, and its steps are kept. */
+export const keptMain = (stored: unknown): Main => ({ ...normalize(DEFAULT_MAIN, stored), isRunning: false, speed: null })
 
 export const gateSummary = (g: Gate) => {
   const all = (['file', 'shell', 'other'] as const).reduce(
