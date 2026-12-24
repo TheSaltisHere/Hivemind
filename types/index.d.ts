@@ -210,7 +210,8 @@ export type Receipt = {
 
 export type Layout = 'auto' | 'compact' | 'wide' | 'mini'
 
-export type View = { expanded: string | null; gateOpen: Bucket | null; layout: Layout | null }
+/** `pulseFor` is how many minutes back the pulse looks. */
+export type View = { expanded: string | null; gateOpen: Bucket | null; layout: Layout | null; pulseFor: number }
 
 /** How the last turn ended: a count that moves with each one, and whether it ended well. */
 export type Ended = { count: number; isGood: boolean }

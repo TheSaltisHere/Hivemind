@@ -43,7 +43,7 @@ export const DEFAULT_ARCHITECT: Architect = { consults: [], ids: [], seen: [], l
 const ZERO: Tally = { rule: 0, ask: 0, cleared: 0, deny: 0 }
 export const DEFAULT_GATE: Gate = { recent: [], totals: { file: ZERO, shell: ZERO, other: ZERO } }
 export const DEFAULT_TURN: Turn = { edits: 0, errorStreak: 0, errors: 0, isReviewing: false, startedAt: 0, costAtStart: null }
-export const DEFAULT_VIEW: View = { expanded: null, gateOpen: null, layout: null }
+export const DEFAULT_VIEW: View = { expanded: null, gateOpen: null, layout: null, pulseFor: 30 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -416,13 +416,19 @@ export const describeInput = (tool: string, input: unknown) => {
   return redact(what ? `${tool} → ${what}` : tool)
 }
 
-/** Keeps the last `max` checks, but never drops a pending ask: its settle must still find it. */
-export const trimRecent = (list: Check[], max: number): Check[] => {
+/** How many checks of a kind its list shows when it is opened. */
+export const LISTED = 5
+
+/** Cuts the list to `max` checks, the oldest first, but never the last few of a kind (its list shows them) or a pending ask (its settle must still find it). */
+const trimRecent = (list: Check[], max: number): Check[] => {
   let extra = list.length - max
   if (extra <= 0) return list
+  const later: Record<Bucket, number> = { file: 0, shell: 0, other: 0 }
+  for (const c of list) later[c.bucket] += 1
   const out: Check[] = []
   for (const c of list) {
-    if (extra > 0 && c.verdict !== 'ask') {
+    later[c.bucket] -= 1
+    if (extra > 0 && c.verdict !== 'ask' && later[c.bucket] >= LISTED) {
       extra -= 1
       continue
     }
@@ -434,7 +440,7 @@ export const trimRecent = (list: Check[], max: number): Check[] => {
 export const recordCheck = (g: Gate, c: Check): Gate => {
   const t = g.totals[c.bucket]
   return {
-    recent: trimRecent([...g.recent, c], 80),
+    recent: trimRecent([...g.recent, c], 40),
     totals: { ...g.totals, [c.bucket]: { ...t, [c.verdict]: t[c.verdict] + 1 } },
   }
 }

@@ -20,7 +20,8 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Waiting for you:** a blinking line on top when Claude needs your answer.
   - **Fuel:** your usage limits, and about when the 5-hour one runs out at your pace.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
-  - **Pulse:** up to the last 30 minutes, red where something failed.
+  - **Pulse:** how busy Claude was over the last 30 minutes, or up to 6 hours if you pick that; red where something
+    failed.
   - **Spent:** what this session has cost so far, straight from Claude Code, and what the last turn cost. On a monthly
     plan it is only an estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the

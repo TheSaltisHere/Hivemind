@@ -45,15 +45,15 @@ test('fmtHour is local time to the nearest ten minutes, as the clock reads it', 
   expect(fmtHour(at(9, 7))).toBe('9:10 AM')
 })
 
-test('beat counts a call in its minute and keeps the last 30 minutes only', () => {
+test('beat counts a call in its minute and keeps the last six hours only', () => {
   let list = beat([], 100, false)
   list = beat(list, 100, true)
   expect(list).toEqual([{ at: 100, calls: 2, errors: 1 }])
   list = beat(list, 101, false)
   expect(list.map(b => b.at)).toEqual([100, 101])
-  // A minute 30 or more before the newest is dropped; 29 before is kept.
-  const old = beat([{ at: 70, calls: 1, errors: 0 }, { at: 71, calls: 1, errors: 0 }], 100, false)
-  expect(old.map(b => b.at)).toEqual([71, 100])
+  // A minute 360 or more before the newest is dropped; 359 before is kept.
+  const old = beat([{ at: 640, calls: 1, errors: 0 }, { at: 641, calls: 1, errors: 0 }], 1000, false)
+  expect(old.map(b => b.at)).toEqual([641, 1000])
 })
 
 test('bars shows the last minutes, oldest first, scaled to the busiest one', () => {
@@ -61,7 +61,7 @@ test('bars shows the last minutes, oldest first, scaled to the busiest one', () 
     { at: 10, calls: 3, errors: 1 },
     { at: 12, calls: 6, errors: 0 },
   ]
-  expect(bars(list, 12, 4)).toEqual([
+  expect(bars(list, 12, 4, 1)).toEqual([
     { glyph: '▁', isError: false, isQuiet: true },
     { glyph: '▄', isError: true, isQuiet: false },
     { glyph: '▁', isError: false, isQuiet: true },
@@ -70,6 +70,20 @@ test('bars shows the last minutes, oldest first, scaled to the busiest one', () 
 })
 
 test('bars with no calls is all quiet', () => {
-  expect(bars([], 5, 3).map(b => [b.glyph, b.isQuiet])).toEqual([['▁', true], ['▁', true], ['▁', true]])
-  expect(bars([], 5, 0)).toEqual([])
+  expect(bars([], 5, 3, 1).map(b => [b.glyph, b.isQuiet])).toEqual([['▁', true], ['▁', true], ['▁', true]])
+  expect(bars([], 5, 0, 1)).toEqual([])
+})
+
+test('bars over a longer period gather several minutes in one bar', () => {
+  const list = [
+    { at: 12, calls: 1, errors: 0 },
+    { at: 17, calls: 3, errors: 1 },
+    { at: 18, calls: 2, errors: 0 },
+  ]
+  // Stretches of six minutes: 6-11, 12-17 and 18-23.
+  expect(bars(list, 20, 3, 6)).toEqual([
+    { glyph: '▁', isError: false, isQuiet: true },
+    { glyph: '█', isError: true, isQuiet: false },
+    { glyph: '▄', isError: false, isQuiet: false },
+  ])
 })
