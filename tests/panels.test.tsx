@@ -524,6 +524,24 @@ test('the panels stand half a row apart on desktop, and touch on a terminal', { 
   expect(logBox(terminal)?.props?.marginTop).toBe(1)
 })
 
+test('no gap is added where a connector already joins two panels', { options: { panels: ALL } }, async ($, on) => {
+  const agent = { id: 'a1', type: 'Explore', model: 'claude-haiku-5-5', description: 'find the cards', status: 'running', spawnedAt: NOW - 60_000, endedAt: null, ctx: 1000, out: 10, steps: 3, lastStop: null, tools: [], answer: '' }
+  const architect = { consults: [{ id: 'c', at: NOW - HOUR, endAt: NOW - HOUR + 1000, moment: 'before a plan' }], ids: ['a'], seen: [], lastAdvice: '' }
+  const { state } = await started($, on, { ...SAVED, architect, agents: [agent], loops: [{ id: 'L1', steps: 2, lastAt: NOW, isDone: false }] })
+  // The margin of each panel's wrapper, by the panel's name: with every panel drawn, there is one wrapper for each.
+  const gaps = async () => {
+    const names = ALL.split(',')
+    const holder = nodesIn(await $.ui.render(PANE(66, 'desktop'))).find(n => (n as { children?: unknown[] }).children?.length === names.length) as { children: Drawn[] }
+    return Object.fromEntries(names.map((name, i) => [name, holder.children[i]?.props?.marginTop ?? 0]))
+  }
+  // The gate hangs from the architect's connector, the loops from the agents' merge line; the log's own box holds its gap.
+  const joined = { main: 0, fuel: 0.5, architect: 0.5, gate: 0, agents: 0.5, loops: 0, receipt: 0.5, level: 0.5, pulse: 0.5, spend: 0.5, log: 0 }
+  expect(await gaps()).toEqual(joined)
+  // With a card opened under it, the agents panel ends on a plain box, so the loops stand apart from it.
+  state.set('view', { expanded: 'a1' })
+  expect(await gaps()).toEqual({ ...joined, loops: 0.5 })
+})
+
 test('the titles of the agents, loops and log are in capitals, and the agents and loops titles take the agent colour', { options: { panels: ALL } }, async ($, on) => {
   const agent = { id: 'a1', type: 'Explore', model: 'claude-haiku-5-5', description: 'find the cards', status: 'running', spawnedAt: NOW - 60_000, endedAt: null, ctx: 1000, out: 10, steps: 3, lastStop: null, tools: [] }
   await started($, on, { ...SAVED, agents: [agent], loops: [{ id: 'L1', steps: 2, lastAt: NOW, isDone: false }], windowMode: 'dark' })
