@@ -442,7 +442,7 @@ export const register: Register = (on, options) => {
   })
 
   // /clear, /resume and /branch empty the state and skip session.start: the saved week is read again there, and on each turn.
-  on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
+  on('classic.SessionStart', { source: /^(clear|resume|fork)$/ }, async ($, e, next) => {
     await loadSpend($)
     return next(e)
   })

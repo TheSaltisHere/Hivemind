@@ -97,11 +97,8 @@ export function hardBreaks(markdown: string): string {
 const MAX_CELL = 2000
 
 // A `[label](url)` link as the reader sees it: its label, the address left out.
-export const linkLabels = (text: string): string => text.replace(/\[([^\]]*)\]\([^)\s]*\)/g, '$1')
+export const linkLabels = (text: string): string => text.replace(/\[([^[\]]*)\]\([^)\s]{0,2048}\)/g, '$1')
 
-// A cell as the reader sees it. Text in a code span keeps every character as written, the
-// ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
-// is a bar, as the table's own escape means.
 // A cell as written: `\|` is a bar.
 const sourceCell = (cell: string): string => cell.replace(/\\\|/g, '|').trim()
 
@@ -111,6 +108,9 @@ const marksOff = (text: string): string =>
     .replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '$1')
     .replace(/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=[^\s*])\*(?!\*)/g, '$1')
 
+// A cell as the reader sees it. Text in a code span keeps every character as written, the
+// ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
+// is a bar, as the table's own escape means.
 export function plainText(cell: string): string {
   const text = sourceCell(cell)
 

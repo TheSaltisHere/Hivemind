@@ -30,7 +30,6 @@ export const MAX_BLOCK = 9000
 export const isOpen = (disclosure: string, isErrored: boolean): boolean =>
   disclosure === 'open' || (disclosure !== 'closed' && isErrored)
 
-
 // Tab and newline are the only control characters a drawn string may hold.
 export const clean = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/\u001b\[[0-9;?]*[A-Za-z]|[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
 

@@ -35,13 +35,13 @@ export const register: Register = (on, options) => {
   })
 
   // /clear, /resume and /branch empty the state and skip session.start: the saved points are read again there, and on each turn.
-  on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
+  on('classic.SessionStart', { source: /^(?:clear|resume|fork)$/ }, async ($, e, next) => {
     await loadScore($)
 
     return next(e)
   })
 
-  on('turn.start', { turnId: /^/ }, async ($, e, next) => {
+  on('turn.start', { turnId: /./ }, async ($, e, next) => {
     // A subagent's turn is not the main turn's, and its points are the main session's.
     if (e.agentId === undefined) await loadScore($)
 

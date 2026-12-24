@@ -132,7 +132,8 @@ const TESTS = either(
 const LOADS = command(String.raw`k6|locust|artillery|gatling|jmeter|siege|h2load|oha|bombardier|autocannon`)
 const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list[\w-]*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
 // Quoted text, such as a commit message, is what the command says, not a flag of it: it is emptied before the flags are read.
-const unquoted = (text: string): string => text.replace(/"(?:\\.|[^"\\])*"|'[^']*'|\$\([^()]*\)/g, '""')
+const unquoted = (text: string): string =>
+  text.replace(/\\.|"(?:\\.|[^"\\])*"|'[^']*'|\$\([^()]*\)/g, part => (part.startsWith('\\') ? part : '""'))
 // `-n` is a dry run for a push, though for a commit it is --no-verify and a real commit.
 const isPush: Sign = text => {
   const bare = unquoted(text)
