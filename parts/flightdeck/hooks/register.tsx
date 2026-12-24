@@ -1122,7 +1122,7 @@ export const register: Register = (on, options) => {
     // ---- pulse: the calls of the period picked in its menu, red where one failed
     const pulsePanel = (w: number) => {
       const period = PERIODS.find(p => p.minutes === v.pulseFor) ?? PERIODS[0]
-      // Where its bars do not fit, each stands for twice the time, or three times.
+      // Where its bars do not fit, there are fewer, each standing for a multiple of that time.
       const per = period.per * Math.ceil(period.minutes / period.per / (w - 4))
       const runs: { text: string; color: string }[] = []
       for (const b of bars(pu, minuteNow, Math.ceil(period.minutes / per), per)) {
