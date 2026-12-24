@@ -1,10 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Doing, Helper, PetProps, Stuck, Won, Work } from '../../../types'
+import { limitOf } from '../../flightdeck/hooks/core'
+import type { Doing, Helper, LimitSign, PetProps, Stuck, Won, Work } from '../../../types'
+import { NO_SCORE, levelOf } from '../../progress/score'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './pixels'
 import { asking } from './portrait'
+import { WARN_AT, dueLimit, signLines } from './sign'
 import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
@@ -13,6 +16,9 @@ const won = atom({ plugin: 'hivemind', key: 'won' } as const, { count: 0, win: '
 const stuck = atom({ plugin: 'hivemind', key: 'stuck' } as const, { count: 0, isOn: false } as Stuck)
 // Each running agent's little one: the work it does now, and how it ended once it is over.
 export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Helper[])
+// The usage limit sign: a count that moves with each new one, and its two lines.
+const limitSign = atom({ plugin: 'hivemind', key: 'limitSign' } as const, { count: 0, lines: ['', ''] } as LimitSign)
+const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 
 // How much of a call's arguments the pet looks at while Claude writes them, and how often.
 const LOOK_UP_TO = 4000
@@ -120,6 +126,19 @@ const withLastEnded = (list: Helper[]): Helper[] => {
 
 const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
 
+/** The limits warned of, by kind, as the store holds them: a value that is not a number is left out. */
+const warnedOf = (stored: unknown): Record<string, number> => {
+  const warned: Record<string, number> = {}
+
+  if (typeof stored === 'object' && stored !== null) {
+    for (const [kind, at] of Object.entries(stored)) {
+      if (typeof at === 'number' && Number.isFinite(at)) warned[kind] = at
+    }
+  }
+
+  return warned
+}
+
 /** An agent that waits, for an approval or for one of its own, is still at work. */
 const isAtWork = ({ status }: { status: string }) => ['running', 'waiting', 'pending'].includes(status)
 
@@ -140,6 +159,7 @@ export const register: Register = on => {
   const failing = new Map<Work, number>() // failed runs in a row, by kind of run
   let stuckOn: Work | undefined // the kind of run the red flag is for
   let isRaised = false // the red flag goes up once a turn
+  const shownSigns = new Map<string, number>() // the signs shown this session, by limit: they hold when the store cannot
 
   // The pet only watches: every call goes on exactly as it came.
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
@@ -339,6 +359,35 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // A limit nearly spent is warned of once for each window: the sign goes up with the new count.
+  on('session.measure', { changed: 'rateLimits' }, async ($, e, next) => {
+    const done = await next(e)
+
+    try {
+      const limits = e.rateLimits.map(limitOf)
+
+      if (limits.some(limit => limit.pct >= WARN_AT)) {
+        const now = Date.now()
+        const stored = await $.store.get('warned').then(warnedOf, () => undefined)
+        const due = dueLimit(limits, { ...stored, ...Object.fromEntries(shownSigns) }, now)
+
+        if (due !== undefined) {
+          shownSigns.set(due.kind, due.resetsAt)
+
+          if (stored !== undefined) {
+            await $.store.set('warned', { ...stored, [due.kind]: due.resetsAt }).catch(() => undefined)
+          }
+
+          await update($, limitSign, last => ({ count: last.count + 1, lines: signLines(due, now) })).catch(() => undefined)
+        }
+      }
+    } catch {
+      // The sign is a nicety: a measure never fails for it.
+    }
+
+    return done
+  })
+
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'desktop') {
       return next(e)
@@ -354,6 +403,8 @@ export const register: Register = on => {
       doing: await read($, doing),
       won: await read($, won),
       stuck: await read($, stuck),
+      level: levelOf((await read($, score)).xp).level,
+      sign: await read($, limitSign),
       helpers: await read($, crew),
       columns,
       isLight: (await read($, windowMode)) === 'light',
