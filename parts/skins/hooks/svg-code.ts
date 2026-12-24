@@ -66,7 +66,7 @@ export function codeSvg(
   width: number,
   hasControl = false,
   maxLines = MAX_LINES,
-): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+): { source: string; alt: string; entranceMs: number } {
   const all = code.replace(/\t/g, '  ').split('\n')
   const lines = all.slice(0, maxLines)
   const step = staggerStep(lines.length, 12)
@@ -106,8 +106,6 @@ export function codeSvg(
 
   return {
     source: svgCard(width, height, palette, '', header + rows.join('') + footer),
-    width,
-    height,
     // The alt keeps about 500 characters, so only the start of the code is measured.
     alt: altText(`${lang || 'code'}:\n${fitText(code.slice(0, 4000), 4000, true, CODE)}`),
     entranceMs: staggerEnd(lines.length, step, 60),

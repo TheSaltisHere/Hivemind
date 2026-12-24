@@ -72,7 +72,7 @@ export function diffSvg(
   shownPath: string,
   palette: Palette,
   width: number,
-): { source: string; height: number; alt: string; entranceMs: number } {
+): { source: string; alt: string; entranceMs: number } {
   const all = diffLines(input.hunks)
   const shown = all.slice(0, MAX_LINES)
   const step = staggerStep(shown.length, 18)
@@ -125,7 +125,6 @@ export function diffSvg(
 
   return {
     source: svgCard(width, height, palette, '', header + rows.join('') + footer),
-    height,
     alt: altText(`${shownPath}: +${added} −${removed}`),
     entranceMs: staggerEnd(shown.length, step),
   }

@@ -9,6 +9,14 @@ export const PAD = 24
 
 export type Body = { body: string; height: number }
 
+// The arrowhead a path points at with `marker-end`.
+export const markerDefs = (id: string, palette: Palette): string =>
+  `<defs><marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z" fill="${palette.muted}"/></marker></defs>`
+
+// A link's stroke: muted, thick or dotted.
+export const strokeOf = (line: 'solid' | 'dotted' | 'thick', palette: Palette): string =>
+  `stroke="${palette.muted}" stroke-opacity=".85" fill="none" stroke-width="${line === 'thick' ? 2.2 : 1.3}"${line === 'dotted' ? ' stroke-dasharray="4 4"' : ''}`
+
 const SERIES: readonly ColourSlot[] = ['user', 'read', 'ok', 'warn', 'web', 'mcp', 'search', 'err']
 
 // How far apart two colours must be to tell neighbouring series apart: redmean distance,
@@ -17,7 +25,7 @@ const DISTINCT = 85
 
 // A colour an earlier slot already gave is skipped, so two series never share one where a
 // skin reuses a colour (rose-pine's read and ok), and one close to an earlier colour waits
-// until the distinct ones run out. The terminal art paints by this too.
+// until the distinct ones run out.
 export function seriesColor(palette: Palette, i: number): string {
   const colors = SERIES.map(slot => palette[slot].toLowerCase()).filter((color, at, all) => all.indexOf(color) === at)
   const distinct: string[] = []

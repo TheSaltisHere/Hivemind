@@ -78,7 +78,7 @@ export function terminalSvg(
   width: number,
   hasControl = false,
   colour = false,
-): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+): { source: string; alt: string; entranceMs: number } {
   const lines = outputLines(output)
   const step = staggerStep(Math.max(1, lines.length), 22)
   const status = output.interrupted
@@ -119,8 +119,6 @@ export function terminalSvg(
 
   return {
     source: svgCard(width, height, palette, '', header + rows.join('')),
-    width,
-    height,
     alt: altText(lines.map(line => ('fold' in line ? `… ${line.fold} more lines` : line.text)).join('\n') || 'no output'),
     entranceMs: staggerEnd(Math.max(1, lines.length), step),
   }

@@ -349,9 +349,9 @@ export function parseSankey(body: readonly string[]): Sankey | null {
     }
   }
 
-  return links.length === 0 || links.length > MAX_LINKS || order(nodes, links) === null
-    ? null
-    : { kind: 'sankey', title: '', nodes: order(nodes, links) ?? nodes, links }
+  const sorted = links.length === 0 || links.length > MAX_LINKS ? null : order(nodes, links)
+
+  return sorted === null ? null : { kind: 'sankey', title: '', nodes: sorted, links }
 }
 
 // The nodes upstream first, each ahead of every node it feeds; null for a cycle, which

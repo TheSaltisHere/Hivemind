@@ -1,7 +1,7 @@
 import { chartHeading, formatPercent, formatValue, niceStep, seriesName } from './mermaid'
 import type { Chart, Flow, FlowEdge, FlowNode, MindNode, Pie, Shape, TreeNode, XyChart } from './mermaid'
 import type { Palette, Slot } from './skin'
-import { HEADER_H, PAD, seriesColor } from './svg-chart-kit'
+import { HEADER_H, markerDefs, PAD, seriesColor, strokeOf } from './svg-chart-kit'
 import type { Body } from './svg-chart-kit'
 import { ganttBody, journeyBody, kanbanBody, timelineBody } from './svg-chart-plan'
 import { gitBody, mindmapBody, quadrantBody, radarBody, sankeyBody } from './svg-chart-shape'
@@ -12,7 +12,7 @@ import { altText, CONTROL_SLOT, escape, fitText, HEADER_MID, measure, riseDelay,
 // A Mermaid fence drawn as a card in the same shell as code and tables: the kind and
 // title in a header, then the drawing in the skin's colours.
 
-type Built = { source: string; width: number; height: number; alt: string; entranceMs: number }
+type Built = { source: string; alt: string; entranceMs: number }
 
 function header(chart: Chart, palette: Palette, width: number, hasControl: boolean): string {
   const { kind, count } = chartHeading(chart)
@@ -43,8 +43,6 @@ export function chartSvg(chart: Chart, palette: Palette, width: number, hasContr
 
   return {
     source,
-    width,
-    height: drawn.height,
     alt: altText(altOf(chart)),
     entranceMs: riseEnd(source),
   }
@@ -311,7 +309,7 @@ function edgeSvg(edge: FlowEdge, from: Placed, to: Placed, isDown: boolean, isBa
     labelAt = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 6, anchor: 'middle' }
   }
 
-  const stroke = `stroke="${palette.muted}" stroke-opacity=".85" fill="none" stroke-width="${edge.line === 'thick' ? 2.2 : 1.3}"${edge.line === 'dotted' ? ' stroke-dasharray="4 4"' : ''}`
+  const stroke = strokeOf(edge.line, palette)
   const label =
     edge.label === ''
       ? ''
@@ -346,7 +344,7 @@ function flowBody(flow: Flow, palette: Palette, width: number): Body | null {
   })
 
   const nodes = [...placed.values()].map(node => `<g class="rise" ${riseDelay(rankOf(node.node.id), 70, 60)}>${nodeSvg(node, palette)}</g>`)
-  const defs = `<defs><marker id="${marker}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L9 5L0 9z" fill="${palette.muted}"/></marker></defs>`
+  const defs = markerDefs(marker, palette)
 
   return { body: defs + edges.join('') + nodes.join(''), height }
 }
