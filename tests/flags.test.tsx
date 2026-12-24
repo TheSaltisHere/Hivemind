@@ -4,6 +4,7 @@ import type { State } from '../parts/pet/hooks/pet'
 import { GREEN, GREY, RED } from '../parts/pet/hooks/pixels'
 import type { Pose } from '../parts/pet/hooks/pixels'
 import { expect, test } from 'claude-code/testing'
+import { boxesOf } from './stage'
 
 const START: State = {
   pose: 'idle',
@@ -218,6 +219,30 @@ test('unfocused, a turn that goes wrong holds up the red flag', async ($, on) =>
   await ui.unmount()
 })
 
+const FAILED_RUN = { isError: true, result: 'Exit code 1' }
+const RUN_TESTS = { tool: 'Bash', command: 'npm test' }
+
+test('three failed runs raise the red flag, unless the session was cleared in between', async ($, on) => {
+  on('clock.now', () => ({ value: 1 }) as never) // the dashboard asks for it once a call has failed
+  on('turn.start', () => ({ turnId: 't' }) as never)
+  on('session.end', () => ({ sessionId: 's' }) as never)
+  on('tool.call', () => FAILED_RUN as never)
+  await $.turn.start({ text: 'a', turnId: 't1' } as never)
+  const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
+  await ui.advance(2000)
+  for (let i = 0; i < 2; i += 1) {
+    await $.tool.call(RUN_TESTS as never)
+  }
+  await $.session.end({ reason: 'clear' } as never)
+  await $.tool.call(RUN_TESTS as never)
+  expect(await untilColor(ui, RED, 6000)).toBe(false)
+
+  await $.tool.call(RUN_TESTS as never)
+  await $.tool.call(RUN_TESTS as never)
+  expect(await untilColor(ui, RED, 6000)).toBe(true)
+  await ui.unmount()
+})
+
 type Shown = { findAll: (query: object) => Promise<unknown[]> }
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; setWindowFocused: (isFocused: boolean) => Promise<void>; unmount: () => Promise<void> }
 
@@ -229,33 +254,6 @@ const petBoxes = async (ui: unknown) => boxesOf(await (ui as Shown).findAll({ ty
 const drawnStage = async (ui: unknown) => (await petBoxes(ui)).map(box => JSON.stringify(box)).sort()
 const hasColor = async (ui: unknown, color: string) => (await petBoxes(ui)).some(box => box.backgroundColor === color)
 
-// Every box drawn on the stage with a color; a box is listed in its parent too.
-const boxesOf = (found: unknown): { left: number; top: number | null; width: number | null; height: number | null; backgroundColor: string }[] => {
-  const out: { left: number; top: number | null; width: number | null; height: number | null; backgroundColor: string }[] = []
-  const walk = (node: unknown): void => {
-    if (typeof node !== 'object' || node === null) {
-      return
-    }
-
-    const { left, top, width, height, backgroundColor } = node as Record<string, unknown>
-
-    if (typeof left === 'number' && typeof backgroundColor === 'string') {
-      out.push({
-        left,
-        top: typeof top === 'number' ? top : null,
-        width: typeof width === 'number' ? width : null,
-        height: typeof height === 'number' ? height : null,
-        backgroundColor,
-      })
-    }
-
-    Object.values(node).forEach(walk)
-  }
-
-  walk(found)
-
-  return out
-}
 
 test('away, a turn that ends well while the red flag is up: worried, then the red flag, never a cheer', () => {
   const ended = done(true, { stuck: { count: 1, isOn: true } })

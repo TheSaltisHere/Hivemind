@@ -96,7 +96,7 @@ test('idle, the breaks come in another order each time, every one once, with cal
   expect(orders.size > 1).toBe(true)
 })
 
-const SINGLE_FIELD = ['securing', 'playing', 'wiring', 'launching', 'designing', 'publishing', 'minting'] as const
+const SINGLE_FIELD = ['securing', 'playing', 'wiring', 'launching', 'designing', 'publishing', 'minting', 'tidying', 'deleting', 'untangling', 'packing', 'merged', 'refused'] as const
 
 test('the scenes of the single fields are drawn, move, and stay on the stage', () => {
   for (const pose of SINGLE_FIELD) {

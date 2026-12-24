@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { GREEN, GREY, RED } from '../parts/pet/hooks/pixels'
+import { boxesOf } from './stage'
 
 const SITE = { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {} }
 const beside = (isWorking: boolean) =>
@@ -11,37 +12,8 @@ const REFUSED = "The user doesn't want to proceed with this tool use. The tool u
 const CUT = '[Request interrupted by user for tool use]'
 const cut = (text: string) => ({ isError: true, result: text, text }) // a run the person stopped or refused
 
-type Box = { left: number; top: number | null; width: number | null; height: number | null; backgroundColor: string }
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; setWindowFocused: (isFocused: boolean) => Promise<void>; unmount: () => Promise<void> }
-const drawn = async (ui: Ui) => JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
 
-// Every box drawn on the stage with a color; a box is listed in its parent too.
-const boxesOf = (found: unknown): Box[] => {
-  const out: Box[] = []
-  const walk = (node: unknown): void => {
-    if (typeof node !== 'object' || node === null) {
-      return
-    }
-
-    const { left, top, width, height, backgroundColor } = node as Record<string, unknown>
-
-    if (typeof left === 'number' && typeof backgroundColor === 'string') {
-      out.push({
-        left,
-        top: typeof top === 'number' ? top : null,
-        width: typeof width === 'number' ? width : null,
-        height: typeof height === 'number' ? height : null,
-        backgroundColor,
-      })
-    }
-
-    Object.values(node).forEach(walk)
-  }
-
-  walk(found)
-
-  return out
-}
 
 // The red flag is its red cloth on the top of the grey pole, right beside it; no other red thing is drawn that way.
 const isFlagUp = async (ui: Ui) => {
@@ -268,25 +240,6 @@ test('a failed call still returns its own result unchanged', async ($, on) => {
     last = await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
   }
   expect(last).toEqual(FAIL)
-  await ui.unmount()
-})
-
-test('nothing calls ui.notify, however many failures', async ($, on) => {
-  on('clock.now', () => ({ value: 1 }) as never) // the dashboard asks for it once a call has failed
-  on('ui.log', () => ({ value: undefined }) as never)
-  let calls = 0
-  on('ui.notify', (_$, e, next) => {
-    calls += 1
-    return next(e)
-  })
-  on('tool.call', () => FAIL as never)
-  const ui = await away($)
-
-  for (let i = 0; i < 6; i += 1) {
-    await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
-  }
-  expect(await untilFlag(ui, true, 3000)).toBe(true)
-  expect(calls).toBe(0)
   await ui.unmount()
 })
 

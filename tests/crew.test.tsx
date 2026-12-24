@@ -7,6 +7,7 @@ import { GREEN } from '../parts/pet/hooks/pixels'
 import type { Pixel } from '../parts/pet/hooks/pixels'
 import type { Helper, Work } from '../types'
 import { expect, test } from 'claude-code/testing'
+import { boxesOf } from './stage'
 
 type Ui = { findAll: (query: object) => Promise<unknown[]>; advance: (ms: number) => Promise<void>; unmount: () => Promise<void> }
 
@@ -49,29 +50,6 @@ const until = (start: Crew, helpers: Helper[], holds: (crew: Crew) => boolean, e
     ticks += 1
   }
   return { crew: now, ticks }
-}
-
-// The boxes drawn on the stage, with their columns from the stage's left edge and their colors.
-type Drawn = { left: number; backgroundColor: string }
-const boxesOf = (found: unknown): Drawn[] => {
-  const out: Drawn[] = []
-  const walk = (node: unknown): void => {
-    if (typeof node !== 'object' || node === null) {
-      return
-    }
-
-    const { left, backgroundColor } = node as Partial<Drawn>
-
-    if (typeof left === 'number' && typeof backgroundColor === 'string') {
-      out.push({ left, backgroundColor })
-    }
-
-    Object.values(node).forEach(walk)
-  }
-
-  walk(found)
-
-  return out
 }
 
 const BLUE_LINE = '#1158c7' // the reading act's lines: a dark blue, which reads on the page in both looks

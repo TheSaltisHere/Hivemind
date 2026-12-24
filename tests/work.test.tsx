@@ -92,6 +92,23 @@ test('after a failed run it debugs, until one passes', () => {
   expect(workOf('Edit', { file_path: '/a/data.csv' }, true)).toBe('sorting')
 })
 
+test('a flag written inside quoted text is not a flag', () => {
+  const ok = { result: { stdout: '[main 1a2b3c] add help', stderr: '' } }
+  expect(winOf('git commit -m "add --help text"', ok)).toBe('commit')
+  expect(winOf("git commit -m 'drop -n here'", ok)).toBe('commit')
+  expect(winOf('gh pr merge 5 --body "drops the --auto flag"', { result: { stdout: '✓ Merged pull request #5' } })).toBe('merged')
+  // A real --auto outside the quotes still queues the merge.
+  expect(winOf('gh pr merge 5 --auto --body "ship it"', { result: { stdout: '✓ Merged pull request #5' } })).toBe(undefined)
+})
+
+test('npm t, pnpm t, yarn t and cargo t are test runs, npm tag is not', () => {
+  const ok = { result: 'ok' }
+  for (const command of ['npm t', 'pnpm t', 'yarn t', 'cargo t']) {
+    expect([command, winOf(command, ok)]).toEqual([command, 'trophy'])
+  }
+  expect(winOf('npm tag v1.2.0', ok)).toBe(undefined)
+})
+
 test('a commit is a win, a clash is not, and a push outdoes a commit', () => {
   const ok = { result: { stdout: '[main 1a2b3c] fix 3 errors', stderr: '' } }
   expect(winOf('git add -A && git commit -m "fix 3 errors"', ok)).toBe('commit')
