@@ -1,7 +1,7 @@
 {
   "name": "hivemind",
   "displayName": "Hivemind",
-  "version": "1.13.1",
+  "version": "1.14.0",
   "description": "GitHub Light or Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
   "author": { "name": "TheSaltisHere" },
   "homepage": "https://github.com/TheSaltisHere/Hivemind",
@@ -9,6 +9,24 @@
   "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {
+    "pet": {
+      "title": "Pet",
+      "description": "Show the pixel pet",
+      "type": "boolean",
+      "default": true
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "description": "Show the dashboard, its buttons and the /hivemind command",
+      "type": "boolean",
+      "default": true
+    },
+    "look": {
+      "title": "GitHub look",
+      "description": "Color the window and style the chat like GitHub",
+      "type": "boolean",
+      "default": true
+    },
     "architectPattern": {
       "title": "Architect pattern",
       "description": "Regular expression (case-insensitive) for the agent types and server tools that count as the on-call architect, e.g. advisor|architect|reviewer",
@@ -29,9 +47,9 @@
     },
     "panels": {
       "title": "Panels",
-      "description": "Comma-separated panels in display order: main, architect, gate, agents, loops, receipt, log. Leave one out to hide it.",
+      "description": "Comma-separated panels in display order: main, fuel, architect, gate, agents, loops, receipt, level, pulse, spend, log. Leave one out to hide it.",
       "type": "string",
-      "default": "main,architect,gate,agents,loops,receipt,log"
+      "default": "main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log"
     },
     "motion": {
       "title": "Motion",

@@ -16,7 +16,13 @@ Free, for the Claude desktop app. Tested on Mac.
 
 - **The dashboard** is a panel beside the chat. It shows the agents that are running, how full the chat's memory is,
   cost and usage, what Claude was and wasn't allowed to do, and a log. It opens with every session; `/hivemind` opens it
-  again.
+  again. Its panels:
+  - **Waiting for you:** a blinking line on top when Claude needs your answer.
+  - **Fuel:** your usage limits, and about when the 5-hour one runs out at your pace.
+  - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
+  - **Pulse:** the last 30 minutes, red where something failed.
+  - **Spent:** cost per day over the last 7 days, counted from the day you install it. On a monthly plan it is only an
+    estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
   buttons at the top of the dashboard.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
@@ -27,7 +33,8 @@ Free, for the Claude desktop app. Tested on Mac.
   When Claude asks you a question, it stands on the question with a bubble until you answer. When a turn ends while
   you're in another window, it holds up a flag until you're back: green for finished (not while helpers are still
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
-  a row.
+  a row. At 80% of a usage limit it holds up a sign with the time until that limit resets, once per limit. It earns a
+  scarf at level 2, a medal at level 4 and a crown at level 7.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
   If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
 
@@ -118,7 +125,10 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 | Architect pattern | `advisor\|architect` | Regular expression (case-insensitive) for the agent types and server tools that count as the on-call architect, e.g. advisor\|architect\|reviewer |
 | Architect label | `ARCHITECT` | Name shown for the architect role |
 | Gate label | `GATE` | Name shown for the permission panel |
-| Panels | `main,architect,gate,agents,loops,receipt,log` | Comma-separated panels in display order: main, architect, gate, agents, loops, receipt, log. Leave one out to hide it. |
+| Pet | on | Show the pixel pet |
+| Dashboard | on | Show the dashboard, its buttons and the `/hivemind` command |
+| GitHub look | on | Color the window and style the chat like GitHub |
+| Panels | `main,fuel,architect,gate,agents,loops,receipt,level,pulse,spend,log` | Comma-separated panels in display order: main, fuel, architect, gate, agents, loops, receipt, level, pulse, spend, log. Leave one out to hide it. |
 | Motion | `while-active` | Animate the connectors while real work flows (`while-active`), or keep them still (`off`) |
 | Architect moments | on | Show the inferred moment of each consult (before a plan, error repeats, before done) |
 | Match agent descriptions | off | Also count an agent type as the architect when its description (not just its name) matches the pattern |
@@ -146,7 +156,8 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 - The usage bar (`/skin band`, off by default) has a button that runs `/compact` when you press it.
 - If you also have a mod called `skin-code`, it is given a reply's text and asked whether it draws that reply.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
-  styles you made, and styles pinned to folders (with the folder's path).
+  styles you made, styles pinned to folders (with the folder's path), your points, the cost per day (last 7 days)
+  and which usage limit it already warned about.
 - The mod makes no network requests of its own.
 - In the desktop app, the chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
   Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also
