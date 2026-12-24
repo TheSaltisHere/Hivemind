@@ -386,11 +386,16 @@ test('a failure that a pipe hides is still a failure, and a clean line keeps the
 })
 
 test('options that can be read two ways do not make reading slow', () => {
-  const started = performance.now()
-  bash(`pnpm${' -w'.repeat(2000)} x`)
-  bash(`docker compose ${'-f a -e x '.repeat(300)}exec`)
-  bash(`uv run ${'--with a --with b '.repeat(300)}python x.py`)
-  expect(performance.now() - started < 100).toBe(true)
+  // The best of three: a busy computer may stall any one try.
+  let took = Infinity
+  for (let i = 0; i < 3 && took >= 100; i += 1) {
+    const started = performance.now()
+    bash(`pnpm${' -w'.repeat(2000)} x`)
+    bash(`docker compose ${'-f a -e x '.repeat(300)}exec`)
+    bash(`uv run ${'--with a --with b '.repeat(300)}python x.py`)
+    took = Math.min(took, performance.now() - started)
+  }
+  expect(took < 100).toBe(true)
   for (const command of ['pnpm -w web test', 'pnpm -C apps/web run test', 'npm --prefix=web test']) {
     expect([command, bash(command)]).toEqual([command, 'testing'])
   }
