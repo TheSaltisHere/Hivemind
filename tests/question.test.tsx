@@ -18,7 +18,7 @@ const mountAt = async ($: Kit, surface: string, questions: unknown[]) =>
 const petOf = (nodes: Node[]) => nodes.filter(node => node.type === 'Svg' && node.props?.alt === ALT)
 const dialogOf = (nodes: Node[]) => nodes.filter(node => node.type === 'engine')
 
-test('on desktop the pet stands above the question: its picture, then the skin band, then the dialog once', async ($) => {
+test('on desktop the pet stands above the question: its picture, then the dialog once, and no band between them', async ($) => {
   const ui = await mountAt($, 'desktop', [ONE])
   const nodes = await ui.findAll({})
   expect(petOf(nodes)).toHaveLength(1)
@@ -27,9 +27,9 @@ test('on desktop the pet stands above the question: its picture, then the skin b
 
   const at = (test: (node: Node) => boolean) => nodes.findIndex(test)
   const pet = at(node => node.type === 'Svg' && node.props?.alt === ALT)
-  const band = at(node => node.type === 'Text' && (node.text ?? '').includes('Color'))
   const dialog = at(node => node.type === 'engine')
-  expect(pet < band && band < dialog).toBe(true)
+  expect(pet < dialog).toBe(true)
+  expect(nodes.filter(node => node.type === 'Text')).toHaveLength(0)
   await ui.unmount()
 })
 
@@ -39,6 +39,7 @@ for (const surface of ['terminal', 'vscode']) {
     const nodes = await ui.findAll({})
     expect(petOf(nodes)).toHaveLength(0)
     expect(dialogOf(nodes)).toHaveLength(1)
+    expect(nodes.some(node => node.type === 'Text' && (node.text ?? '').includes('Color'))).toBe(true) // the skin's band
     await ui.unmount()
   })
 }
