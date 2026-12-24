@@ -126,7 +126,6 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 | Palette | `theme` | `theme` uses the chat's GitHub colors on the window this mod paints, and your Claude Code theme (light, dark, color-blind) in a terminal. `pastel` is fixed colors tuned for dark terminals. |
 | Open on start | on | Open the pane when a session starts |
 | Status line | off | Show context, agents, consults and denials in the status line |
-| Stuck alert | on | Send one notification when the same kind of run, such as the tests, fails 3 times in a row while you are away |
 
 Auto, Light and Dark are chosen with the buttons in the dashboard.
 
@@ -139,8 +138,7 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
   and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The
   dashboard tries to mask things that look like keys or passwords before it shows them in its log (`redact` in
   `parts/flightdeck/hooks/core.ts`).
-- It reads whether the session is busy or waiting for you, and asks the app to show a notification when a kind of run
-  fails 3 times in a row. The notification names the kind of run only, never the command.
+- It reads whether the session is busy or waiting for you, to show the question bubble.
 - It reads Claude Code's theme setting, the session's folder and a few environment variables about the
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.
