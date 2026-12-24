@@ -427,7 +427,7 @@ const SECRETS: [RegExp, string][] = [
   [/((?:api[_-]?key|access[_-]?token|token|secret|password|passwd|pwd)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   // A name that ends in one of these, snake-case or not: `aws_secret_access_key = x`. Starts only at a word's
   // start, so the scan stays linear. `max_tokens=` does not match: `token` must end the name.
-  [/(\b[A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|(?:access|api|private)_?key)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
+  [/(\b[A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|(?:access|api|private)[_-]?key)["']?\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   [/(--(?:token|password|api-key|secret)[= ])("[^"]*"|'[^']*'|\S+)/gi, '$1•••'],
   // `_PASS` and `_PWD` need the underscore: `COMPASS=` and `BYPASS=` are not passwords.
   [/(\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|_PASS|_PWD)=)\S+/g, '$1•••'],

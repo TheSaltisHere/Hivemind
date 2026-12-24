@@ -18,6 +18,8 @@ test('secrets in a command or a line are masked, keeping the name', () => {
     [GLPAT, '•••'],
     [NPM, '•••'],
     [HF, '•••'],
+    ['X-Api-Key: abc123', 'X-Api-Key: •••'],
+    ['access-token=abc123', 'access-token=•••'],
     ['DB_PASS=abc', 'DB_PASS=•••'],
     ['MYSQL_PWD=abc', 'MYSQL_PWD=•••'],
     ['sshpass -p secret', 'sshpass -p •••'],
