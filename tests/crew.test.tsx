@@ -89,11 +89,10 @@ test('every kind of work has an act of its own, in its place beside the little o
       const acts = pixels.filter(p => !body.has(key(p)))
       most = Math.max(most, acts.length)
 
-      for (const p of pixels) {
-        expect([work, since, p.x - 20 >= -9.2, p.x + p.w - 20 <= 13.001, p.y - (FLOOR - 9) >= -8.5, p.y + p.h - (FLOOR - 9) <= 9.001])
-          .toEqual([work, since, true, true, true, true])
-        expect([work, Number.isFinite(p.x + p.y + p.w + p.h), p.w > 0 && p.h > 0]).toEqual([work, true, true])
-      }
+      // One check a frame, not one a pixel: that many checks take seconds.
+      const isOut = pixels.filter(p => !(p.x - 20 >= -9.2 && p.x + p.w - 20 <= 13.001 && p.y - (FLOOR - 9) >= -8.5 && p.y + p.h - (FLOOR - 9) <= 9.001))
+      const isEmpty = pixels.filter(p => !(Number.isFinite(p.x + p.y + p.w + p.h) && p.w > 0 && p.h > 0))
+      expect([work, since, isOut, isEmpty]).toEqual([work, since, [], []])
       expect([work, acts.length <= 24]).toEqual([work, true])
     }
     expect([work, most >= 1]).toEqual([work, true])

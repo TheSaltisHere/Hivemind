@@ -565,6 +565,16 @@ export function isBrokenAfter(work: Work, ran: object, wasBroken: boolean): bool
   return isError === true || isCrash || (work === 'testing' && failed(text))
 }
 
+const CUT_SHORT = /^\s*(?:\[Request interrupted by user|The user doesn't want to (?:proceed|take))/m
+
+/** Whether the person stopped or refused the run: that says nothing about the code. */
+export function isCutShort(ran: object): boolean {
+  const { isError, result, text } = ran as Ran
+  const shown = typeof result === 'string' ? result : (text ?? '')
+
+  return isError === true && CUT_SHORT.test(shown)
+}
+
 const JOINS: Sign = text => /^git (?:merge|rebase|cherry-pick|revert|pull|am|stash (?:pop|apply))(?![\w-])/.test(text)
 const CONFLICT = /^CONFLICT \(|^Automatic merge failed|could not (?:apply|revert)/m
 const GIVES_UP: Sign = text => /^git (?:\S+ --(?:abort|quit)\b|reset --(?:hard|merge)\b)/.test(text)

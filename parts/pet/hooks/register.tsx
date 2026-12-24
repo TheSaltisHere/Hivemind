@@ -1,14 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Doing, Helper, PetProps, Won, Work } from '../../../types'
+import type { Doing, Helper, PetProps, Stuck, Won, Work } from '../../../types'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './pixels'
-import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
+import { asking } from './portrait'
+import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isCutShort, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
 const won = atom({ plugin: 'hivemind', key: 'won' } as const, { count: 0, win: 'trophy' } as Won)
+const stuck = atom({ plugin: 'hivemind', key: 'stuck' } as const, { count: 0, isOn: false } as Stuck)
 // Each running agent's little one: the work it does now, and how it ended once it is over.
 export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Helper[])
 
@@ -16,11 +18,19 @@ export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Hel
 const LOOK_UP_TO = 4000
 const LOOK_EVERY = 80
 const MANY_FAILURES = 2 // test runs in a row; the one that then passes is worth a goal
+const STUCK_AFTER = 3 // failed runs of one kind in a row
+// The kinds of run the red flag counts: three failures of one of them in a row raise it.
+const RUNS: ReadonlySet<Work> = new Set<Work>(['testing', 'building', 'training', 'evaluating'])
 const WIDEST = 130 // columns of the message box the pet uses
 
 /** No call runs any more, whatever was heard of the last one: a question's sign must not stay up. */
 async function settle($: EngineInterface): Promise<void> {
   await update($, doing, last => (last.isOver ? last : { ...last, isOver: true })).catch(() => undefined)
+}
+
+/** Takes the red flag down: the count of stuck runs stays. */
+async function lower($: EngineInterface): Promise<void> {
+  await update($, stuck, last => (last.isOn ? { ...last, isOn: false } : last)).catch(() => undefined)
 }
 
 /** Changes the crew only when the change alters it: an unchanged crew is not written again. Nothing here may throw. */
@@ -118,6 +128,9 @@ export const register: Register = on => {
   let failures = 0 // test runs failed since the last that passed
   const conflicts = new Map<string, number>() // open merge conflicts, by agent: for how many turns more; '' for the main session
   const track: Track = { calls: 0, shown: 0, running: new Map(), agentCalls: new Map() } // several can run at a time; it acts out the newest
+  const failing = new Map<Work, number>() // failed runs in a row, by kind of run
+  let stuckOn: Work | undefined // the kind of run the red flag is for
+  let isRaised = false // the red flag goes up once a turn
 
   // The pet only watches: every call goes on exactly as it came.
   on('tool.call', { tool: /$/ }, async ($, e, next) => {
@@ -152,6 +165,29 @@ export const register: Register = on => {
         conflicts.set('', conflictAfter(command, ran, conflicts.get('') ?? 0))
         isBroken = isBrokenAfter(work, ran, isBroken)
         failures += work === 'testing' && isBrokenAfter(work, ran, false) ? 1 : 0
+
+        if (RUNS.has(work) && !next.signal.aborted && !isCutShort(ran)) {
+          const hasFailed = isBrokenAfter(work, ran, false)
+          const hasPassed = !isBrokenAfter(work, ran, true)
+
+          if (hasFailed) {
+            const count = (failing.get(work) ?? 0) + 1
+            failing.set(work, count)
+
+            if (count >= STUCK_AFTER && stuckOn === undefined && !isRaised) {
+              stuckOn = work
+              isRaised = true
+              await update($, stuck, last => ({ count: last.count + 1, isOn: true })).catch(() => undefined)
+            }
+          } else if (hasPassed) {
+            failing.delete(work)
+
+            if (stuckOn === work) {
+              stuckOn = undefined
+              await lower($)
+            }
+          }
+        }
       }
 
       if (win !== undefined) {
@@ -230,6 +266,18 @@ export const register: Register = on => {
     const { agentId } = e
 
     if (agentId === undefined) {
+      // A turn nobody typed goes on with the same task: its failures still count.
+      if (e.text !== '') {
+        failing.clear()
+        isRaised = false
+        const isUp = (await read($, stuck).catch(() => undefined))?.isOn === true
+
+        if (stuckOn !== undefined || isUp) {
+          stuckOn = undefined
+          await lower($)
+        }
+      }
+
       // A main turn starts clean: only the helpers that truly still work stay, and no call is left over from before.
       conflicts.set('', Math.max(0, (conflicts.get('') ?? 0) - 1))
       const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id)).catch((): string[] => [])
@@ -279,6 +327,13 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // A cleared or resumed session starts with no agents: one whose end is never heard must not keep the pet directing.
+  on('session.end', { reason: /^(clear|resume)$/ }, async ($, e, next) => {
+    await update($, crew, () => []).catch(() => undefined)
+
+    return next(e)
+  })
+
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'desktop') {
       return next(e)
@@ -293,6 +348,7 @@ export const register: Register = on => {
       ended: await read($, ended),
       doing: await read($, doing),
       won: await read($, won),
+      stuck: await read($, stuck),
       helpers: await read($, crew),
       columns,
       isLight: (await read($, windowMode)) === 'light',
@@ -304,6 +360,25 @@ export const register: Register = on => {
         <Box position="absolute" anchor="above" right={1}>
           <Client key="pet" module="./pet.tsx" props={props} width={columns} height={STAGE_ROWS} />
         </Box>
+      </Box>
+    )
+  })
+
+  // The app hides the pet's own place while a question is open, so the pet stands on the question.
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
+    const theirs = await next(e)
+
+    if (e.surface !== 'desktop') {
+      return theirs
+    }
+
+    const { Box, Svg } = $.ui.resolve(e)
+    const isLight = (await read($, windowMode)) === 'light'
+
+    return (
+      <Box flexDirection="column">
+        <Svg source={asking(isLight)} alt="The pet asks you a question" />
+        {theirs}
       </Box>
     )
   })

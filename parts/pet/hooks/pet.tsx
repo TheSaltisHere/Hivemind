@@ -1,6 +1,6 @@
 import type { ClientSurface } from 'claude-code'
 
-import type { PetProps, Work } from '../../../types'
+import type { PetProps } from '../../../types'
 import { crewPixels, muster, seatsFor, settled } from './crew'
 import type { Crew, Room } from './crew'
 import { onLight } from './daylight'
@@ -13,40 +13,56 @@ const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
 
 /** Whether the timer goes on: the pet is in focus or at work, held, or its little ones are. */
 export const isAwake = (props: PetProps, shown: Shown, isFocused: boolean, isHeld: boolean) =>
-  isFocused || props.isWorking || isPending(props.doing) || shown.pose === 'packing' || isHeld || isCrewing(props, shown)
+  isFocused ||
+  props.isWorking ||
+  isPending(props.doing) ||
+  shown.pose === 'packing' ||
+  // Right after an agent ends it is still directing: on a narrow stage no little one is left to keep the timer going.
+  shown.pose === 'delegating' ||
+  isHeld ||
+  isCrewing(props, shown) ||
+  // A signal is on its way, or a flag has not waited long enough yet; once it has, the timer stops until you are back.
+  (props.ended?.count ?? shown.seenEnd) !== shown.seenEnd ||
+  shown.flag !== undefined ||
+  ((shown.pose === 'cheering' || shown.pose === 'worried') && shown.tick < REACT_FOR) ||
+  (isFlag(shown.pose) && shown.tick < FLAG_WAITS_AT)
 
 /** A question waits for an answer, and a compaction runs until it is over: both stay up while they are pending. */
 const isPending = ({ work, isOver }: PetProps['doing']) => !isOver && (work === 'asking' || work === 'packing')
 
+/** An agent works while no turn runs: the pet directs it, and does not rest until it is done. */
+const isDirecting = (props: PetProps) => !props.isWorking && props.helpers.some(helper => helper.end === undefined)
+
 /** At rest, with nothing new to act out: it stands, sleeps, or is on a break. */
 const isResting = (state: State, props: PetProps) =>
   (state.pose === 'idle' || state.pose === 'asleep' || state.quiet >= REST_BREAK_EVERY) &&
-  props.won.count === state.seenWon && props.ended.count === state.seenEnd && !isPending(props.doing)
+  props.won.count === state.seenWon && props.ended.count === state.seenEnd && !isPending(props.doing) && state.flag === undefined &&
+  !isDirecting(props)
 
 const REACT_FOR = seconds(3)
+const FLAG_WAITS_AT = seconds(2) // while you are away its time stands still here, so it stays up a while once you are back
 const HOLD_WORK_FOR = seconds(1.5) // so a quick tool call can still be seen
 const REST_BREAK_EVERY = seconds(15)
 const BREAK_LASTS = seconds(8)
-const NAP_AFTER = seconds(495) // when every break has had its turn
-const LONG_RUN = seconds(20)
+const NAP_AFTER = seconds(135) // when every break has had its turn twice
 const MUSES_FOR = seconds(10) // on one thought, then on the other
 const TOO_MANY_CLICKS = 5
 const CLICKS_WITHIN = seconds(1.5) // of each other
 
 const TRICKS: Trick[] = ['hop', 'love', 'backflip', 'magic', 'wave', 'dance']
 
-// All the pet can act out while Claude works. The same scenes come up when the pet is idle, all but a question, a deletion,
-// a merge conflict and a compaction, which would look like real ones.
-const WORK: Work[] = [
+// The scenes the pet acts out while Claude works, or while an agent does. Idle, it only takes breaks: a work scene
+// there would look like real work, so it never shows one.
+const WORKING: ReadonlySet<Pose> = new Set<Pose>([
   ...(['thinking', 'planning', 'reading', 'searching', 'typing', 'debugging', 'running', 'testing', 'installing'] as const),
   ...(['building', 'reviewing', 'deploying', 'querying', 'browsing', 'tidying'] as const),
   ...(['training', 'evaluating', 'sorting', 'chatting', 'studying', 'delegating'] as const),
   ...(['securing', 'playing', 'wiring', 'launching', 'designing', 'publishing', 'minting'] as const),
-]
-const WORKING: ReadonlySet<Pose> = new Set<Pose>([...WORK, 'asking', 'deleting', 'untangling', 'packing'])
+  'asking', 'deleting', 'untangling', 'packing',
+])
 
-/** What the pet does with nothing to do: its own pastimes, and a bit of everything it knows from work. */
-export const BREAKS: (Rest | Work)[] = ['coffee', 'football', 'guitar', 'nightowl', ...WORK]
+/** Its breaks with nothing to do: its own pastimes. */
+export const BREAKS: Rest[] = ['coffee', 'football', 'guitar', 'nightowl']
 
 export type State = {
   pose: Pose
@@ -62,7 +78,12 @@ export type State = {
   pokes: number
   paused?: Paused | undefined // what a click interrupted
   gaze: number
+  flag?: Flag | undefined // to go up when the cheer or the worry is over
+  seenStuck?: number
 }
+
+type Flag = 'finished' | 'stuck'
+const isFlag = (pose: Pose): pose is Flag => pose === 'finished' || pose === 'stuck'
 
 type Paused = Pick<State, 'pose' | 'tick' | 'quiet'>
 
@@ -89,6 +110,8 @@ const SHORT: ReadonlyMap<Pose, number> = new Map<Pose, number>([
   ['grumpy', seconds(3)],
   ['merged', seconds(5)],
   ['refused', seconds(3)],
+  ['finished', seconds(6)],
+  ['stuck', seconds(6)],
 ])
 // What a click sets off. A click on one of these interrupts nothing new.
 const REACTIONS: ReadonlySet<Pose> = new Set<Pose>([...TRICKS, 'dizzy', 'grumpy'])
@@ -96,24 +119,55 @@ const isShow = (pose: Pose) => pose === 'trophy' || pose === 'rocket' || pose ==
 
 const to = (state: State, pose: Pose): State => (state.pose === pose ? state : { ...state, pose, tick: 0 })
 
+/** A flag means nothing any more when a question is pending, when new work has begun, or when the red one is no longer on.
+ * A green one is moot too while an agent works: the work is not done yet. */
+const isMoot = (pose: Pose, props: PetProps) =>
+  isFlag(pose) &&
+  (isPending(props.doing) ||
+    (props.isWorking && (pose === 'finished' || !props.stuck?.isOn)) ||
+    (pose === 'finished' && isDirecting(props))) // the work is not done while an agent still works
+
 /** One tick on. */
-export function step(last: State, props: PetProps, isClicked = false): State {
+export function step(last: State, props: PetProps, isClicked = false, isAway = false): State {
   const { doing, ended, isWorking, won } = props
 
-  const state = { ...last, tick: last.tick + 1, gaze, quiet: isWorking ? 0 : last.quiet + 1, sincePoke: last.sincePoke + 1 }
-  const isBusy = state.tick < (SHORT.get(state.pose) ?? 0)
+  // A flag waits while you are away: its time stands still, until you are back.
+  const tick = isAway && isFlag(last.pose) ? Math.min(last.tick + 1, FLAG_WAITS_AT) : last.tick + 1
+  const state = {
+    ...last,
+    tick,
+    gaze,
+    quiet: isWorking || isDirecting(props) || isFlag(last.pose) ? 0 : last.quiet + 1,
+    sincePoke: last.sincePoke + 1,
+  }
+  const isBusy = state.tick < (SHORT.get(state.pose) ?? 0) && !isMoot(state.pose, props)
 
   if (won.count !== state.seenWon) {
-    return { ...state, pose: won.win, tick: 0, seenWon: won.count, quiet: 0, paused: undefined }
+    return { ...state, pose: won.win, tick: 0, seenWon: won.count, quiet: 0, paused: undefined, flag: undefined }
   }
 
   if (ended.count !== state.seenEnd) {
+    const isGood = ended.isGood && !props.stuck?.isOn // an answer while the same run still fails is no success
+
+    // Away, the turn ends with a flag: green for done, red for trouble.
+    const flag = isAway ? (isGood ? 'finished' : 'stuck') : undefined
+
     // The end of the turn does not cut a show short, unless it went wrong.
-    if (ended.isGood && ((isShow(state.pose) && isBusy) || (state.paused && isShow(state.paused.pose)))) {
-      return { ...state, seenEnd: ended.count, quiet: 0 }
+    if (isGood && ((isShow(state.pose) && isBusy) || (state.paused && isShow(state.paused.pose)))) {
+      return { ...state, seenEnd: ended.count, quiet: 0, flag }
     }
 
-    return { ...state, pose: ended.isGood ? 'cheering' : 'worried', tick: 0, seenEnd: ended.count, quiet: 0, paused: undefined }
+    return { ...state, pose: isGood ? 'cheering' : 'worried', tick: 0, seenEnd: ended.count, quiet: 0, paused: undefined, flag }
+  }
+
+  // The red flag goes up when the same kind of run has failed again and again. It waits for a question to be answered.
+  const stuckCount = props.stuck?.count ?? 0
+  if (stuckCount !== (state.seenStuck ?? 0) && !isPending(doing)) {
+    if (props.stuck?.isOn) {
+      return { ...state, pose: 'stuck', tick: 0, quiet: 0, seenStuck: stuckCount, paused: undefined }
+    }
+
+    state.seenStuck = stuckCount
   }
 
   if (isClicked) {
@@ -148,7 +202,18 @@ export function step(last: State, props: PetProps, isClicked = false): State {
     return now
   }
 
-  return isActive ? work({ ...now, quiet: 0 }, doing) : rest(now)
+  // A turn that ended while you were away holds up its flag once the cheer or the worry is over.
+  const isDirect = isDirecting(props)
+  const planned = now.flag === 'finished' && isDirect ? undefined : now.flag // the green one is moot while an agent works
+  if (planned !== undefined && !isActive) {
+    return { ...now, pose: planned, tick: 0, quiet: 0, flag: undefined }
+  }
+
+  if (isActive) {
+    return work({ ...now, quiet: 0, flag: undefined }, doing)
+  }
+
+  return isDirect ? to({ ...now, quiet: 0, flag: undefined }, 'delegating') : rest(now)
 }
 
 /** After a click, back to where the pet was, unless that is over by now. */
@@ -172,10 +237,6 @@ function work(state: State, doing: PetProps['doing']): State {
     return { ...to(state, doing.work), seenDoing: doing.count }
   }
 
-  if (state.pose === 'running' && !doing.isOver && state.tick >= LONG_RUN) {
-    return to(state, 'building')
-  }
-
   // With no tool in hand it turns the work over in its mind: thinks a while, then draws up a plan.
   if (doing.isOver && (state.pose === 'thinking' || state.pose === 'planning')) {
     return state.tick < MUSES_FOR ? state : to(state, state.pose === 'thinking' ? 'planning' : 'thinking')
@@ -191,9 +252,11 @@ function rest(state: State): State {
     return to(state, 'asleep')
   }
 
-  // Mostly it just stands there; now and then it takes a short break, each one once before any comes again.
+  // Mostly it just stands there; now and then it takes a short break, each one once before any comes again. Each idle
+  // stretch starts with a fresh order, so a deck kept from before does not change it.
   const isBreakDue = state.quiet > 0 && state.quiet % REST_BREAK_EVERY === 0
-  const [next = 0, ...deck] = isBreakDue ? (state.deck.length > 0 ? state.deck : shuffled(state.break)) : [state.break, ...state.deck]
+  const isKept = state.quiet > REST_BREAK_EVERY && state.deck.length > 0
+  const [next = 0, ...deck] = isBreakDue ? (isKept ? state.deck : shuffled(state.break)) : [state.break, ...state.deck]
   const pose = BREAKS[next] ?? 'idle'
   const isOnBreak = state.quiet >= REST_BREAK_EVERY && state.quiet % REST_BREAK_EVERY < BREAK_LASTS
 
@@ -234,6 +297,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
     pokesInRow: 0,
     pokes: 0,
     gaze: 0,
+    seenStuck: props.stuck?.count ?? 0,
     going: setOut(width),
     crew: { mates: [], more: 0 },
   }
@@ -259,7 +323,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       const isClicked = isTick && isPoked
       isPoked = isPoked && !isClicked
       const isUnwatched = !(surface.isWindowFocused || latest.isWorking || hand !== undefined)
-      const next = isTick && !(isUnwatched && !isClicked && isResting(last, latest)) ? step(last, latest, isClicked) : last
+      const next = isTick && !(isUnwatched && !isClicked && isResting(last, latest)) ? step(last, latest, isClicked, !surface.isWindowFocused) : last
 
       sinceHand += 1
       if (sinceHand > LET_GO) {

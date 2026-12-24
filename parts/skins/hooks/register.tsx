@@ -1328,7 +1328,8 @@ export const register: Register = on => {
     const active = await activeSkin($, e.surface)
     const theirs = await next(e)
 
-    if (active === null) {
+    // On the desktop the pet stands on the question: a band would come between the two.
+    if (active === null || e.surface === 'desktop') {
       return theirs
     }
 
