@@ -403,8 +403,8 @@ const sourceOf = (look: Look, key: string, built: { source: string; entranceMs: 
 // box hugs the image so the corner is the card's, not the column's. The image takes the
 // markup's own size, so one drawn wider than the reply column is scaled down to fit it.
 function cardWithCopy(look: Look, Svg: SvgElement, built: { source: string; alt: string; entranceMs: number }, key: string, text: string) {
-  const { Box, Button } = look.ui
-  const copy = look.copy
+  const { Box } = look.ui
+  const copy = copyButton(look, key, text, 'Copy')
 
   return (
     <Box marginY={1} alignSelf="flex-start">
@@ -412,8 +412,8 @@ function cardWithCopy(look: Look, Svg: SvgElement, built: { source: string; alt:
       {copy === undefined ? (
         ''
       ) : (
-        <Box position="absolute" top={1} right={3}>
-          <Button key={key} label="Copy" plain dimColor onPress={() => copy(text)} />
+        <Box position="absolute" top={0.88} right={0.6}>
+          {copy}
         </Box>
       )}
     </Box>
@@ -505,24 +505,26 @@ export function onBorder(
 
 // A Copy button padded to sit on a border line; nothing where nothing can copy.
 export function copyButton(look: Look, key: string, text: string, label = ' Copy ') {
-  const { Button } = look.ui
+  const { Button, Text } = look.ui
   const copy = look.copy
 
-  return copy === undefined ? undefined : <Button key={key} label={label} plain dimColor onPress={() => copy(text)} />
+  return copy === undefined ? undefined : (
+    <Button key={key} label={label} plain dimColor onPress={() => copy(text)}>
+      <Text size="caption">{label}</Text>
+    </Button>
+  )
 }
 
 // A small Copy button under a card or block, flush right; nothing where nothing can copy.
 export function copyRow(look: Look, key: string, text: string, label = 'Copy') {
-  const { Box, Button } = look.ui
-  const copy = look.copy
+  const { Box } = look.ui
+  const copy = copyButton(look, key, text, label)
 
-  if (copy === undefined) {
-    return ''
-  }
-
-  return (
+  return copy === undefined ? (
+    ''
+  ) : (
     <Box flexDirection="row" justifyContent="flex-end">
-      <Button key={key} label={label} plain dimColor onPress={() => copy(text)} />
+      {copy}
     </Box>
   )
 }

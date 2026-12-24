@@ -29,6 +29,7 @@ Free, for the Claude desktop app. Tested on Mac.
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
   a row.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
+  If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
 
 ![Sixteen of the pet's scenes](docs/pet.svg)
 
@@ -41,8 +42,8 @@ Free, for the Claude desktop app. Tested on Mac.
 *A simplified drawing of the dashboard, with example data.*
 
 **The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made for
-the desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal, and
-nothing is tested on Windows or Linux.
+the desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal. On
+Windows and Linux the automated tests pass, but nobody has tried it in the app there.
 
 ## Install
 

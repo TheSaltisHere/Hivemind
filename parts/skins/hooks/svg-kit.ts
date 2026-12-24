@@ -115,10 +115,9 @@ export const riseEnd = (source: string): number =>
 const RADIUS = 12
 
 // The room a card leaves in its top-right corner for a Copy button laid over it.
-export const CONTROL_SLOT = 84
+export const CONTROL_SLOT = 56
 
-// Where a header's labels centre: the line the Copy button laid over a card sits on,
-// one text row down from the card's top edge.
+// Where a header's labels centre, and the Copy button laid over the card with them.
 export const HEADER_MID = 29
 
 // The card: a rounded hairline outline, with everything inside clipped to its corners.
