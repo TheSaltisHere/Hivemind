@@ -294,7 +294,7 @@ function edgeSvg(edge: FlowEdge, from: Placed, to: Placed, isDown: boolean, isBa
     const y2 = to.y + NODE_H
     const reach = Math.max(y1, y2) + 30
     path = `M${x1} ${y1}C${x1} ${reach} ${x2} ${reach} ${x2} ${y2}`
-    labelAt = { x: (x1 + x2) / 2, y: reach - 2, anchor: 'middle' }
+    labelAt = { x: (x1 + x2) / 2, y: reach + 4, anchor: 'middle' }
   } else if (isDown) {
     const x1 = from.x + from.w / 2
     const x2 = to.x + to.w / 2
@@ -314,10 +314,12 @@ function edgeSvg(edge: FlowEdge, from: Placed, to: Placed, isDown: boolean, isBa
   }
 
   const stroke = strokeOf(edge.line, palette)
+  // Under a box, a loop's label ends before the arrow that leaves from the box's middle.
+  const room = self && isDown ? Math.min(120, from.w / 2 + LOOP_ROOM - 18) : 120
   const label =
     edge.label === ''
       ? ''
-      : `<text x="${labelAt.x}" y="${labelAt.y}" text-anchor="${labelAt.anchor}" font-size="11" style="fill:${palette.muted}">${escape(fitText(edge.label, 120, false, 11))}</text>`
+      : `<text x="${labelAt.x}" y="${labelAt.y}" text-anchor="${labelAt.anchor}" font-size="11" style="fill:${palette.muted}">${escape(fitText(edge.label, room, false, 11))}</text>`
 
   return `<path d="${path}" ${stroke}${edge.isArrow ? ` marker-end="url(#${marker})"` : ''}/>${label}`
 }
@@ -327,6 +329,13 @@ function flowBody(flow: Flow, palette: Palette, width: number): Body | null {
   const placed = right ?? placeDown(flow, width)
 
   if (placed === null) {
+    return null
+  }
+
+  // A box's loop to itself and an arrow back up the ranks share one strip, and would lie on each other.
+  const loops = flow.back.filter(edge => edge.from === edge.to).length
+
+  if (loops > 0 && loops < flow.back.length) {
     return null
   }
 

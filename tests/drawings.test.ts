@@ -4,6 +4,7 @@ import { parseMermaid } from '../parts/skins/hooks/mermaid'
 import { chartSvg } from '../parts/skins/hooks/svg-chart'
 import { linear, mathArt, parseTex } from '../parts/skins/hooks/math'
 import { mathSvg } from '../parts/skins/hooks/svg-math'
+import { measure } from '../parts/skins/hooks/svg-kit'
 import github from '../parts/skins/hooks/themes/github'
 
 const palette = github.palette
@@ -22,6 +23,35 @@ test('a flowchart arrow from a box to itself is drawn, with its label, down and 
     const end = loop[1]?.match(/([\d.]+ [\d.]+)$/)?.[1]
     expect(start === end).toBe(false)
   }
+})
+
+// Across, the curve's lowest point is three quarters of the way to its control points.
+test('the label of an arrow that goes back sits below its curve', () => {
+  for (const edge of ['A -->|retry| A', 'B -->|retry| A']) {
+    const source = chartSvg(parseMermaid(`flowchart LR\n A --> B\n ${edge}`) as never, palette, 480)?.source ?? ''
+    const [, foot, reach] = /<path d="M[\d.]+ ([\d.]+)C[\d.]+ ([\d.]+) [^"]*"[^>]*\/><text[^>]*>retry</.exec(source) ?? []
+    const label = Number(/<text x="[\d.]+" y="([\d.]+)"[^>]*>retry</.exec(source)?.[1])
+    const lowest = Number(foot) + (Number(reach) - Number(foot)) * 0.75
+
+    expect([edge, label - 8 > lowest]).toEqual([edge, true])
+  }
+})
+
+test('a loop on a box and an arrow that goes back would lie on each other, so the source is shown', () => {
+  for (const direction of ['TD', 'LR']) {
+    const both = parseMermaid(`flowchart ${direction}\n A --> B\n B --> C\n B -->|again| B\n C -->|back| A`)
+
+    expect(both === null).toBe(false)
+    expect(chartSvg(both as never, palette, 480)).toBe(null)
+  }
+})
+
+test('a long label on a loop stays clear of the arrow under its box', () => {
+  const source = chartSvg(parseMermaid('flowchart TD\n A --> B\n A -->|try it again later on| A') as never, palette, 480)?.source ?? ''
+  const label = /<text x="([\d.]+)" y="[\d.]+" text-anchor="end"[^>]*>(try[^<]*)</.exec(source)
+  const arrow = Number(/<path d="M([\d.]+) [\d.]+C/.exec(source)?.[1])
+
+  expect(Number(label?.[1]) - measure(label?.[2] ?? '', false, 11) > arrow).toBe(true)
 })
 
 // Ticks are counted, so the axis ends even with very large numbers.
@@ -89,8 +119,8 @@ test('a block link past a box of its own row goes under the row, with its label'
 
   expect(source.includes('>reads<')).toBe(true)
   expect(lowest.length).toBe(1)
-  expect(lowest[0] > Math.max(...boxes)).toBe(true)
-  expect(lowest[0] < height).toBe(true)
+  expect((lowest[0] ?? 0) > Math.max(...boxes)).toBe(true)
+  expect((lowest[0] ?? height) < height).toBe(true)
 })
 
 // Two links under one row that overlap would lie on each other, so the source is shown.
