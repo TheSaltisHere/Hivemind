@@ -1,8 +1,10 @@
 import { outputLine } from './code-rows'
 import { copyButton, onBorder } from './rows'
 import type { Look } from './rows'
-import { foldLines, linesOf, shellStatus } from './shell'
-import type { Folded, ShellLine, ShellResult } from './shell'
+import { linesOf, shellStatus } from './shell'
+import type { ShellLine, ShellResult } from './shell'
+import { foldLines } from './svg-terminal'
+import type { Folded } from './svg-terminal'
 
 // The terminal's shell card, the text counterpart of the desktop's terminal card: a
 // header with the command and how it ended, on the skin's surface band as a table's header
@@ -15,10 +17,11 @@ export type Fold = { head: number; tail: number } | null
 // The key of the output's `▾ N more` control in the drawing's folds.
 export const OUTPUT_FOLD = 'fold-output'
 
-// Lines a stream may have before the drawing folds it, at the terminal card's 8 + 4.
+// Lines a stream may have before the drawing folds it: the head and tail below, plus one,
+// since a single hidden line is shown instead.
 const FOLDS_PAST = 13
 
-// The head and tail a stream keeps when it is folded: the terminal card's 8 + 4.
+// The head and tail a stream keeps when it is folded.
 export const SHELL_FOLD = { head: 8, tail: 4 }
 
 export function shellRows(look: Look, command: string, result: ShellResult, isErrored: boolean, at: { stdout: Fold; stderr: Fold }) {

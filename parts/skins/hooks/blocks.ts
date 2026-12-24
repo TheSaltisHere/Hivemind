@@ -2,13 +2,13 @@
 // itself (GitHub alerts, task lists, headings, plain paragraphs with their numbers, paths
 // and versions picked out) and what stays Claude Code's own markdown.
 
-import { fenceEnd, plainText } from './markdown'
+import { FENCE, fenceEnd, plainText } from './markdown'
 
 export type AlertType = 'note' | 'tip' | 'important' | 'warning' | 'caution'
 
 export type Task = { done: boolean; depth: number; text: string }
 
-// A line of a paragraph the skin draws: a bullet keeps its own row, prose joins up.
+// A line of a paragraph the skin draws: a bullet keeps its own row, and each line of prose keeps its own.
 export type Line = { bullet: string | null; depth: number; runs: Run[] }
 
 export type Block =
@@ -31,10 +31,8 @@ const BULLET = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/
 // Anything here is markdown the skin does not draw: links, images, html, footnotes,
 // escapes, quotes, rules, indented code, maths.
 const FOREIGN = /<|\\|\||!\[|\]\(|\]\[|\[\^|&[a-z#\d]+;|\$\$|^\s*(>|#|[-*_]{3,}\s*$)|^ {4}|^\t/m
-const FENCE = /^\s*(```|~~~)/
-
 const INLINE =
-  /(`+)([^`]+?)\1|\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__|~~(?=\S)(.+?)(?<=\S)~~|(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)(.+?)(?<=\S)_(?![\w_])/g
+  /(`+)([^`]+?)\1|\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__|~~(?=\S)(.+?)(?<=\S)~~|(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)(.+?)(?<=\S)_(?![\w_])/gs
 
 // Ordered so a URL wins over the path inside it, and a path over its version or number. A
 // path keeps a `:line` or `:line:col` after it. A number is not one when a word, a dot or a
@@ -122,10 +120,27 @@ function paragraphOf(text: string): Line[] | null {
   let prose: string[] = []
 
   const flush = () => {
-    if (prose.length > 0) {
-      lines.push({ bullet: null, depth: 0, runs: inlineRuns(prose.join(' ')) })
+    if (prose.length === 0) {
+      return
     }
 
+    // Read together, since bold or code may run over a line break, then cut into the lines as written.
+    let runs: Run[] = []
+
+    for (const run of inlineRuns(prose.join('\n'))) {
+      run.text.split('\n').forEach((piece, i) => {
+        if (i > 0) {
+          lines.push({ bullet: null, depth: 0, runs })
+          runs = []
+        }
+
+        if (piece !== '') {
+          runs.push({ ...run, text: piece })
+        }
+      })
+    }
+
+    lines.push({ bullet: null, depth: 0, runs })
     prose = []
   }
 

@@ -706,7 +706,7 @@ export const register: Register = on => {
         name: 'skin',
         description: 'Open the skin settings, or /skin <name | list | help | off>',
         argumentHint:
-          '[help | gallery | copy | copy code | name | list | off | calm | pin | unpin | share | rail | tables | shimmer | band | countdown | clip | markdown | quiet | charts | math | commands | shell | highlight | hints | links | fold | expand | compact | icons | prompt | words]',
+          '[help | gallery | copy | copy code | name | list | off | calm | pin | unpin | share | rail | tables | shimmer | band | countdown | clip | markdown | quiet | charts | math | commands | shell | highlight | code | hints | links | fold | expand | compact | icons | prompt | words]',
         immediate: true,
       })
       const designTool = $.tool
