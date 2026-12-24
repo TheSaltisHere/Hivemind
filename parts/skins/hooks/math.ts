@@ -7,7 +7,7 @@ import { widthOf } from './markdown'
 
 export type Role = 'ord' | 'num' | 'word' | 'fn' | 'op' | 'rel' | 'open' | 'close' | 'punct' | 'big'
 
-export type Accent = 'hat' | 'bar' | 'vec' | 'tilde' | 'dot' | 'ddot' | 'under'
+export type Accent = 'hat' | 'bar' | 'vec' | 'tilde' | 'dot' | 'ddot' | 'under' | 'braceOver' | 'braceUnder'
 
 // `pairs` is `aligned`: columns right, left, right, left, so `&=` lines up.
 export type GridAlign = 'center' | 'left' | 'pairs'
@@ -727,6 +727,8 @@ class Parser {
         return null
       case 'overbrace':
       case 'underbrace':
+        // A brace is an accent with a script under or over it, read as a label.
+        return { kind: 'accent', mark: name === 'overbrace' ? 'braceOver' : 'braceUnder', body: this.arg() }
       case 'boxed':
       case 'displaystyle':
       case 'textstyle':
@@ -740,7 +742,7 @@ class Parser {
       case 'mathstrut':
       case 'strut':
       case '\\':
-        return name === 'overbrace' || name === 'underbrace' || name === 'boxed' ? this.arg() : null
+        return name === 'boxed' ? this.arg() : null
       default:
         return sym(`\\${name}`, 'word')
     }
@@ -848,8 +850,11 @@ const VULGAR: Readonly<Record<string, string>> = {
 }
 
 const COMBINING: Readonly<Record<Accent, string>> = {
-  hat: '̂', bar: '̄', vec: '⃗', tilde: '̃', dot: '̇', ddot: '̈', under: '̲',
+  hat: '̂', bar: '̄', vec: '⃗', tilde: '̃', dot: '̇', ddot: '̈', under: '̲', braceOver: '', braceUnder: '',
 }
+
+// A brace, which takes a label where a script would go.
+export const isBraced = (node: MathNode): boolean => node.kind === 'accent' && (node.mark === 'braceOver' || node.mark === 'braceUnder')
 
 // `text` in super- or subscript letters, or null when one of them has none.
 function mapped(text: string, table: Readonly<Record<string, string>>): string | null {
@@ -941,6 +946,13 @@ export function linear(node: MathNode, compact = false): string {
       return root + kept(node.body, linear(node.body, compact))
     }
     case 'scripts':
+      // A brace's script is its label, written in brackets after the formula: `a + b (n)`.
+      if (isBraced(node.base)) {
+        const label = (script: MathNode | null): string => (script === null ? '' : ` (${linear(script)})`)
+
+        return linear(node.base, compact) + label(node.sub) + label(node.sup)
+      }
+
       return kept(node.base, linear(node.base, compact)) + scriptLine(node.sub, SUB, '_') + scriptLine(node.sup, SUP, '^')
     case 'fence':
       return node.open + (node.body.kind === 'grid' ? gridLine(node.body.rows, node.body.align, '; ') : linear(node.body, compact)) + node.close
@@ -1025,7 +1037,7 @@ function tall(delimiter: string, height: number, base: number): Art {
 }
 
 // Marks drawn on the row above a body too wide to take a combining mark.
-const OVER: Readonly<Record<Accent, string>> = { hat: '^', bar: '_', vec: '→', tilde: '~', dot: '·', ddot: '¨', under: '‾' }
+const OVER: Readonly<Record<Accent, string>> = { hat: '^', bar: '_', vec: '→', tilde: '~', dot: '·', ddot: '¨', under: '‾', braceOver: '⏞', braceUnder: '⏟' }
 
 function art(node: MathNode, compact: boolean): Art {
   switch (node.kind) {
@@ -1094,6 +1106,20 @@ function art(node: MathNode, compact: boolean): Art {
     case 'accent': {
       const body = art(node.body, compact)
 
+      if (isBraced(node)) {
+        // A brace is one row above or below the body, its label on the row beyond it.
+        const row =
+          body.width < 3
+            ? fill(OVER[node.mark], body.width, 'center')
+            : node.mark === 'braceOver'
+              ? `╭${'─'.repeat(Math.floor((body.width - 3) / 2))}┴${'─'.repeat(body.width - 3 - Math.floor((body.width - 3) / 2))}╮`
+              : `╰${'─'.repeat(Math.floor((body.width - 3) / 2))}┬${'─'.repeat(body.width - 3 - Math.floor((body.width - 3) / 2))}╯`
+
+        return node.mark === 'braceOver'
+          ? { lines: [row, ...body.lines], base: body.base + 1, width: body.width }
+          : { lines: [...body.lines, row], base: body.base, width: body.width }
+      }
+
       if (body.lines.length === 1 && [...(body.lines[0] ?? '')].length === 1) {
         return flat((body.lines[0] ?? '') + COMBINING[node.mark])
       }
@@ -1117,8 +1143,8 @@ function art(node: MathNode, compact: boolean): Art {
 function scriptsArt(baseNode: MathNode, supNode: MathNode | null, subNode: MathNode | null, compact: boolean): Art {
   const base = art(baseNode, compact)
 
-  // ∑ and lim in display: the scripts stacked over and under.
-  if (!compact && baseNode.kind === 'sym' && baseNode.limits === true) {
+  // ∑ and lim in display, and a brace: the scripts stacked over and under.
+  if (isBraced(baseNode) || (!compact && baseNode.kind === 'sym' && baseNode.limits === true)) {
     const sup = supNode === null ? [] : [art(supNode, true)]
     const sub = subNode === null ? [] : [art(subNode, true)]
 

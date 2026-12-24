@@ -156,7 +156,7 @@ function altOf(chart: Chart): string {
         titled('Radar', chart.title),
         ...chart.curves.map(
           curve =>
-            `${curve.label || curve.id}: ${chart.axes.map((axis, i) => `${axis.label} ${formatValue(curve.values[i] ?? 0)}`).join(', ')}`,
+            `${curve.label}: ${chart.axes.map((axis, i) => `${axis.label} ${formatValue(curve.values[i] ?? 0)}`).join(', ')}`,
         ),
       ].join('\n')
     case 'sankey':
@@ -273,19 +273,23 @@ function nodeSvg(placed: Placed, palette: Palette): string {
 function edgeSvg(edge: FlowEdge, from: Placed, to: Placed, isDown: boolean, isBack: boolean, palette: Palette, marker: string): string {
   let path: string
   let labelAt: { x: number; y: number; anchor: string }
+  // A box's arrow to itself: its two ends sit apart on the box, so the loop is not flat.
+  const self = edge.from === edge.to
 
   if (isBack && isDown) {
     // Up the ranks, out to the right of both nodes and back in.
     const x1 = from.x + from.w
     const x2 = to.x + to.w
-    const y1 = from.y + NODE_H / 2
-    const y2 = to.y + NODE_H / 2
+    const y1 = self ? from.y + 8 : from.y + NODE_H / 2
+    const y2 = self ? from.y + NODE_H - 8 : to.y + NODE_H / 2
     const reach = Math.max(x1, x2) + LOOP_ROOM - 8
     path = `M${x1} ${y1}C${reach} ${y1} ${reach} ${y2} ${x2} ${y2}`
-    labelAt = { x: reach - 4, y: (y1 + y2) / 2 + 4, anchor: 'end' }
+    labelAt = self ? { x: reach - 4, y: from.y + NODE_H + 13, anchor: 'end' } : { x: reach - 4, y: (y1 + y2) / 2 + 4, anchor: 'end' }
   } else if (isBack) {
-    const x1 = from.x + from.w / 2
-    const x2 = to.x + to.w / 2
+    // A loop to itself leaves and returns on two points either side of the middle.
+    const spread = self ? 14 : 0
+    const x1 = from.x + from.w / 2 - spread
+    const x2 = to.x + to.w / 2 + spread
     const y1 = from.y + NODE_H
     const y2 = to.y + NODE_H
     const reach = Math.max(y1, y2) + 30
@@ -336,7 +340,7 @@ function flowBody(flow: Flow, palette: Palette, width: number): Body | null {
     const from = placed.get(edge.from)
     const to = placed.get(edge.to)
 
-    if (from === undefined || to === undefined || edge.from === edge.to) {
+    if (from === undefined || to === undefined) {
       return ''
     }
 
@@ -355,11 +359,10 @@ const PLOT_H = 200
 
 function xyBody(chart: XyChart, palette: Palette, width: number): Body {
   const step = niceStep(chart.max - chart.min)
-  const ticks: number[] = []
 
-  for (let value = Math.ceil(chart.min / step) * step; value <= chart.max + step / 1e6; value += step) {
-    ticks.push(Number(value.toFixed(10)))
-  }
+  // Counted, not added up: past 2^53 adding a step changes nothing, and the loop would never end.
+  const first = Math.ceil(chart.min / step) * step
+  const ticks = Array.from({ length: Math.max(0, Math.floor((chart.max - first) / step + 1e-6) + 1) }, (_, i) => Number((Math.round((first + i * step) / step) * step).toPrecision(12)))
 
   const gutter = Math.max(32, ...ticks.map(tick => measure(formatValue(tick), false, 11))) + 12
   const x0 = PAD + gutter

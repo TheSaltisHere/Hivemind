@@ -1,4 +1,4 @@
-import { gapsOf, linear, parseTex, type Accent, type GridAlign, type MathNode, type Sym } from './math'
+import { gapsOf, isBraced, linear, parseTex, type Accent, type GridAlign, type MathNode, type Sym } from './math'
 import type { Palette } from './skin'
 import { altText, CONTROL_SLOT, escape, HEADER_MID, riseEnd, svgCard } from './svg-kit'
 
@@ -250,8 +250,8 @@ function scriptsBox(baseNode: MathNode, supNode: MathNode | null, subNode: MathN
   const sup = supNode === null ? null : layout(supNode, inner, colors)
   const sub = subNode === null ? null : layout(subNode, inner, colors)
 
-  // ∑ and lim in display: limits over and under, centred on the operator.
-  if (style.display && baseNode.kind === 'sym' && baseNode.limits === true) {
+  // ∑ and lim in display, and a brace: the scripts over and under, centred on it.
+  if (isBraced(baseNode) || (style.display && baseNode.kind === 'sym' && baseNode.limits === true)) {
     const gap = 0.14 * s
     const w = Math.max(base.w, sup?.w ?? 0, sub?.w ?? 0)
 
@@ -474,13 +474,33 @@ function accentBox(mark: Accent, bodyNode: MathNode, style: Style, colors: Color
           .join('')
       case 'under':
         return stroke(`M${round(x)} ${round(y + body.d + 0.1 * s)} L${round(x + body.w)} ${round(y + body.d + 0.1 * s)}`, thickness, colors.fg)
+      case 'braceOver':
+      case 'braceUnder': {
+        // A flat brace across the body, its ends a little off it and its tip pointing away.
+        const under = mark === 'braceUnder'
+        const sign = under ? 1 : -1
+        const ends = under ? body.d + 0.08 * s : -(body.a + 0.08 * s)
+        const q = Math.min(0.12 * s, body.w / 4)
+        const p = 0.1 * s
+        const left = x
+        const right = x + body.w
+        const mid = x + body.w / 2
+        const at = (dy: number): string => round(y + ends + sign * dy)
+
+        return stroke(
+          `M${round(left)} ${at(0)}Q${round(left)} ${at(q)} ${round(left + q)} ${at(q)}L${round(mid - q)} ${at(q)}Q${round(mid)} ${at(q)} ${round(mid)} ${at(q + p)}Q${round(mid)} ${at(q)} ${round(mid + q)} ${at(q)}L${round(right - q)} ${at(q)}Q${round(right)} ${at(q)} ${round(right)} ${at(0)}`,
+          thickness,
+          colors.fg,
+        )
+      }
     }
   }
 
+  // A brace takes room for its tip and a gap, and its label beyond that.
   return {
     w: body.w,
-    a: mark === 'under' ? body.a : lift + 0.2 * s,
-    d: mark === 'under' ? body.d + 0.16 * s : body.d,
+    a: mark === 'braceOver' ? body.a + 0.32 * s : mark === 'under' ? body.a : lift + 0.2 * s,
+    d: mark === 'braceUnder' ? body.d + 0.32 * s : mark === 'under' ? body.d + 0.16 * s : body.d,
     draw: (x, y) => body.draw(x, y) + drawMark(x, y),
   }
 }
@@ -517,12 +537,18 @@ export function mathSvg(
   palette: Palette,
   width: number,
   hasControl = false,
-): { source: string; alt: string; entranceMs: number } {
+): { source: string; alt: string; entranceMs: number } | null {
   const node = parseTex(tex)
   const colors: Colors = { fg: palette.fg, op: palette.user, word: palette.muted }
   const formula = layout(node, { s: SIZE, display: true, script: false }, colors)
   const room = width - PAD * 2
   const scale = formula.w > room ? room / formula.w : 1
+
+  // Smaller than this nobody can read it; the caller shows the source.
+  if (scale < 0.5) {
+    return null
+  }
+
   const cardW = Math.min(width, Math.max(480, Math.ceil(formula.w * scale + PAD * 2 + 48)))
   const bodyH = (formula.a + formula.d) * scale
   const height = Math.ceil(HEADER_H + PAD + bodyH + PAD)

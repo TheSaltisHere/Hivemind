@@ -239,7 +239,7 @@ export function radarBody(chart: Radar, palette: Palette, width: number): Body |
     return null
   }
 
-  const span = chart.max - chart.min || 1
+  const span = chart.max - chart.min
   const cx = width / 2
   const cy = HEADER_H + PAD + 22 + radius
   const angleOf = (i: number): number => -Math.PI / 2 + (i / axes.length) * Math.PI * 2
@@ -281,26 +281,24 @@ export function radarBody(chart: Radar, palette: Palette, width: number): Body |
   })
 
   // The legend runs on one line when it fits, one curve to a row when it does not.
-  const entries = chart.curves.map((curve, k) => ({ label: fitText(curve.label || curve.id, 200, false, 12), color: seriesColor(palette, k) }))
+  const entries = chart.curves.map((curve, k) => ({ label: fitText(curve.label, 200, false, 12), color: seriesColor(palette, k) }))
   const widths = entries.map(entry => measure(entry.label, false, 12) + 30)
   const inline = widths.reduce((sum, w) => sum + w, 0) <= width - PAD * 2
   // Clear of the bottom axis label, which sits just outside the outer ring.
   let y = cy + radius + 58
 
-  if (entries.length > 1 || entries[0]?.label !== '') {
-    if (inline) {
-      let x = (width - widths.reduce((sum, w) => sum + w, 0)) / 2
+  if (inline) {
+    let x = (width - widths.reduce((sum, w) => sum + w, 0)) / 2
 
-      entries.forEach((entry, k) => {
-        parts.push(`<rect x="${x}" y="${y - 9}" width="10" height="10" rx="2" fill="${entry.color}"/>`, text(x + 16, y, entry.label, 'font-size="12"'))
-        x += widths[k] ?? 0
-      })
+    entries.forEach((entry, k) => {
+      parts.push(`<rect x="${x}" y="${y - 9}" width="10" height="10" rx="2" fill="${entry.color}"/>`, text(x + 16, y, entry.label, 'font-size="12"'))
+      x += widths[k] ?? 0
+    })
+    y += LEGEND_ROW
+  } else {
+    for (const entry of entries) {
+      parts.push(`<rect x="${PAD}" y="${y - 9}" width="10" height="10" rx="2" fill="${entry.color}"/>`, text(PAD + 16, y, entry.label, 'font-size="12"'))
       y += LEGEND_ROW
-    } else {
-      for (const entry of entries) {
-        parts.push(`<rect x="${PAD}" y="${y - 9}" width="10" height="10" rx="2" fill="${entry.color}"/>`, text(PAD + 16, y, entry.label, 'font-size="12"'))
-        y += LEGEND_ROW
-      }
     }
   }
 
@@ -350,10 +348,7 @@ export function sankeyBody(chart: Sankey, palette: Palette, width: number): Body
     ...byColumn.map(
       column =>
         (plotH - NODE_GAP * (column.length - 1)) /
-        Math.max(
-          1,
-          column.reduce((sum, node) => sum + valueOf(node), 0),
-        ),
+        (column.reduce((sum, node) => sum + valueOf(node), 0) || 1),
     ),
   )
   const x0 = PAD
