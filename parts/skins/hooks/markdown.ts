@@ -92,115 +92,25 @@ export function hardBreaks(markdown: string): string {
     .join('\n')
 }
 
-// Every run of backticks in `text`, as its start and length.
-function tickRuns(text: string): [number, number][] {
-  const runs: [number, number][] = []
-  let at = 0
-
-  for (let next = text.indexOf('`', at); next !== -1; next = text.indexOf('`', at)) {
-    let end = next
-
-    while (text[end] === '`') {
-      end++
-    }
-
-    runs.push([next, end - next])
-    at = end
-  }
-
-  return runs
-}
-
-// The code spans of `text` as CommonMark closes them: a run of backticks opens a span, and
-// the next run of the same length closes it. Each length keeps its place in its own list, so
-// a run is passed once per length and a length with no closer left costs nothing more.
-function codeSpans(text: string): { start: number; inner: [number, number]; end: number }[] {
-  const runs = tickRuns(text)
-  const byLength = new Map<number, number[]>()
-
-  runs.forEach(([, length], k) => {
-    const list = byLength.get(length) ?? []
-
-    list.push(k)
-    byLength.set(length, list)
-  })
-
-  const place = new Map<number, number>()
-  const spans: { start: number; inner: [number, number]; end: number }[] = []
-  let k = 0
-
-  while (k < runs.length) {
-    const [start, length] = runs[k] ?? [0, 0]
-    const list = byLength.get(length) ?? []
-    let at = place.get(length) ?? 0
-
-    while (at < list.length && (list[at] ?? 0) <= k) {
-      at++
-    }
-
-    place.set(length, at)
-
-    if (at === list.length) {
-      k++
-      continue
-    }
-
-    const closer = list[at] ?? 0
-    const [closeAt] = runs[closer] ?? [0, 0]
-
-    spans.push({ start, inner: [start + length, closeAt], end: closeAt + length })
-    k = closer + 1
-  }
-
-  return spans
-}
-
-// `part` with each paired `**text**` reduced to its text. An opener needs text straight after
-// it and a closer needs text straight before it. When an opener finds no closer, no later one
-// does either, so the scan stops there.
-function bold(part: string): string {
-  let out = ''
-  let last = 0
-  let from = 0
-
-  for (let open = part.indexOf('**', from); open !== -1; open = part.indexOf('**', from)) {
-    if (open + 2 >= part.length || /\s/.test(part[open + 2] ?? '')) {
-      from = open + 1
-      continue
-    }
-
-    let close = part.indexOf('**', open + 3)
-
-    while (close !== -1 && /\s/.test(part[close - 1] ?? '')) {
-      close = part.indexOf('**', close + 1)
-    }
-
-    if (close === -1) {
-      break
-    }
-
-    out += part.slice(last, open) + part.slice(open + 2, close)
-    last = close + 2
-    from = last
-  }
-
-  return out + part.slice(last)
-}
+// Longer than this a cell stays as written: the patterns below look ahead from every mark.
+const MAX_CELL = 2000
 
 // A cell as the reader sees it. Text in a code span keeps every character as written, the
 // ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
-// is a bar, as the table's own escape means. Linear in the length of the cell.
+// is a bar, as the table's own escape means.
 export function plainText(cell: string): string {
-  const text = cell.replace(/\\\|/g, '|')
-  let out = ''
-  let last = 0
+  const text = cell.replace(/\\\|/g, '|').trim()
 
-  for (const span of codeSpans(text)) {
-    out += bold(text.slice(last, span.start)) + text.slice(span.inner[0], span.inner[1])
-    last = span.end
+  if (text.length > MAX_CELL) {
+    return text
   }
 
-  return (out + bold(text.slice(last))).trim()
+  // A run of ticks is closed by the next run of the same length. Split on it, every third part is a span's text.
+  return text
+    .split(/(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/)
+    .map((part, i) => (i % 3 === 0 ? part.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1') : i % 3 === 1 ? '' : part))
+    .join('')
+    .trim()
 }
 
 // The raw cells of a table row, before they are read.

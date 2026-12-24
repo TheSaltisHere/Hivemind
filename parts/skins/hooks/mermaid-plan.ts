@@ -43,7 +43,7 @@ const MAX_CARDS = 60
 const DAY = 86_400_000
 // Tasks start and end in the years 0 to 9999, where ticks and dates stay valid, and span at
 // most a thousand years.
-const FIRST_TIME = Date.UTC(0, 0, 1)
+const FIRST_TIME = Date.parse('0000-01-01T00:00:00Z') // Date.UTC(0, ...) would be 1900
 const LAST_TIME = Date.UTC(10_000, 0, 1)
 const MAX_SPAN = 1000 * 365 * DAY
 const inRange = (time: number): boolean => time >= FIRST_TIME && time < LAST_TIME

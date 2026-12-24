@@ -136,6 +136,10 @@ test('a normal gantt still parses', () => {
   expect(chart?.kind === 'gantt' ? chart.tasks.length : 0).toBe(1)
 })
 
+test('a gantt of old history is drawn, back to the year 0', () => {
+  expect(parseMermaid('gantt\n  section A\n  Rome :a1, 0080-01-01, 10y\n  Rail :a2, 1850-01-01, 5y')?.kind).toBe('gantt')
+})
+
 test('a duration that runs past the date range is not a gantt, and does not run away', () => {
   const started = Date.now()
   const chart = parseMermaid('gantt\n  section A\n  Task :a1, 2024-01-01, 9999999999d')
