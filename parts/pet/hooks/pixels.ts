@@ -61,3 +61,13 @@ export const FLOOR = GRID_H - 20
 export const pick = <T,>(list: readonly T[], index: number): T => list[index % list.length] as T
 export const beat = (tick: number, ticks: number, frames = 2) => Math.floor(tick / ticks) % frames
 export const maker = (left: number, top: number): At => (x, y, w, h, color = CLAY) => ({ x: left + x, y: top + y, w, h, color })
+
+/** Keeps a rectangle inside a box of the given size; what lies wholly outside, or is too thin to see, is not drawn. */
+export function clip({ x, y, w, h, color }: Pixel, width: number, height: number): Pixel[] {
+  const left = Math.max(0, x)
+  const top = Math.max(0, y)
+  const right = Math.min(width, x + w)
+  const bottom = Math.min(height, y + h)
+
+  return right - left > 0.01 && bottom - top > 0.01 ? [{ x: left, y: top, w: right - left, h: bottom - top, color }] : []
+}

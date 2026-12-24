@@ -14,6 +14,15 @@ export function little(small: At): Pixel[] {
   ]
 }
 
+/** The nightcap of a sleeper, its tassel at the top; `y` is the pet's own line, lower while it sinks into sleep. */
+export const nightcap = (at: At, y: number): Pixel[] => [
+  at(5, y - 2, 22, 2.5, WHITE),
+  at(7, y - 5, 17, 3, BLUE),
+  at(12, y - 7.5, 14, 2.5, BLUE),
+  at(23, y - 6, 5, 4, BLUE),
+  at(27, y - 5, 3, 3, WHITE),
+]
+
 export const heart = (at: At, x: number, y: number): Pixel[] => [
   at(x, y, 2, 2, RED),
   at(x + 3, y, 2, 2, RED),

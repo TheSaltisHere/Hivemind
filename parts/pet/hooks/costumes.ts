@@ -21,29 +21,27 @@ const garment = (at: At, [left, right]: [number, number], color: string, light: 
 ]
 
 /** Dark glasses, stepped as pixels are, with a glint that wanders over them. */
-const shades = (at: At, tick: number, color = BLACK): Pixel[] => [
-  at(4, 3.5, 24, 1.3, color),
+const shades = (at: At, tick: number): Pixel[] => [
+  at(4, 3.5, 24, 1.3, BLACK),
   ...[6, 19.5].flatMap(x =>
-    [at(x, 3.5, 6.5, 3.5, color), at(x + 0.8, 7, 5, 1, color), at(x + 1 + ((tick / 4) % 3), 4.6, 1, 1, WHITE), at(x + 2 + ((tick / 4) % 3), 5.6, 1, 1, ASH)]
+    [at(x, 3.5, 6.5, 3.5, BLACK), at(x + 0.8, 7, 5, 1, BLACK), at(x + 1 + ((tick / 4) % 3), 4.6, 1, 1, WHITE), at(x + 2 + ((tick / 4) % 3), 5.6, 1, 1, ASH)]
   ),
 ]
 
 export const BEHIND: Partial<Record<Pose, Dress>> = {
-  magic: (at, tick) => cape(at, tick, '#6e40c9', '#3c1e70'),
+  magic: (at, tick) => {
+    const sway = beat(tick, 2) * 1.5
+
+    return [
+      at(2, 1, 28, 14, '#6e40c9'), at(0 - sway, 12, 32 + sway * 2, 5.5, '#6e40c9'),
+      at(-1 - sway, 16.5, 34 + sway * 2, 1.5, '#3c1e70'), at(9, 12, 1, 6, '#3c1e70'), at(22, 12, 1, 6, '#3c1e70'),
+    ]
+  },
   love: (at, tick) => {
     const flap = beat(tick, 2) * 1.5
 
     return [-1, 1].flatMap(side => [0, 1, 2].map(i => at(side < 0 ? -6 + i * 1.5 : 28, 1 - flap + i * 2.6, 10 - i * 1.5, 2.8, i === 1 ? SNOW : WHITE)))
   },
-}
-
-function cape(at: At, tick: number, color: string, dark: string): Pixel[] {
-  const sway = beat(tick, 2) * 1.5
-
-  return [
-    at(2, 1, 28, 14, color), at(0 - sway, 12, 32 + sway * 2, 5.5, color),
-    at(-1 - sway, 16.5, 34 + sway * 2, 1.5, dark), at(9, 12, 1, 6, dark), at(22, 12, 1, 6, dark),
-  ]
 }
 
 export const COSTUMES: Partial<Record<Pose, Dress>> = {
