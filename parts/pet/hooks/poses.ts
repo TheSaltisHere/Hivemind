@@ -2,7 +2,7 @@
 import {
   ASH, BLACK, BLUE, BRICK, CLAY, COAL, CONFETTI, DARK, EDGE, GOLD, GREEN, GREY, HOLE, LIGHT, RED, SHADE, SNOW, STEEL, WHITE, WOOD, beat, pick,
 } from './pixels'
-import type { At, Body, Pose } from './pixels'
+import type { At, Body, Pixel, Pose } from './pixels'
 import { bow, broom, burst, flame, hardHat, heart, little, note, rabbit, rope, snore, star, topHat, wave } from './props'
 
 /** Blockchain: the chain's blocks, each color with its shade: purple, blue, green. */
@@ -13,6 +13,13 @@ const PAIRS: [string, string][] = [
 ]
 
 const HOP = [0, 3, 6, 8, 8, 6, 3, 0]
+
+/** A flag on a pole, its cloth waving in the wind: the cloth is the color, the pole grey. */
+const flag = (tick: number, at: At, cloth: string): Pixel[] => [
+  at(31, -16, 1.6, 36, GREY),
+  at(32.6, -16, 4.5, 7, cloth),
+  at(37.1, -16 + beat(tick, 4) * 0.6, 4.5, 7, cloth),
+]
 
 export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
   idle: () => ({}),
@@ -1410,4 +1417,24 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       ],
     }
   },
+
+  /** Turn over with the work done in good order: it holds up a green flag with a check on it. */
+  finished: (tick, at) => ({
+    arms: [0, 6],
+    eyes: 'happy',
+    front: [
+      ...flag(tick, at, GREEN),
+      at(34.5, -12.5, 1.5, 1.5, '#0f5323'), at(36, -11.4, 1.5, 1.5, '#0f5323'), at(37.5, -13.2, 1.5, 1.8, '#0f5323'),
+    ],
+  }),
+
+  /** Turn over in trouble, or stuck on the same failure: it holds up a red flag with a "!" on it. */
+  stuck: (tick, at) => ({
+    arms: [0, 6],
+    eyes: 'wide',
+    front: [
+      ...flag(tick, at, RED),
+      at(36.4, -14.7, 1.4, 2.8, WHITE), at(36.4, -11.2, 1.4, 1.2, WHITE),
+    ],
+  }),
 }

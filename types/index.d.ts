@@ -221,6 +221,9 @@ export type Roster = { architectTypes: string[] }
 /** How the last turn ended: a count that moves with each one, and whether it ended well. */
 export type Ended = { count: number; isGood: boolean }
 
+/** Runs of one kind that failed again and again: a count that moves each time, and whether it still is so. */
+export type Stuck = { count: number; isOn: boolean }
+
 /** The kinds of work the pet acts out. */
 export type Work =
   | 'thinking' | 'planning' | 'reading' | 'searching' | 'typing' | 'debugging' | 'running' | 'testing' | 'installing'
@@ -255,6 +258,7 @@ export type PetProps = {
   ended: Ended
   doing: Doing
   won: Won
+  stuck?: Stuck | undefined
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
@@ -325,6 +329,8 @@ declare module 'claude-code' {
       ended: Ended
       doing: Doing
       won: Won
+      stuck: Stuck
+      needsYou: boolean
       crew: Helper[]
     }
   }

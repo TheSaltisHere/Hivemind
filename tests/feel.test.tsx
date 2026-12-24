@@ -51,12 +51,12 @@ test('a scene stays up long enough to see, then the newest one follows', async (
   await ui.unmount()
 })
 
-test('there are forty-three scenes, and idle it shows them all but the ones that would mislead', () => {
+test('there are forty-five scenes, and idle it shows them all but the ones that would mislead', () => {
   const OTHER = ['idle', 'asleep', 'hop', 'love', 'backflip', 'magic', 'wave', 'dance', 'dizzy', 'grumpy']
   const scenes = Object.keys(POSES).filter(pose => !OTHER.includes(pose))
-  expect(scenes).toHaveLength(43)
+  expect(scenes).toHaveLength(45)
   // A question, a result or an alarm shows only when there is one.
-  expect(scenes.filter(pose => !(BREAKS as string[]).includes(pose)).sort()).toEqual(['asking', 'cheering', 'commit', 'deleting', 'merged', 'packing', 'refused', 'rocket', 'trophy', 'untangling', 'worried'])
+  expect(scenes.filter(pose => !(BREAKS as string[]).includes(pose)).sort()).toEqual(['asking', 'cheering', 'commit', 'deleting', 'finished', 'merged', 'packing', 'refused', 'rocket', 'stuck', 'trophy', 'untangling', 'worried'])
   expect(new Set(BREAKS).size).toBe(BREAKS.length)
 })
 

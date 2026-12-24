@@ -23,7 +23,9 @@ Free, for the Claude desktop app. Tested on Mac.
   and makes code and tables easier to read. `/skin` changes the style, or ask Claude to make you one.
 - **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net,
   drives a truck for deploys, sweeps up when code is linted, and ties two ropes together in a merge conflict. There are
-  43 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
+  45 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
+  When a turn ends while you're in another window, it holds up a flag until you're back: green for finished, red for
+  trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in a row.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
 
 ![Twelve of the pet's scenes](docs/pet.svg)
@@ -123,6 +125,7 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 | Palette | `theme` | `theme` uses the chat's GitHub colors on the window this mod paints, and your Claude Code theme (light, dark, color-blind) in a terminal. `pastel` is fixed colors tuned for dark terminals. |
 | Open on start | on | Open the pane when a session starts |
 | Status line | off | Show context, agents, consults and denials in the status line |
+| Stuck alert | on | Send one notification when the same kind of run, such as the tests, fails 3 times in a row while you are away |
 
 Auto, Light and Dark are chosen with the buttons in the dashboard.
 
@@ -135,6 +138,8 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
   and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The
   dashboard tries to mask things that look like keys or passwords before it shows them in its log (`redact` in
   `parts/flightdeck/hooks/core.ts`).
+- It reads whether the session is busy or waiting for you, and asks the app to show a notification when a kind of run
+  fails 3 times in a row. The notification names the kind of run only, never the command.
 - It reads Claude Code's theme setting, the session's folder and a few environment variables about the
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.

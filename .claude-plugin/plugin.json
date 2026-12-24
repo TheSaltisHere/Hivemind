@@ -1,7 +1,7 @@
 {
   "name": "hivemind",
   "displayName": "Hivemind",
-  "version": "1.12.1",
+  "version": "1.13.0",
   "description": "GitHub Light or Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
   "author": { "name": "TheSaltisHere" },
   "homepage": "https://github.com/TheSaltisHere/Hivemind",
@@ -100,6 +100,12 @@
       "description": "Show context, agents, consults and denials in the status line",
       "type": "boolean",
       "default": false
+    },
+    "stuckAlert": {
+      "title": "Stuck alert",
+      "description": "Send one notification when the same kind of run, such as the tests, fails 3 times in a row while you are away",
+      "type": "boolean",
+      "default": true
     }
   }
 }
