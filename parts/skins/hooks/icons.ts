@@ -1,3 +1,4 @@
+import { isDarkText } from './light'
 import type { Kind, Palette } from './skin'
 
 // Vector icons and spinners for the surfaces that draw `Svg` (the desktop app). Each is a
@@ -118,17 +119,8 @@ const OWN_LIGHT: Readonly<Record<SpinnerMode, string>> = {
   requesting: '#57606a',
 }
 
-// Relative brightness of a #rgb or #rrggbb colour, 0 to 1; 1 for anything else.
-const brightness = (color: string): number => {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim())?.[1]
-  if (hex === undefined) return 1
-  const full = hex.length === 3 ? [...hex].map(ch => ch + ch).join('') : hex
-  const [r, g, b] = [0, 2, 4].map(at => parseInt(full.slice(at, at + 2), 16) / 255)
-  return 0.2126 * (r ?? 1) + 0.7152 * (g ?? 1) + 0.0722 * (b ?? 1)
-}
-
 export function spinnerColor(mode: SpinnerMode, palette: Palette): string {
   const activities = new Set((['read', 'write', 'run', 'search', 'web', 'mcp'] as const).map(kind => palette[kind]))
   if (activities.size > 1) return palette[MODE_SLOT[mode]] ?? palette.user
-  return (brightness(palette.user) < 0.5 ? OWN_LIGHT : OWN_DARK)[mode]
+  return (isDarkText(palette.user) ? OWN_LIGHT : OWN_DARK)[mode]
 }

@@ -1,7 +1,8 @@
 import type { AlertType, Block, Line, Run, RunStyle, Task } from './blocks'
+import { inlineRuns } from './blocks'
 import { safeHref, touchOf } from './links'
 import { isDarkText } from './light'
-import { hardBreaks } from './markdown'
+import { hardBreaks, linkLabels } from './markdown'
 import type { Look } from './rows'
 import type { Palette } from './skin'
 
@@ -122,12 +123,17 @@ function taskRows(look: Look, items: readonly Task[]) {
 
   return (
     <Box flexDirection="column">
-      {items.map(item => (
-        <Box flexDirection="row" paddingLeft={item.depth * 2}>
-          <Text color={item.done ? palette.ok : palette.muted}>{`${item.done ? mark.done : mark.open} `}</Text>
-          <Text color={item.done ? palette.muted : palette.fg}>{item.text}</Text>
-        </Box>
-      ))}
+      {items.map(item => {
+        // A done item's words take the muted colour, as its plain runs would the foreground.
+        const itemLook = item.done ? { ...look, skin: { ...look.skin, palette: { ...palette, fg: palette.muted } } } : look
+
+        return (
+          <Box flexDirection="row" paddingLeft={item.depth * 2}>
+            <Text color={item.done ? palette.ok : palette.muted}>{`${item.done ? mark.done : mark.open} `}</Text>
+            <Text>{inlineRuns(linkLabels(item.text)).map(run => runText(itemLook, run))}</Text>
+          </Box>
+        )
+      })}
       <Text color={palette.muted}>{`${done}/${items.length} done`}</Text>
     </Box>
   )

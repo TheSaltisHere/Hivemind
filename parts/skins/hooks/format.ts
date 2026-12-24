@@ -3,7 +3,7 @@
 export const oneLine = (text: string): string =>
   (text.split('\n', 1)[0] ?? '').replace(/\s+/g, ' ').trim()
 
-const slashed = (path: string): string => path.replace(/\\/g, '/')
+export const slashed = (path: string): string => path.replace(/\\/g, '/')
 
 // A path under the session's directory shows relative to it; any other stays as given.
 export function shortenPath(path: string, cwd: string): string {
@@ -36,12 +36,24 @@ export function formatMs(ms: number): string {
   return ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : formatDuration(ms)
 }
 
+// The lines of a new file. A last newline ends the last line; it does not start another.
+export function newFileLines(content: string): string[] {
+  const lines = content.split('\n')
+
+  return lines[lines.length - 1] === '' ? lines.slice(0, -1) : lines
+}
+
 // Lines added and removed, read from an Edit or Write record's patch.
 export function diffstat(output: unknown): { added: number; removed: number } | null {
-  const patch = (output as { structuredPatch?: unknown } | null)?.structuredPatch
+  const record = output as { structuredPatch?: unknown; type?: unknown; content?: unknown } | null
+  const patch = record?.structuredPatch
 
   if (!Array.isArray(patch)) {
     return null
+  }
+
+  if (patch.length === 0 && record?.type === 'create' && typeof record.content === 'string') {
+    return { added: newFileLines(record.content).length, removed: 0 }
   }
 
   const lines = patch.flatMap(hunk => {

@@ -1,10 +1,10 @@
 import type { Palette } from './skin'
 
-// Syntax highlighting for code the terminal draws: a small scanner per language family,
-// no grammar files and nothing outside this module, so it runs in the mod sandbox. Each
-// line becomes a run of tokens with a role; `roleColors` gives each role a colour from the
-// skin. It aims at what a reader scans for (keywords, strings, comments, numbers, names),
-// not at a parser's precision.
+// Syntax highlighting for code the skin draws, in the terminal and in desktop cards: a small
+// scanner per language family, no grammar files and nothing outside this module, so it runs in
+// the mod sandbox. Each line becomes a run of tokens with a role; `roleColors` gives each role
+// a colour from the skin. It aims at what a reader scans for (keywords, strings, comments,
+// numbers, names), not at a parser's precision.
 
 export type Role =
   | 'plain'
