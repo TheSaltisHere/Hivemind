@@ -14,7 +14,6 @@ import {
   DEFAULT_USAGE,
   DEFAULT_VIEW,
   EDIT_TOOLS,
-  SCHEMA_VERSION,
   afterCall,
   applyStep,
   bucketOf,
@@ -87,7 +86,6 @@ const TITLE = 'Hivemind'
 
 // ---------------------------------------------------------------- state
 
-const meta = atom({ plugin: 'hivemind', key: 'meta' } as const, { schemaVersion: SCHEMA_VERSION })
 const main = atom({ plugin: 'hivemind', key: 'main' } as const, DEFAULT_MAIN)
 const usage = atom({ plugin: 'hivemind', key: 'deckUsage' } as const, DEFAULT_USAGE)
 const architect = atom({ plugin: 'hivemind', key: 'architect' } as const, DEFAULT_ARCHITECT)
@@ -149,16 +147,6 @@ async function getRoster($: EngineInterface): Promise<Roster> {
   return { architectTypes: listOf(r.architectTypes) }
 }
 
-/** A stored shape older than this build's: drop what cannot be read, keep the rest. */
-async function migrate($: EngineInterface) {
-  const m = await read($, meta)
-  if ((m?.schemaVersion ?? 0) >= SCHEMA_VERSION) return
-  await update($, log, list => normalizeLog(list))
-  await update($, agents, list => listOf<unknown>(list).map(normalizeCard))
-  await update($, gate, g => normalizeGate(g))
-  await update($, meta, () => ({ schemaVersion: SCHEMA_VERSION }))
-}
-
 async function say($: EngineInterface, who: string, text: string, kind: LogLine['kind'] = 'info', agentId: string | null = null) {
   const line: LogLine = { at: await $.clock.now(), who, text, kind, agentId }
   await update($, log, list => [...normalizeLog(list), line].slice(-60))
@@ -191,7 +179,7 @@ async function consultStarted($: EngineInterface, cfg: Config, id: string, via: 
   const t = await getTurn($)
   const moment = momentOf(t)
   const at = await $.clock.now()
-  await update($, architect, a => startConsult(normalize(DEFAULT_ARCHITECT, a), { id, at, moment, via }))
+  await update($, architect, a => startConsult(normalize(DEFAULT_ARCHITECT, a), { id, at, moment }))
   if (moment === 'before done') await update($, turn, x => ({ ...normalize(DEFAULT_TURN, x), isReviewing: true }))
   await say($, cfg.architectLabel.toLowerCase(), cfg.moments ? `${moment} · ${via}` : `consulted · ${via}`, 'consult')
   await refreshStatus($, cfg)
@@ -238,7 +226,7 @@ async function resetAll($: EngineInterface) {
   await update($, receipt, () => null)
   await update($, view, () => DEFAULT_VIEW)
   // The context gauge waits for the next measurement rather than showing the pre-clear fill.
-  await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), pct: null, tokens: null }))
+  await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), tokens: null, compactions: 0, isCompactEstimate: false }))
 }
 
 /**
@@ -273,7 +261,6 @@ export const register: Register = (on, options) => {
       description: 'Hivemind, the live agent dashboard: open, close, reset, or set the layout',
       argumentHint: '[open|close|reset|layout auto|compact|wide|mini]',
     })
-    await migrate($)
     // A host without usage (headless, an SDK host, a session not yet bound) just starts without it.
     const u = await $.session.usage().catch(() => null)
     // A resumed session has a fill to draw already: its compaction window is read now, not at its first
@@ -282,7 +269,6 @@ export const register: Register = (on, options) => {
     if (u) {
       await update($, usage, x => ({
         ...normalize(DEFAULT_USAGE, x),
-        pct: u.context.percent ?? null,
         tokens: u.context.tokens ?? null,
         window: u.context.window,
         compactFor: resumedWindow,
@@ -421,15 +407,15 @@ export const register: Register = (on, options) => {
       if (isNewModel) await update($, usage, x => forgetCompactRead(normalize(DEFAULT_USAGE, x)))
       // Under the built-in guard session.compact never runs here. A request that finds the context
       // emptied after a response came back follows a compaction: counted as an estimate (afterFillRead).
-      const [u0, live, at] = await Promise.all([getUsage($), $.session.usage().catch(() => null), $.clock.now()])
+      const [u0, live] = await Promise.all([getUsage($), $.session.usage().catch(() => null)])
       let hasFill = u0.hasFill
       if (live) {
-        const read = afterFillRead(u0, live.context.tokens !== undefined, at)
+        const read = afterFillRead(u0, live.context.tokens !== undefined)
         hasFill = read.usage.hasFill
         let isCompaction = false
         if (read.usage !== u0) {
           await update($, usage, x => {
-            const r = afterFillRead(normalize(DEFAULT_USAGE, x), live.context.tokens !== undefined, at)
+            const r = afterFillRead(normalize(DEFAULT_USAGE, x), live.context.tokens !== undefined)
             isCompaction = r.isCompaction
             return r.usage
           })
@@ -495,7 +481,6 @@ export const register: Register = (on, options) => {
       isStale = claim.isClaimed
       return {
         ...claim.usage,
-        pct: e.context.percent ?? null,
         tokens: e.context.tokens ?? null,
         window: e.context.window,
         costUsd: e.cost?.usd ?? null,
@@ -517,10 +502,9 @@ export const register: Register = (on, options) => {
     const done = await next(e)
     // A skip is a veto, by a plugin or a blocking PreCompact hook: the conversation stays as it was.
     if (!done.skip && !e.agentId && e.trigger !== 'precompute') {
-      const now = await $.clock.now()
       await update($, usage, x => {
         const u = normalize(DEFAULT_USAGE, x)
-        return { ...u, compactions: u.compactions + 1, lastCompactAt: now }
+        return { ...u, compactions: u.compactions + 1 }
       })
       await say($, 'main', `context compacted (${e.trigger})`)
     }
@@ -532,12 +516,10 @@ export const register: Register = (on, options) => {
     if (e.tool_use_id) {
       const check: Check = {
         id: e.tool_use_id,
-        tool: e.tool,
         bucket: bucketOf(e.tool),
         verdict: verdict.decision === 'allow' ? 'rule' : verdict.decision,
         inSubagent: Boolean(callLoop.get(e.tool_use_id)),
         detail: shorten(describeInput(e.tool, e.input), 90),
-        at: await $.clock.now(),
       }
       await update($, gate, g => recordCheck(normalizeGate(g), check))
       // The status line updates when the call settles; only a refusal ends here.
@@ -583,7 +565,7 @@ export const register: Register = (on, options) => {
       await update($, agents, list =>
         listOf<unknown>(list)
           .map(normalizeCard)
-          .map(c => (c.id === id ? noteTool(c, { tool: e.tool, text, isError: hasFailed || ran.deny !== undefined }) : c)),
+          .map(c => (c.id === id ? noteTool(c, { text, isError: hasFailed || ran.deny !== undefined }) : c)),
       )
     }
     // The log keeps what is worth a glance: refusals, errors and edits; the rest is on the cards.
