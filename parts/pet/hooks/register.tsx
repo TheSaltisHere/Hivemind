@@ -9,6 +9,7 @@ import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './pixels'
 import { asking } from './portrait'
 import { WARN_AT, dueLimit, isSameWindow, signLines } from './sign'
+import type { DueLimit, Limit } from './sign'
 import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
@@ -170,6 +171,23 @@ async function keepWorking($: EngineInterface, trim: (list: Helper[]) => Helper[
   }
 }
 
+/** The limit due a sign now: not one whose window this session has shown, and not one the saved warnings hold. */
+async function dueNow(
+  $: EngineInterface,
+  limits: Limit[],
+  shownSigns: ReadonlyMap<string, number>,
+  now: number,
+): Promise<DueLimit | undefined> {
+  const fresh = limits.filter(limit => {
+    const shown = shownSigns.get(limit.kind)
+
+    return shown === undefined || limit.resetsAt === null || !isSameWindow(shown, limit.resetsAt)
+  })
+  const stored = await $.store.get('warned').then(warnedOf, () => undefined)
+
+  return dueLimit(fresh, stored ?? {}, now)
+}
+
 /** The sign to hold up now: the limit waiting to be shown, if its reset is still to come and no session has shown it for its window. */
 async function waitingSign($: EngineInterface, shownSigns: ReadonlyMap<string, number>): Promise<PetProps['sign']> {
   const sign = signOf(await read($, limitSign))
@@ -177,8 +195,10 @@ async function waitingSign($: EngineInterface, shownSigns: ReadonlyMap<string, n
   if (sign.limit === null || sign.count === sign.shown) return undefined
 
   const now = await $.clock.now()
-  const stored = await $.store.get('warned').then(warnedOf, () => undefined)
-  const due = dueLimit([sign.limit], stored ?? Object.fromEntries(shownSigns), now)
+
+  if (sign.limit.resetsAt <= now) return undefined
+
+  const due = await dueNow($, [sign.limit], shownSigns, now)
 
   return due === undefined ? undefined : { count: sign.count, shown: sign.shown, lines: signLines(due, now) }
 }
@@ -402,19 +422,27 @@ export const register: Register = on => {
       // The pet is drawn in the desktop app only: a measure elsewhere must not make a sign due for the window.
       if (limits.some(limit => limit.pct >= WARN_AT) && (await $.session.surfaces()).includes('desktop')) {
         const now = await $.clock.now()
-        // The warnings saved by any session count; this session's own are kept only while the store cannot be read.
-        const stored = await $.store.get('warned').then(warnedOf, () => undefined)
-        const due = dueLimit(limits, stored ?? Object.fromEntries(shownSigns), now)
+        const due = await dueNow($, limits, shownSigns, now)
 
         if (due !== undefined) {
           const limit = { kind: due.kind, pct: due.pct, resetsAt: due.resetsAt }
 
-          // The sign already waiting for this window keeps its count: only its figures are renewed.
           await update($, limitSign, last => {
             const sign = signOf(last)
-            const isSame = sign.limit !== null && sign.limit.kind === limit.kind && isSameWindow(sign.limit.resetsAt, limit.resetsAt)
+            // A sign waiting for its limit keeps its count and lines: only its own figures are renewed, if this measure has them.
+            const waiting = sign.count !== sign.shown && sign.limit !== null && sign.limit.resetsAt > now ? sign.limit : undefined
 
-            return isSame && sign.count !== sign.shown ? { ...sign, limit } : { ...sign, count: sign.count + 1, limit }
+            if (waiting !== undefined) {
+              const own = limits.find(
+                other => other.kind === waiting.kind && other.resetsAt !== null && isSameWindow(other.resetsAt, waiting.resetsAt),
+              )
+
+              return own === undefined || own.resetsAt === null
+                ? sign
+                : { ...sign, limit: { kind: own.kind, pct: own.pct, resetsAt: own.resetsAt } }
+            }
+
+            return { ...sign, count: sign.count + 1, limit }
           }).catch(() => undefined)
         }
       }
