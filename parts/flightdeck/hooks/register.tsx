@@ -82,16 +82,15 @@ import {
   startConsult,
   stepSpeed,
   stepLoop,
+  WINDOW_COLORS,
 } from './core'
 import type { Panel } from './core'
 import { LOOKS, chooseLook } from '../../window/register'
+import { blocksSvg } from './blocks'
 
 // The pane's id keeps its first name, so that the app still knows the pane.
 const PANE = 'flightdeck'
 const TITLE = 'Hivemind'
-/** How tall the pulse's busiest bar is, in lines, where bars are drawn as boxes. */
-const PULSE_HEIGHT = 2.5
-
 
 // ---------------------------------------------------------------- state
 
@@ -1170,12 +1169,33 @@ export const register: Register = (on, options) => {
         if (last && last.color === color) last.text += b.glyph
         else runs.push({ text: b.glyph, color })
       }
+      const word = calls === 1 ? 'action' : 'actions'
+      const said = (
+        <Text>
+          <Text color={C.text}>{`${calls} ${word}`}</Text>
+          {errors > 0 ? <Text color={C.dim}>{' · '}</Text> : null}
+          {errors > 0 ? <Text color={C.warn}>{`${errors} failed`}</Text> : null}
+        </Text>
+      )
+      // A drawing cannot use a theme's colour names: where the window is not painted, it takes the dark look's hex.
+      const ink = C.gate.startsWith('#') ? C : WINDOW_COLORS.dark
+      const alt = `${calls} ${word}${errors > 0 ? `, ${errors} failed` : ''} in the last ${period.label}`
       return (
         <Box flexDirection="column" borderStyle="round" borderColor={C.gate} paddingX={1} width={w}>
           <Box justifyContent="space-between">
-            <Text color={C.gate} bold>
-              PULSE
-            </Text>
+            {w >= 56 ? (
+              <Text>
+                <Text color={C.gate} bold>
+                  PULSE
+                </Text>
+                <Text>{'  '}</Text>
+                {said}
+              </Text>
+            ) : (
+              <Text color={C.gate} bold>
+                PULSE
+              </Text>
+            )}
             <Box flexShrink={0}>
               <Select
                 key="pulse-for"
@@ -1186,11 +1206,7 @@ export const register: Register = (on, options) => {
               />
             </Box>
           </Box>
-          <Text>
-            <Text color={C.text}>{`${calls} ${calls === 1 ? 'action' : 'actions'}`}</Text>
-            {errors > 0 ? <Text color={C.dim}>{' · '}</Text> : null}
-            {errors > 0 ? <Text color={C.warn}>{`${errors} failed`}</Text> : null}
-          </Text>
+          {w >= 56 ? null : said}
           {isTerminal ? (
             <Box overflow="hidden">
               <Text wrap="truncate">
@@ -1202,15 +1218,8 @@ export const register: Register = (on, options) => {
               </Text>
             </Box>
           ) : (
-            <Box justifyContent="space-between" alignItems="flex-end" height={PULSE_HEIGHT}>
-              {list.map(b => (
-                <Box
-                  width={`${Math.floor(90 / list.length)}%`}
-                  height={b.calls === 0 ? 0.15 : (b.level / 8) * PULSE_HEIGHT}
-                  backgroundColor={hue(b)}
-                />
-              ))}
-            </Box>
+            // A surface without a picture element (the terminal's table has none) says the sentence in words.
+            'Svg' in els ? <els.Svg source={blocksSvg(list, ink)} alt={alt} /> : <Text color={C.dim}>{alt}</Text>
           )}
           {isTerminal ? null : (
             <Box justifyContent="space-between">
