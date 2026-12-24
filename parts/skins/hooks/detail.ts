@@ -78,7 +78,7 @@ export function inputFields(tool: string, input: unknown, cwd: string): Field[] 
     .filter(([key]) => !(isRead && (key === 'offset' || key === 'limit')) && !(isEdit && SHOWN_BY_DIFF.has(key)))
     .map(([key, value]) => ({
       label: LABELS[key] ?? key,
-      value: /path$/.test(key) && typeof value === 'string' ? shortenPath(value, cwd) : valueText(value),
+      value: clean(/path$/.test(key) && typeof value === 'string' ? shortenPath(value, cwd) : valueText(value)),
     }))
 
   return isRead ? [...listed, ...rangeOf(fields)] : listed

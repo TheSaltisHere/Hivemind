@@ -475,8 +475,10 @@ function mathRows(look: Look, tex: string, maxWidth: number, key: string) {
 }
 
 // A table as markdown again, for the clipboard.
-const tableMarkdown = (table: Table): string =>
-  [table.header, table.header.map(() => '---'), ...table.rows].map(cells => `| ${cells.join(' | ')} |`).join('\n')
+export const tableMarkdown = (table: Table): string =>
+  [table.header, table.header.map(() => '---'), ...table.rows]
+    .map(cells => `| ${cells.map(cell => cell.replace(/\|/g, '\\|')).join(' | ')} |`)
+    .join('\n')
 
 // A frame with a label and a control on its top border. They are laid over it from a plain
 // Box around the frame, not from inside it: inside a bordered Box, Windows Terminal drew the
@@ -943,7 +945,7 @@ function meterView(look: Look, meters: readonly Meter[]) {
 
   if (look.svg !== undefined) {
     const Svg = look.svg
-    const builds = meters.map(meter => ({ meter, built: usageSvg([meter], palette, true) }))
+    const builds = meters.map(meter => ({ meter, built: usageSvg(meter, palette) }))
     const entranceMs = Math.max(0, ...builds.map(({ built }) => built.entranceMs))
     const isFirst = look.isFirstDraw === undefined || look.isFirstDraw(`usage:${metersKey(meters)}`, entranceMs)
 

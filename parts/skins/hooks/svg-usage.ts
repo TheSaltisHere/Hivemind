@@ -1,13 +1,12 @@
 import type { UsageSnap } from '../../../types'
 import type { Palette } from './skin'
-import { escape, FONT, measure } from './svg-kit'
+import { altText, escape, FONT, measure } from './svg-kit'
 
 // The band above the prompt: how full the context window is and how much of each plan
 // limit is spent, as rings that fill in when they draw.
 
 const RING_R = 9
 const FILL_MS = 900
-const ITEM_W = 132
 const TEXT_SIZE = 12.5
 const MINUTE_MS = 60_000
 
@@ -74,35 +73,20 @@ export function metersOf(usage: UsageSnap, countdowns: Record<string, string> = 
 export const meterColor = (percent: number, palette: Palette): string =>
   percent >= 95 ? palette.err : percent >= 80 ? palette.warn : palette.user
 
-// `tight` sizes each meter to its ring and words, with no fixed slot, so a row can spread them evenly.
-export function usageSvg(
-  meters: readonly Meter[],
-  palette: Palette,
-  tight = false,
-): { source: string; width: number; height: number; alt: string; entranceMs: number } {
-  // A meter with a countdown is wider than the rest; each starts where the one before ended.
-  const content = (meter: Meter) => RING_R * 2 + 12 + measure(meterText(meter), false, TEXT_SIZE)
-  const widths = meters.map(meter =>
-    tight ? Math.ceil(content(meter) + 6) : Math.max(ITEM_W, Math.ceil(content(meter) + 20)),
-  )
-  const starts = widths.map((_, i) => widths.slice(0, i).reduce((sum, w) => sum + w, 0))
-  const width = widths.reduce((sum, w) => sum + w, 0)
+// One meter as a ring and its words, the card as wide as they need.
+export function usageSvg(meter: Meter, palette: Palette): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+  const width = Math.ceil(RING_R * 2 + 12 + measure(meterText(meter), false, TEXT_SIZE) + 6)
   const height = 30
   const circumference = 2 * Math.PI * RING_R
+  const x = RING_R + 4
+  const filled = (circumference * meter.percent) / 100
+  const color = meterColor(meter.percent, palette)
 
-  const items = meters
-    .map((meter, i) => {
-      const x = (starts[i] ?? 0) + RING_R + 4
-      const filled = (circumference * meter.percent) / 100
-      const color = meterColor(meter.percent, palette)
-
-      return [
-        `<circle cx="${x}" cy="15" r="${RING_R}" fill="none" stroke="${palette.muted}" stroke-opacity=".25" stroke-width="3"/>`,
-        `<circle class="fill" cx="${x}" cy="15" r="${RING_R}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${filled} ${circumference}" transform="rotate(-90 ${x} 15)" style="--len:${filled}"/>`,
-        `<text x="${x + RING_R + 8}" y="19.5" font-size="${TEXT_SIZE}"><tspan style="fill:${palette.fg};font-weight:600">${meter.percent}%</tspan><tspan style="fill:${palette.muted}"> ${escape(meter.label)}${meter.resets === undefined ? '' : ` · ${escape(meter.resets)}`}</tspan></text>`,
-      ].join('')
-    })
-    .join('')
+  const items = [
+    `<circle cx="${x}" cy="15" r="${RING_R}" fill="none" stroke="${palette.muted}" stroke-opacity=".25" stroke-width="3"/>`,
+    `<circle class="fill" cx="${x}" cy="15" r="${RING_R}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${filled} ${circumference}" transform="rotate(-90 ${x} 15)" style="--len:${filled}"/>`,
+    `<text x="${x + RING_R + 8}" y="19.5" font-size="${TEXT_SIZE}"><tspan style="fill:${palette.fg};font-weight:600">${meter.percent}%</tspan><tspan style="fill:${palette.muted}"> ${escape(meter.label)}${meter.resets === undefined ? '' : ` · ${escape(meter.resets)}`}</tspan></text>`,
+  ].join('')
 
   const style = [
     `text{font-family:${FONT}}`,
@@ -115,11 +99,7 @@ export function usageSvg(
     source: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><style>${style}</style>${items}</svg>`,
     width,
     height,
-    alt: meters
-      .map(
-        meter => `${meter.label} ${meter.percent}%${meter.resets === undefined ? '' : `, resets in ${meter.resets}`}`,
-      )
-      .join(', '),
+    alt: altText(`${meter.label} ${meter.percent}%${meter.resets === undefined ? '' : `, resets in ${meter.resets}`}`),
     entranceMs: FILL_MS,
   }
 }
