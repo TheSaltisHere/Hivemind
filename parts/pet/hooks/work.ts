@@ -197,7 +197,7 @@ const COMMANDS: [Sign, Work][] = [
   [command(String.raw`volatility\S*|vol|radare2|r2|ghidra\S*|analyzeHeadless|binwalk|objdump|claude-security`), 'securing'],
   [command(String.raw`godot\S*|unity|Unity|unity-editor|unityhub|UnrealEditor\S*|UE4Editor|RunUAT\S*|love|butler|steamcmd|bevy`), 'playing'],
   [command(String.raw`defold|bob\.jar|gamemaker|igor|pygame\S*|pygbag|renpy|minecraft`), 'playing'],
-  [command(String.raw`arduino|arduino-cli|arduino-ide|pio(?!\s+pkg)|platformio|idf\.py|esptool(?:\.py)?|espflash|probe-rs`), 'wiring'],
+  [command(String.raw`arduino|arduino-cli|arduino-ide|(?:pio|platformio)(?!\s+pkg)|idf\.py|esptool(?:\.py)?|espflash|probe-rs`), 'wiring'],
   [command(String.raw`cargo (?:flash|embed)|openocd|west (?:build|flash|debug|update)|avrdude|dfu-util|st-flash|st-info|stm32\S*`), 'wiring'],
   [command(String.raw`JLinkExe|JLink\S*|nrfjprog|nrfutil|picotool|mpremote|ampy|rshell|circup|tinygo|minicom|picocom|screen /dev/\S+`), 'wiring'],
   [command(String.raw`kicad-cli|ngspice|yosys|nextpnr\S*|iverilog|verilator|vvp|vivado|quartus\S*|ghdl|openFPGALoader|bitbake`), 'wiring'],
@@ -353,8 +353,7 @@ const TOOLS: [RegExp, Work][] = [
   [name('solana|etherscan|ethereum|web3|onchain|alchemy'), 'minting'],
   [name('grafana|datadog|prometheus|newrelic|posthog|amplitude|sentry'), 'evaluating'],
   [name('linear(?!_regression|_algebra)|jira|asana|trello|clickup|shortcut(?=_?story|com)'), 'planning'],
-  [/screenshot|computer-use/i, 'browsing'],
-  [/browser|chrome|playwright|^Web/i, 'browsing'],
+  [/screenshot|computer-use|browser|chrome|playwright|^Web/i, 'browsing'],
   [/deploy/i, 'deploying'],
   [/github|gitlab|pull_request|merge_request|ccd_pr__/i, 'reviewing'],
   // Documents are looked up whoever's they are, and read, not searched for as code.

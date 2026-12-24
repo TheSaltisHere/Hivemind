@@ -3,7 +3,7 @@ import { EXTRAS } from '../../progress/score'
 import { BEHIND, COSTUMES } from './costumes'
 import { extras } from './extras'
 import { signPixels } from './sign'
-import { BLUSH, CLAY, DARK, FLOOR, GRID_H, GRID_W, LEFT, LIGHT, SHADE, WHITE, beat, maker } from './pixels'
+import { BLUSH, CLAY, DARK, FLOOR, GRID_H, GRID_W, LEFT, LIGHT, SHADE, WHITE, beat, clip, maker } from './pixels'
 import type { At, Body, Eyes, Pixel, Pose } from './pixels'
 import { POSES } from './poses'
 import { little } from './props'
@@ -59,7 +59,7 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
     ...front,
     ...(pose === 'limit' && sign !== undefined ? signPixels(at, sign) : []),
     ...friends(helpers, steps ?? tick, at, COSTUMES[dress] === undefined && !isCrowned ? 9 : 17),
-  ].flatMap(cut)
+  ].flatMap(pixel => clip(pixel, GRID_W, GRID_H))
 }
 
 /** A rectangle after so many quarter turns about a point. */
@@ -86,16 +86,6 @@ const fine = (cloth: Pixel[]): Pixel[] =>
         { x, y: y + h - 0.5, w, h: 0.5, color: toned(color, 0.72) },
       ]
   })
-
-/** Keeps a rectangle inside the grid; what lies wholly outside is not drawn. */
-function cut({ x, y, w, h, color }: Pixel): Pixel[] {
-  const left = Math.max(0, x)
-  const top = Math.max(0, y)
-  const right = Math.min(GRID_W, x + w)
-  const bottom = Math.min(GRID_H, y + h)
-
-  return right > left && bottom > top ? [{ x: left, y: top, w: right - left, h: bottom - top, color }] : []
-}
 
 function face(eyes: Eyes, x: number, y: number, at: At): Pixel[] {
   return [8, 22].flatMap(left => {

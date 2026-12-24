@@ -50,9 +50,10 @@ const inRange = (time: number): boolean => time >= FIRST_TIME && time < LAST_TIM
 const UNIT: Readonly<Record<string, number>> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: DAY, w: 7 * DAY, M: 30 * DAY, y: 365 * DAY }
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 // Settings that change how Mermaid labels or highlights the axis, not what it holds.
-const GANTT_SETTINGS = /^(axisFormat|tickInterval|todayMarker|weekday|weekend|inclusiveEndDates|topAxis|displayMode)\b/
+const GANTT_SETTINGS = /^(axisFormat|tickInterval|todayMarker|weekday|weekend|inclusiveEndDates|topAxis|displayMode|click\s+\S+\s+(?:href|call))\b/
 
-type Raw = { id: string; label: string; section: string; flags: Set<string>; start: string; end: string; after: string }
+// `after` is the task written just before this one, by its own object: two tasks may share an id.
+type Raw = { id: string; label: string; section: string; flags: Set<string>; start: string; end: string; after: Raw | undefined }
 
 // `dateFormat` as a reader: the tokens Mermaid's examples use, everything else literal.
 function dateReader(format: string): (text: string) => number | null {
@@ -118,6 +119,14 @@ function dateReader(format: string): (text: string) => number | null {
       }
     }
 
+    // A day the calendar lacks, such as the 30th of February, would roll over into the next month.
+    const day = new Date(0)
+    day.setUTCFullYear(part.year, part.month - 1, part.day)
+
+    if (day.getUTCMonth() !== part.month - 1 || day.getUTCDate() !== part.day) {
+      return null
+    }
+
     const time = Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute, part.second, part.milli)
 
     return Number.isFinite(time) ? time : null
@@ -167,7 +176,7 @@ export function parseGantt(body: readonly string[]): Gantt | null {
         flags,
         start: items.length === 1 ? '' : items.length === 2 ? first : second,
         end: items.length === 1 ? first : items.length === 2 ? second : third,
-        after: raws[raws.length - 1]?.id ?? '',
+        after: raws[raws.length - 1],
       })
     } else {
       return null
@@ -206,25 +215,25 @@ export function parseGantt(body: readonly string[]): Gantt | null {
   }
 
   const byId = new Map(raws.map(raw => [raw.id, raw]))
-  const resolved = new Map<string, { start: number; end: number }>()
-  const open = new Set<string>()
+  const resolved = new Map<Raw, { start: number; end: number }>()
+  const open = new Set<Raw>()
 
   // Tasks may name tasks further down; each resolves once, a cycle reads as null.
   const resolve = (raw: Raw): { start: number; end: number } | null => {
-    const known = resolved.get(raw.id)
+    const known = resolved.get(raw)
 
     if (known !== undefined) {
       return known
     }
 
-    if (open.has(raw.id)) {
+    if (open.has(raw)) {
       return null
     }
 
-    open.add(raw.id)
+    open.add(raw)
     const start = startOf(raw)
     const end = start === null || !inRange(start) ? null : endOf(raw, start)
-    open.delete(raw.id)
+    open.delete(raw)
 
     // A date outside the years above makes ticks that never end, so the task is not drawn; a
     // task longer than a thousand years is not drawn either.
@@ -232,7 +241,7 @@ export function parseGantt(body: readonly string[]): Gantt | null {
       return null
     }
 
-    resolved.set(raw.id, { start, end })
+    resolved.set(raw, { start, end })
 
     return { start, end }
   }
@@ -249,9 +258,7 @@ export function parseGantt(body: readonly string[]): Gantt | null {
 
   const startOf = (raw: Raw): number | null => {
     if (raw.start === '') {
-      const previous = byId.get(raw.after)
-
-      return previous === undefined ? null : resolve(previous)?.end ?? null
+      return raw.after === undefined ? null : resolve(raw.after)?.end ?? null
     }
 
     const after = /^after\s+(.+)$/.exec(raw.start)
@@ -371,10 +378,17 @@ export function parseJourney(body: readonly string[]): Journey | null {
       section = unquote(setting[2] ?? '')
       sections.push(section)
     } else if (step !== null) {
+      const score = Number(step[2])
+
+      // Journey scores run from 0 to 5; a score past either end is not moved to the edge.
+      if (score < 0 || score > 5) {
+        return null
+      }
+
       steps.push({
         label: unquote(step[1] ?? ''),
         section,
-        score: Math.max(0, Math.min(5, Number(step[2]))),
+        score,
         actors: (step[3] ?? '').split(',').map(unquote).filter(actor => actor !== ''),
       })
     } else {

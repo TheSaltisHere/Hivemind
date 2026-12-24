@@ -9,6 +9,7 @@ import { readPast } from './history'
 import {
   DEFAULT_ARCHITECT,
   addCard,
+  agentCount,
   resumeCard,
   DEFAULT_GATE,
   DEFAULT_MAIN,
@@ -663,6 +664,7 @@ export const register: Register = (on, options) => {
       isResumed = known !== undefined && known.status !== 'running'
       return addCard(cards, card)
     })
+    if (isNew) await update($, turn, t => ({ ...normalize(DEFAULT_TURN, t), agents: normalize(DEFAULT_TURN, t).agents + 1 }))
     await update($, loops, l => listOf<Loop>(l).filter(x => x.id !== id))
     if (isNew || isResumed) await say($, shorten(cardTitle(card), 12), isNew ? `spawned · ${card.type}` : 'resumed', 'info', id)
     return started
@@ -673,10 +675,9 @@ export const register: Register = (on, options) => {
     const id = e.agentId
     const now = await $.clock.now()
     if (!id) {
-      const [t, cards, cost] = await Promise.all([getTurn($), getCards($), costNow($)])
+      const [t, cost] = await Promise.all([getTurn($), costNow($)])
       const r = receiptOf(t, {
         durationMs: e.durationMs,
-        agentsSince: cards.filter(c => c.spawnedAt >= t.startedAt).length,
         costNow: cost,
         reason: e.reason,
       })
@@ -737,7 +738,7 @@ export const register: Register = (on, options) => {
     const mode = await read($, windowModeAtom)
     // On a window the mod painted, the panel takes the window's own colours.
     const C = colorsFor(e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
-    const [m, u, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, wt] = await Promise.all([
+    const [m, stored, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, wt] = await Promise.all([
       getMain($),
       getUsage($),
       getArchitect($),
@@ -754,6 +755,8 @@ export const register: Register = (on, options) => {
       getPulse($),
       read($, waiting),
     ])
+    // A limit whose reset has passed is a window that ended: its reading is left out until the next measurement brings one.
+    const u = { ...stored, limits: stored.limits.filter(l => l.resetsAt === null || l.resetsAt === undefined || l.resetsAt > now) }
     const minuteNow = Math.floor(now / 60_000)
     // The box stays while its longest period holds a call: hidden with a shorter one empty, its menu could not be reached.
     const pulseLive = pu.some(b => b.at > minuteNow - LONGEST)
@@ -1328,7 +1331,7 @@ export const register: Register = (on, options) => {
       const header = (
         <Box justifyContent="space-between" width={w}>
           <Text color={C.agent} bold wrap="truncate">
-            {isNarrow ? `AGENTS · ${running.length}/${cards.length}` : `AGENTS · ${running.length} running · ${cards.length} total`}
+            {isNarrow ? `AGENTS · ${running.length}/${agentCount(cards)}` : `AGENTS · ${running.length} running · ${agentCount(cards)} total`}
           </Text>
           <Box flexShrink={0}>
             <Text color={C.faint}>{`1-${Math.min(cards.length, useLanes ? 6 : fit)}${isNarrow ? '' : ' expand'}`}</Text>
@@ -1345,7 +1348,7 @@ export const register: Register = (on, options) => {
         return (
           <Box flexDirection="column" width={w}>
             {header}
-            {cards.length > shown.length ? <Text color={C.faint}>{`+${cards.length - shown.length} earlier`}</Text> : null}
+            {agentCount(cards) > shown.length ? <Text color={C.faint}>{`+${agentCount(cards) - shown.length} earlier`}</Text> : null}
             {shown.map((c, i) => {
               const gm = geo[i]
               const isViewed = viewed === c.id
@@ -1655,8 +1658,8 @@ export const register: Register = (on, options) => {
               {clock(`mini-clock-${c.id}`, c.spawnedAt, c.endedAt, C.dim)}
             </Box>
           ))}
-          {cards.length > live.length ? (
-            <Text color={C.faint} wrap="truncate">{`+${cards.length - live.length} more agents · /hivemind layout compact for all`}</Text>
+          {agentCount(cards) > live.length ? (
+            <Text color={C.faint} wrap="truncate">{`+${agentCount(cards) - live.length} more agents · /hivemind layout compact for all`}</Text>
           ) : null}
           {lp.length > 0 ? (
             <Text color={C.dim} wrap="truncate">{`other loops ${lp.length} · ${lp.filter(l => isLoopActive(l, now)).length} active`}</Text>

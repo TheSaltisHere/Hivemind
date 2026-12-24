@@ -3,7 +3,7 @@
 // that (subgraphs, styling, other diagram kinds) reads as null, and the fence keeps its
 // code-block drawing.
 
-import { frontmatterOf, listOf, numbersOf, plural, statementsOf, unquote } from './mermaid-lex'
+import { EDGE, frontmatterOf, graphStatementsOf, lineOf, listOf, numbersOf, plural, statementsOf, unquote } from './mermaid-lex'
 import { parseGantt, parseJourney, parseKanban, parseTimeline } from './mermaid-plan'
 import type { Gantt, Journey, Kanban, Timeline } from './mermaid-plan'
 import { parseGitGraph, parseMindmap, parseQuadrant, parseRadar, parseSankey } from './mermaid-shape'
@@ -124,10 +124,6 @@ function parseKind(lines: readonly string[]): Chart | null {
 const NODE =
   /^([A-Za-z0-9_]+)\s*(?:\(\((.*?)\)\)|\(\[(.*?)\]\)|\[\[(.*?)\]\]|\{\{(.*?)\}\}|\[(.*?)\]|\((.*?)\)|\{(.*?)\})?/
 
-// An edge: `-->`, `---`, `-.->`, `==>`, with a label as `-->|yes|` or `-- yes -->`.
-const EDGE =
-  /^(?:(-->|---|-\.->|-\.-|==>|===)\s*(?:\|([^|]*)\|)?|(--|-\.|==)\s*([^|>-][^>]*?)\s*(-->|---|\.->|\.-|==>|===))\s*/
-
 // The marks of a box's shape, `[(db)]`, `[/in/]`, `[\out\]`, are not label text. A quoted
 // label keeps what is inside its quotes.
 const SHAPE_MARKS = /^(?:\(([^()]*)\)|[/\\](.*)[/\\])$/
@@ -171,7 +167,7 @@ function parseFlow(head: string, body: readonly string[]): Flow | null {
     }
   }
 
-  for (const statement of statementsOf(body)) {
+  for (const statement of graphStatementsOf(body)) {
     if (/^(subgraph\b|end$|direction\s)/.test(statement)) {
       return null
     }
@@ -204,7 +200,7 @@ function parseFlow(head: string, body: readonly string[]): Flow | null {
         from,
         to: next.node.id,
         label: unquote(edge[2] ?? edge[4] ?? ''),
-        line: arrow.includes('.') ? 'dotted' : arrow.includes('=') ? 'thick' : 'solid',
+        line: lineOf(arrow),
         isArrow: arrow.endsWith('>'),
       })
       read = next
@@ -283,6 +279,8 @@ function parseXy(body: readonly string[]): XyChart | null {
   let labels: string[] = []
   let yLabel = ''
   let range: [number, number] | null = null
+  // `x-axis 2020 --> 2024`: the labels run evenly from the first number to the last.
+  let spread: [number, number] | null = null
   const series: Series[] = []
 
   for (const statement of statementsOf(body)) {
@@ -295,6 +293,7 @@ function parseXy(body: readonly string[]): XyChart | null {
       title = unquote(titled[1] ?? '')
     } else if (xAxis !== null) {
       labels = xAxis[2] === undefined ? [] : listOf(xAxis[2])
+      spread = xAxis[3] === undefined ? null : [Number(xAxis[3]), Number(xAxis[4])]
     } else if (yAxis !== null) {
       yLabel = unquote(yAxis[1] ?? '')
       range = yAxis[2] === undefined ? null : [Number(yAxis[2]), Number(yAxis[3])]
@@ -315,20 +314,45 @@ function parseXy(body: readonly string[]): XyChart | null {
     return null
   }
 
-  const points = Math.max(...series.map(one => one.values.length))
+  // Every label is shown, and each one needs a value to sit under it.
+  const longest = Math.max(...series.map(one => one.values.length))
+  const points = Math.max(labels.length, longest)
+
+  if (points > MAX_POINTS || (labels.length > 0 && labels.length < longest)) {
+    return null
+  }
+
   const all = series.flatMap(one => one.values)
+
+  if (range !== null && all.some(value => value < range[0] || value > range[1])) {
+    return null
+  }
+
+  // Bars hang from zero, so a chart of only negative values still reaches zero.
   const low = Math.min(0, ...all)
-  const high = Math.max(...all)
+  const high = Math.max(0, ...all)
   const [min, max] = range ?? [low, high === low ? low + 1 : low + Math.ceil((high - low) / niceStep(high - low)) * niceStep(high - low)]
 
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
     return null
   }
 
+  // A label on each point: the spread's numbers, else the names given, else 1, 2, 3.
+  const label = (i: number): string => {
+    if (spread === null) {
+      return labels[i] ?? String(i + 1)
+    }
+
+    const [first, last] = spread
+    const at = points === 1 ? first : first + ((last - first) * i) / (points - 1)
+
+    return String(Number(at.toFixed(2)))
+  }
+
   return {
     kind: 'xy',
     title,
-    labels: Array.from({ length: points }, (_, i) => labels[i] ?? String(i + 1)),
+    labels: Array.from({ length: points }, (_, i) => label(i)),
     yLabel,
     min,
     max,
@@ -400,8 +424,13 @@ export function chartHeading(chart: Chart): { kind: string; count: string } {
 
 // A number as a chart labels it: whole where it is, else to two places, with thousands
 // grouped.
+// Small fractions keep three significant digits, so 0.0149 does not read as 0.01.
 export const formatValue = (value: number): string =>
-  value.toLocaleString('en-US', { maximumFractionDigits: Number.isInteger(value) ? 0 : 2 })
+  Number.isInteger(value)
+    ? value.toLocaleString('en-US', { maximumFractionDigits: 0 })
+    : Math.abs(value) < 1
+      ? value.toLocaleString('en-US', { maximumSignificantDigits: 3 })
+      : value.toLocaleString('en-US', { maximumFractionDigits: 2 })
 
 // A share as a percent, one decimal under 10% and none where it would read `9.0%`.
 export const formatPercent = (share: number): string => `${Number((share * 100).toFixed(share < 0.1 ? 1 : 0))}%`
