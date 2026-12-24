@@ -114,7 +114,7 @@ export type Main = {
   steps: number
   isRunning: boolean
   /** The main loop's last answered request: time to its first piece of response. Null until one is
-   *  measured, absent in older state; a `tokPerS` kept by 0.5.0 and earlier is ignored. */
+   *  measured, absent in older state; a `tokPerS` from older state is ignored. */
   speed?: { ttftMs: number } | null
 }
 

@@ -100,10 +100,10 @@ const turn = atom({ plugin: 'hivemind', key: 'turn' } as const, DEFAULT_TURN)
 const receipt = atom({ plugin: 'hivemind', key: 'receipt' } as const, null)
 const view = atom({ plugin: 'hivemind', key: 'view' } as const, DEFAULT_VIEW)
 const roster = atom({ plugin: 'hivemind', key: 'roster' } as const, DEFAULT_ROSTER)
-/** Whether the dashboard was closed, by the person or by command: then a button offers it again. */
 const LOOK_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
 const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+/** Whether the dashboard was closed, by the person or by command: then a button offers it again. */
 const deckClosed = atom({ plugin: 'hivemind', key: 'deckClosed' } as const, false)
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 const pulse = atom({ plugin: 'hivemind', key: 'pulse' } as const, [])
@@ -780,8 +780,7 @@ export const register: Register = (on, options) => {
 
   // After a surface module faults on a surface, this load draws it there as plain text; the other
   // module, and other surfaces, keep theirs. Keyed by faultKey: `desktop:rail.tsx`. `ui.fault` came in
-  // Claude Code 2.1.289, and an older engine refuses to load a module that hooks it: the floor the README
-  // states and CI's oldest leg tests.
+  // Claude Code 2.1.289, and an older engine refuses to load a module that hooks it.
   const faulted = new Set<string>()
   on('ui.fault', async ($, e, next) => {
     const key = faultKey(e.surface, e.module)
@@ -1360,21 +1359,11 @@ export const register: Register = (on, options) => {
           <Text bold wrap="truncate">
             {isNarrow ? `agents · ${running.length}/${cards.length}` : `agents · ${running.length} running · ${cards.length} total`}
           </Text>
-          {cards.length > 0 ? (
-            <Box flexShrink={0}>
-              <Text color={C.faint}>{`1-${Math.min(cards.length, useLanes ? 6 : fit)}${isNarrow ? '' : ' expand'}`}</Text>
-            </Box>
-          ) : null}
+          <Box flexShrink={0}>
+            <Text color={C.faint}>{`1-${Math.min(cards.length, useLanes ? 6 : fit)}${isNarrow ? '' : ' expand'}`}</Text>
+          </Box>
         </Box>
       )
-      if (cards.length === 0) {
-        return (
-          <Box flexDirection="column" width={w}>
-            {header}
-            <Text color={C.faint}>no subagents yet</Text>
-          </Box>
-        )
-      }
       if (useLanes) {
         const shown = cards.slice(-6)
         // A lane is its glyph, a label, the bar and a clock: below 34 columns the label narrows, below
@@ -1488,7 +1477,6 @@ export const register: Register = (on, options) => {
 
     // ---- other loops (workflow agents, forks): ids that match no card
     const loopsPanel = (w: number) => {
-      if (lp.length === 0) return null
       const active = lp.filter(l => isLoopActive(l, now)).length
       const dots = lp.slice(-Math.max(4, marksIn(w - 38, isTerminal)))
       const isNarrow = w < 40
