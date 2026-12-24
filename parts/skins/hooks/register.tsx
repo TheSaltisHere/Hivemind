@@ -684,7 +684,7 @@ async function calmly($: EngineInterface, work: () => Promise<unknown>): Promise
 export const register: Register = on => {
   // Adds `$.skins` for other mods. A call is the `skins.markdown` event, which the hook
   // below answers with this session's `$`; the method itself is the chain's floor.
-  on('engine.create', async ($, e, next) => {
+  on('engine.create', async (_$, e, next) => {
     const built = await next(e)
 
     return { ...built, skins: { markdown: async () => undefined } }

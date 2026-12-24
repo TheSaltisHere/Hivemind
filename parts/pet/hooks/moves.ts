@@ -1,7 +1,7 @@
 // How the pet gets about on the message box: each kind of work has its own way of going along it.
 import type { Beneath } from 'claude-code'
 
-import type { PetProps, Work } from '../../../types'
+import type { PetProps } from '../../../types'
 import { BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD, beat, maker, pick } from './pixels'
 import type { Body, Pixel, Pose } from './pixels'
 import { bow, broom, rope } from './props'
@@ -119,7 +119,7 @@ const confetti = (x: number, frame: number) => Array.from(
 )
 
 /** Each way at a frame. `end` is the far right of it, `from` where it began; 0 is as far left as it may go. */
-const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: number) => Moment> = {
+export const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: number) => Moment> = {
   /** Types its way along, leaves the code behind it, then runs back for the next line. */
   typing: (frame, end, from) => {
     const start = from < 40 ? end : from
@@ -637,6 +637,3 @@ function inside({ x, y, w, h, color }: Pixel, width: number): Pixel[] {
 
 /** Whether a point of the stage, counted up from the box, is on the pet. */
 export const isOnPet = (going: Going, x: number, y: number) => x > going.x - 3 && x < going.x + PET_W + 3 && y > going.y - 3 && y < going.y + 28
-
-/** Every kind of work that has a way of its own. */
-export const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal'].includes(way)) as Work[]

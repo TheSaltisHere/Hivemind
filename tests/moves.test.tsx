@@ -1,8 +1,11 @@
-import { MOVING, STAGE_H, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
+import { STAGE_H, WAYS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from '../parts/pet/hooks/moves'
 import type { Going } from '../parts/pet/hooks/moves'
 import type { Pose } from '../parts/pet/hooks/pixels'
-import type { PetProps } from '../types'
+import type { PetProps, Work } from '../types'
 import { expect, test } from 'claude-code/testing'
+
+// Every kind of work that has a way of its own.
+const MOVING = Object.keys(WAYS).filter(way => !['long', 'goal'].includes(way)) as Work[]
 
 const WIDTH = 380
 const HOME = WIDTH - 42
