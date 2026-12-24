@@ -323,3 +323,24 @@ test('an old pulse kept from before is not drawn as new', { options: { panels: A
 test('a cost over a hundred dollars keeps its cents', () => {
   expect(fmtUsd(271.7130460600004)).toBe('$271.71')
 })
+
+test('a turn that starts shows the cost as it is now, with no measure in between', { options: { panels: ALL } }, async ($, on) => {
+  on('turn.start', () => ({ turnId: 't1' }) as never)
+  const cost = { usd: 4.8 as number | null }
+  await started($, on, {}, FIVE, cost)
+  cost.usd = 6.1
+  await $.turn.start({ text: 'again', turnId: 't1' } as never)
+  expect(await drawn($, 66, 'desktop')).toContain('$6.10')
+})
+
+test('a clear writes none of the kept values, which would save them as zeros with the old conversation; a reset by command does', { options: { panels: ALL } }, async ($, on) => {
+  const { writes } = await started($, on, {})
+  writes.length = 0
+  await $.session.end({ reason: 'clear' } as never)
+  expect(writes.filter(w => KEPT.includes(w.key))).toEqual([])
+
+  await $.command.run({ command: 'hivemind', args: 'reset' } as never)
+  const kept = writes.filter(w => KEPT.includes(w.key))
+  expect([...new Set(kept.map(w => w.key))].sort()).toEqual([...KEPT].sort())
+  for (const w of kept) expect([w.key, w.lasts]).toEqual([w.key, 'transcript'])
+})
