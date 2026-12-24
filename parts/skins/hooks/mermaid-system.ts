@@ -1,4 +1,4 @@
-import { statementsOf, unquote } from './mermaid-lex'
+import { EDGE, graphStatementsOf, lineOf, statementsOf, unquote } from './mermaid-lex'
 
 // The kinds of Mermaid that draw how a system is put together: block diagrams on the
 // author's own grid, architecture diagrams placed by the sides their edges name, and C4,
@@ -99,10 +99,6 @@ const BLOCK_SHAPES: readonly (readonly [BoxShape | 'arrow', RegExp])[] = (
 
 const ARROWS: Readonly<Record<string, BoxShape>> = { right: 'arrow-right', left: 'arrow-left', up: 'arrow-up', down: 'arrow-down', x: 'arrow-x', y: 'arrow-y' }
 
-// The edges flowcharts know, the label either between pipes or between the dashes.
-const BLOCK_EDGE =
-  /^(?:(-->|---|-\.->|-\.-|==>|===)\s*(?:\|([^|]*)\|)?|(--|-\.|==)\s*("[^"]*"|[^|>\-\s"][^>]*?)\s*(-->|---|\.->|\.-|==>|===))\s*/
-
 type BlockNode = { id: string; label: string | null; shape: BoxShape; span: number; rest: string }
 
 function readBlockNode(text: string): BlockNode | null {
@@ -154,8 +150,6 @@ const SHAPE_TONE: Readonly<Record<BoxShape, number>> = {
   'arrow-y': 5,
 }
 
-const lineOf = (op: string): Link['line'] => (op.includes('.') ? 'dotted' : op.includes('=') ? 'thick' : 'solid')
-
 export function parseBlock(body: readonly string[]): Block | null {
   const root: FramePart = { type: 'frame', id: '', label: '', tone: 0, span: 1, columns: 'row', parts: [] }
   const stack: FramePart[] = [root]
@@ -182,9 +176,9 @@ export function parseBlock(body: readonly string[]): Block | null {
     }
   }
 
-  for (const statement of statementsOf(body)) {
+  for (const statement of graphStatementsOf(body)) {
     const top = stack[stack.length - 1] as FramePart
-    const columns = /^columns\s+(\d+|auto)$/.exec(statement)
+    const columns =/^columns\s+(\d+|auto)$/.exec(statement)
     const open = /^block(?::(\w+))?(?::(\d+))?$/.exec(statement)
 
     if (columns !== null) {
@@ -242,7 +236,7 @@ export function parseBlock(body: readonly string[]): Block | null {
       rest = node.rest.trim()
 
       // `a --> b --> c`: each edge reads the next block along.
-      for (let from = node.id, edge = BLOCK_EDGE.exec(rest); edge !== null; edge = BLOCK_EDGE.exec(rest)) {
+      for (let from = node.id, edge = EDGE.exec(rest); edge !== null; edge = EDGE.exec(rest)) {
         const target = readBlockNode(rest.slice(edge[0].length))
         const op = edge[1] ?? edge[5] ?? ''
 
@@ -258,7 +252,8 @@ export function parseBlock(body: readonly string[]): Block | null {
     }
   }
 
-  if (boxes === 0 || boxes > MAX_BOXES || links.some(link => !ids.has(link.from) || !ids.has(link.to))) {
+  // A block has no arrow of its own to draw, so an arrow from a box to itself reads as null.
+  if (boxes === 0 || boxes > MAX_BOXES || links.some(link => !ids.has(link.from) || !ids.has(link.to) || link.from === link.to)) {
     return null
   }
 
