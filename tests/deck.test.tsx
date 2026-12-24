@@ -37,6 +37,13 @@ test('secrets in a command or a line are masked, keeping the name', () => {
     ["curl -H 'Cookie: a=\"b c\"; d=e' https://x", "curl -H 'Cookie: •••' https://x"],
     ['Cookie: a="b"; c=d', 'Cookie: •••'],
     ['"Set-Cookie: a=b" x', '"Set-Cookie: •••" x'],
+    ["mysql -p'a'\\''b' db", 'mysql -p••• db'],
+    ['sshpass -p "a"b h', 'sshpass -p ••• h'],
+    ['docker login -p "a\\"b c" h', 'docker login -p ••• h'],
+    ['curl -u "me:my secret" https://x', 'curl -u "me:•••" https://x'],
+    ['curl -u me:"my secret" https://x', 'curl -u me:••• https://x'],
+    [`curl -H 'Cookie: s='"abc123" https://x`, `curl -H 'Cookie: •••' https://x`],
+    ['curl -H "Cookie: t="dark"; sid=abc123" https://x', 'curl -H "Cookie: •••" https://x'],
     ['Set-Cookie: id=xyz; Path=/', 'Set-Cookie: •••'],
   ]
   for (const [input, masked] of cases) expect([input, redact(input)]).toEqual([input, masked])
