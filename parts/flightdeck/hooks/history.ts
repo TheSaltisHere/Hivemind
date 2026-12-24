@@ -22,7 +22,9 @@ export type Past = {
 export function noteLine(past: Past, line: string, isMain: boolean): void {
   const at = Date.parse(/"timestamp":"([^"]+)"/.exec(line)?.[1] ?? '')
   if (!Number.isFinite(at) || at > past.until) return
-  const request = isMain && !line.includes('"isSidechain":true') ? /"requestId":"([^"]+)"/.exec(line)?.[1] : undefined
+  // Only an assistant line carries its request, and a tool's input may hold a `requestId` of its own before it: the last one is the line's.
+  const isAssistant = isMain && !line.includes('"isSidechain":true') && line.includes('"type":"assistant"')
+  const request = isAssistant ? [...line.matchAll(/"requestId":"([^"]+)"/g)].at(-1)?.[1] : undefined
   if (request !== undefined) past.requests.add(request)
   if (!line.includes('"type":"tool_result"')) return
   const isError = line.includes('"is_error":true')
