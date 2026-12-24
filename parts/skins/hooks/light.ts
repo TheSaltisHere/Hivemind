@@ -30,18 +30,23 @@ export function isDarkText(hex: string): boolean {
 export const deepen = (hex: string, amount: number): string =>
   toHex(channels(hex).map(value => value * (1 - amount)))
 
+// The colour of each kind of row, each passed through `deep`.
+const rowColours = (palette: Palette, deep: (hex: string) => string) => ({
+  read: deep(palette.read),
+  write: deep(palette.write),
+  run: deep(palette.run),
+  search: deep(palette.search),
+  web: deep(palette.web),
+  mcp: deep(palette.mcp),
+  other: deep(palette.other),
+  user: deep(palette.user),
+})
+
 export function toLight(palette: Palette): Palette {
   const deep = (hex: string) => deepen(hex, 0.45)
 
   return {
-    read: deep(palette.read),
-    write: deep(palette.write),
-    run: deep(palette.run),
-    search: deep(palette.search),
-    web: deep(palette.web),
-    mcp: deep(palette.mcp),
-    other: deep(palette.other),
-    user: deep(palette.user),
+    ...rowColours(palette, deep),
     fg: '#1f1f1f',
     muted: '#6b6b6b',
     surface: '#ededed',
@@ -103,14 +108,7 @@ export function onPaper(palette: Palette): Palette {
   const deep = (value: string) => (/^#[0-9a-f]{6}$/i.test(value) ? readOnPaper(value) : value)
 
   return {
-    read: deep(palette.read),
-    write: deep(palette.write),
-    run: deep(palette.run),
-    search: deep(palette.search),
-    web: deep(palette.web),
-    mcp: deep(palette.mcp),
-    other: deep(palette.other),
-    user: deep(palette.user),
+    ...rowColours(palette, deep),
     fg: deep(palette.fg),
     muted: deep(palette.muted),
     surface: PAPER.surface,
