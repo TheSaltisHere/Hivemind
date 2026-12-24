@@ -24,8 +24,9 @@ Free, for the Claude desktop app. Tested on Mac.
 - **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net,
   drives a truck for deploys, sweeps up when code is linted, and ties two ropes together in a merge conflict. There are
   45 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
-  When a turn ends while you're in another window, it holds up a flag until you're back: green for finished, red for
-  trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in a row.
+  It shows a question bubble while Claude waits for your approval or answer. When a turn ends while you're in another
+  window, it holds up a flag until you're back: green for finished, red for trouble. The red one also goes up when the
+  same kind of run, such as the tests, fails 3 times in a row.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
 
 ![Twelve of the pet's scenes](docs/pet.svg)
