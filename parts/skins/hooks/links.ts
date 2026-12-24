@@ -1,5 +1,5 @@
 import type { Touch } from '../../../types'
-import { shortenPath } from './format'
+import { shortenPath, slashed } from './format'
 
 // Links and touched files: which terminals draw OSC 8 hyperlinks, which URLs the engine's
 // `Link` takes, and how a path in a reply or a tool row finds the file this turn changed.
@@ -66,8 +66,6 @@ export function safeHref(text: string): string | null {
 
   return (url.protocol === 'https:' || isLocal) && href.length <= 2048 && /^[\x21-\x7e]+$/.test(href) && !href.includes('@') ? href : null
 }
-
-const slashed = (path: string): string => path.replace(/\\/g, '/')
 
 // What this turn did to the file a path names, if anything. The path may be absolute or
 // relative to the session's folder and may carry `:line`.

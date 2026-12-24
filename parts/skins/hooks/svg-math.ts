@@ -517,7 +517,7 @@ export function mathSvg(
   palette: Palette,
   width: number,
   hasControl = false,
-): { source: string; width: number; height: number; alt: string; entranceMs: number } {
+): { source: string; alt: string; entranceMs: number } {
   const node = parseTex(tex)
   const colors: Colors = { fg: palette.fg, op: palette.user, word: palette.muted }
   const formula = layout(node, { s: SIZE, display: true, script: false }, colors)
@@ -540,5 +540,5 @@ export function mathSvg(
 
   const source = svgCard(cardW, height, palette, '', header + body)
 
-  return { source, width: cardW, height, alt: altText(`math:\n${linear(node)}`), entranceMs: riseEnd(source) }
+  return { source, alt: altText(`math:\n${linear(node)}`), entranceMs: riseEnd(source) }
 }

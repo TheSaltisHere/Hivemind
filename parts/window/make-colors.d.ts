@@ -30,6 +30,3 @@ export function makeColors(definition: {
   contrast?: 'more'
   only?: 'light' | 'dark'
 }): { theme: ThemeColors; problems: string[] }
-
-/** What's wrong with a theme from anywhere, as plain lines. */
-export function checkColors(colors: unknown): string[]

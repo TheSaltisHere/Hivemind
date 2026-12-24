@@ -38,9 +38,9 @@ export function toolLabel(tool: string): string {
   return `${server}:${name.join('__')}`
 }
 
-type Fields = Readonly<Record<string, unknown>>
+export type Fields = Readonly<Record<string, unknown>>
 
-const fieldsOf = (input: unknown): Fields =>
+export const fieldsOf = (input: unknown): Fields =>
   typeof input === 'object' && input !== null ? (input as Fields) : {}
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')

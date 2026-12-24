@@ -10,11 +10,11 @@ import github from '../parts/skins/hooks/themes/github'
 // The made skins and the usage band keep their state across sessions and turns.
 const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
 
-function computer(on: On) {
+function computer(on: On, where = { cwd: '/work' }) {
   const clock = mock.clock(on, { now: 10_000 })
   const store = new Map<string, unknown>()
   let asked = 0
-  on('session.cwd', () => ({ value: '/work' }))
+  on('session.cwd', () => ({ value: where.cwd }))
   on('session.start', () => ({ cwd: '/work' }))
   on('env.get', () => ({ value: undefined }))
   on('config.list', () => ({ value: [] }) as never)
@@ -105,4 +105,32 @@ test('a made skin keeps its base’s light colours, and only the painted ones ch
 
   expect({ ...light, user: undefined }).toEqual({ ...github.light, user: undefined })
   expect(light.user).toBe(toLight({ ...github.palette, user: '#123456' }).user)
+})
+
+test('a pinned folder keeps its prefs when the session moves into a worktree', async ($, on) => {
+  const where = { cwd: '/work' }
+  const { clock, store } = computer(on, where)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  await $.command.run({ command: 'skin', args: 'pin' } as never)
+  where.cwd = '/work/tree'
+  await $.command.run({ command: 'skin', args: 'band off' } as never)
+  expect(Object.keys(store.get('folders') as object)).toEqual(['/work'])
+
+  await $.command.run({ command: 'skin', args: 'unpin' } as never)
+  expect(Object.keys(store.get('folders') as object)).toEqual([])
+})
+
+test('reading the design tool saves nothing, so another session\u2019s prefs stay', async ($, on) => {
+  const { clock, store } = computer(on)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  const saved = { ...DEFAULT_PREFS, countdown: true }
+  store.set('prefs', saved)
+  await $.tool.call({ tool: 'mcp__hivemind__design', action: 'show' } as never)
+  expect(store.get('prefs')).toBe(saved)
 })

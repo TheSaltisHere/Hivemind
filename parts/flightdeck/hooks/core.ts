@@ -227,7 +227,6 @@ export const colorsFor = (palette: Palette, mode: 'light' | 'dark' | null): Colo
 
 // ---------------------------------------------------------------- formatting
 
-/** `claude-opus-5-5` → `Opus 5.5`; anything else is shown as given. */
 /**
  * A model id as people say it, from any provider's spelling: `claude-opus-5-5[1m]` → `Opus 5.5 1M`,
  * `us.anthropic.claude-sonnet-4-5-20250929-v1:0` → `Sonnet 4.5`, `claude-3-5-haiku-20241022` →
@@ -666,17 +665,8 @@ export const cardsFit = (width: number, maxCards: number) => Math.max(1, Math.mi
 export const logRows = (bodyRows: number, used: number) => Math.max(4, Math.min(8, bodyRows - used - 3))
 
 /** Legend items that fit on one row of `width` cells, in order; the rest are dropped. */
-export const fitLegend = <T extends { label: string }>(items: T[], width: number) => {
-  const out: T[] = []
-  let used = 0
-  for (const it of items) {
-    const w = it.label.length + 4
-    if (used + w > width) break
-    out.push(it)
-    used += w
-  }
-  return out
-}
+export const fitLegend = <T extends { label: string }>(items: T[], width: number) =>
+  items.slice(0, piecesThatFit(items.map(it => ({ width: it.label.length + 4 })), width, 0))
 
 /** The cells a string takes in a terminal: one per character. */
 export const cellWidth = (s: string) => [...s].length

@@ -18,6 +18,9 @@ export const OUTPUT_FOLD = 'fold-output'
 // Lines a stream may have before the drawing folds it, at the terminal card's 8 + 4.
 const FOLDS_PAST = 13
 
+// The head and tail a stream keeps when it is folded: the terminal card's 8 + 4.
+export const SHELL_FOLD = { head: 8, tail: 4 }
+
 export function shellRows(look: Look, command: string, result: ShellResult, isErrored: boolean, at: { stdout: Fold; stderr: Fold }) {
   const { Box, Button, Text } = look.ui
   const { palette } = look.skin

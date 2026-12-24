@@ -116,7 +116,7 @@ const runsTests = either(
 )
 
 const TESTS = either(
-  command(String.raw`${RUN} (?:test|e2e)\S*|(?:cargo|go|swift|dotnet|mix|make|gradle|gradlew|mvn|claude plugin|rails|deno|bun|artisan|forge|deepeval) test`),
+  command(String.raw`${RUN} (?:test|e2e)\S*|(?:npm|pnpm|yarn) t|cargo t|(?:cargo|go|swift|dotnet|mix|make|gradle|gradlew|mvn|claude plugin|rails|deno|bun|artisan|forge|deepeval) test`),
   command(String.raw`(?:cargo )?nextest|(?:mvn|gradle|gradlew|mvnw)(?: -\S+)* (?:test|verify|check)|mvnw test|php artisan test|node (?:-\S+ )*--test`),
   command(String.raw`python (?:\S*/)?manage\.py test|jest|vitest|py\.?test|unittest|tox|nox|mocha|ava|rspec|phpunit|pest|playwright test`),
   command(String.raw`cypress run|ctest|newman run|schemathesis|hurl|behave|cucumber`),
@@ -131,12 +131,22 @@ const TESTS = either(
 )
 const LOADS = command(String.raw`k6|locust|artillery|gatling|jmeter|siege|h2load|oha|bombardier|autocannon`)
 const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list[\w-]*|fixtures|markers|setup-plan)|-h|-V)(?=\s|$)/
+// Quoted text, such as a commit message, is what the command says, not a flag of it: it is emptied before the flags are read.
+const unquoted = (text: string): string =>
+  text.replace(/\\.|"(?:\\.|[^"\\])*"|'[^']*'|\$\([^()]*\)/g, part => (part.startsWith('\\') ? part : '""'))
 // `-n` is a dry run for a push, though for a commit it is --no-verify and a real commit.
-const isPush: Sign = text => /^git push\b/.test(text) && !PRETENDS.test(text) && !/\s-[a-zA-Z]*n[a-zA-Z]*(?=\s|$)/.test(text)
-const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(text)
+const isPush: Sign = text => {
+  const bare = unquoted(text)
+
+  return /^git push\b/.test(bare) && !PRETENDS.test(bare) && !/\s-[a-zA-Z]*n[a-zA-Z]*(?=\s|$)/.test(bare)
+}
+const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(unquoted(text))
 // A merge that is only queued for later (`--auto`) has not merged anything yet.
-const isMerge: Sign = text =>
-  /^(?:gh pr|glab mr) merge\b/.test(text) && !PRETENDS.test(text) && !/\s--(?:auto|disable-auto)\b/.test(text)
+const isMerge: Sign = text => {
+  const bare = unquoted(text)
+
+  return /^(?:gh pr|glab mr) merge\b/.test(bare) && !PRETENDS.test(bare) && !/\s--(?:auto|disable-auto)\b/.test(bare)
+}
 const NO_MERGE = /not mergeable|already merged|merge queue|^GraphQL:|HTTP [45]\d\d|^X /m
 // Set-up and dry runs: they run no test, whatever the words say.
 const SET_UP = /^(?:tap|karma|jasmine|codecept|stryker|wdio|mutmut|vitest|tox) (?:init|config|report|results|show|install|help|stop|list)(?=\s|$)/

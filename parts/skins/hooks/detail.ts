@@ -1,8 +1,10 @@
 import { shortenPath } from './format'
-import { SHELLS, shellResultOf } from './shell'
+import { keepsOwnRow, SHELLS, shellResultOf } from './shell'
 import type { ShellResult } from './shell'
 import { hunksOf } from './svg-diff'
 import type { DiffInput } from './svg-diff'
+import { fieldsOf } from './tools'
+import type { Fields } from './tools'
 
 // What a tool row shows when it is opened: the call's input in full, then its result in
 // the form the call's kind reads best in. Anything this cannot read is `stock`, which the
@@ -28,12 +30,8 @@ export const MAX_BLOCK = 9000
 export const isOpen = (disclosure: string, isErrored: boolean): boolean =>
   disclosure === 'open' || (disclosure !== 'closed' && isErrored)
 
-type Fields = Readonly<Record<string, unknown>>
-
 // Tab and newline are the only control characters a drawn string may hold.
 export const clean = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/\u001b\[[0-9;?]*[A-Za-z]|[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
-
-const fieldsOf = (value: unknown): Fields => (typeof value === 'object' && value !== null ? (value as Fields) : {})
 
 // Text the edit's diff already shows, which would only repeat it above.
 const SHOWN_BY_DIFF = new Set(['old_string', 'new_string', 'content', 'edits'])
@@ -185,7 +183,7 @@ export function bodyOf(tool: string, output: unknown, isErrored: boolean, isRunn
     const result = shellResultOf(output, isErrored)
 
     // A command sent to the background, or one whose output is an image, is stock.
-    return result === null || fieldsOf(output).backgroundTaskId !== undefined || fieldsOf(output).isImage === true
+    return result === null || keepsOwnRow(output)
       ? { kind: 'stock' }
       : { kind: 'shell', result }
   }

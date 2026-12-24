@@ -51,10 +51,8 @@ const MAX_WORD = 24
 
 const builtIn = (name: string): Skin | undefined => SKINS.find(skin => skin.name === name)
 
-export const skinNames = (custom: Customs): string[] => [
-  ...SKINS.map(skin => skin.name),
-  ...Object.keys(custom).filter(name => builtIn(name) === undefined),
-]
+// Built-in names are never made skins: buildCustom refuses them, so no stored skin has one.
+export const skinNames = (custom: Customs): string[] => [...SKINS.map(skin => skin.name), ...Object.keys(custom)]
 
 // A made skin is its base with the slots and words it changed laid over it.
 export function resolveSkin(name: string, custom: Customs): Skin | undefined {
