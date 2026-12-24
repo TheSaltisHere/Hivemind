@@ -245,7 +245,7 @@ test('standing still it wears nothing: only its own colors', () => {
 
 test('every scene keeps the pet in it, stays inside its corner and is light to draw', () => {
   const poses = Object.keys(POSES)
-  expect(poses).toHaveLength(55)
+  expect(poses).toHaveLength(56)
 
   for (const pose of poses) {
     for (let tick = 0; tick < 110; tick += 1) {

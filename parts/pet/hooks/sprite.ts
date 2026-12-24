@@ -1,5 +1,7 @@
 // Puts the pet together from its scene, face and costume, as plain rectangles on a small pixel grid.
 import { BEHIND, COSTUMES } from './costumes'
+import { extras } from './extras'
+import { signPixels } from './sign'
 import { BLUSH, CLAY, DARK, FLOOR, GRID_H, GRID_W, LEFT, LIGHT, SHADE, WHITE, beat, maker } from './pixels'
 import type { At, Body, Eyes, Pixel, Pose } from './pixels'
 import { POSES } from './poses'
@@ -7,10 +9,19 @@ import { little } from './props'
 
 /** `body` and `dress` put another posture and costume in place of the pose's own, for when the pet is on the move. */
 // `steps` is the little ones' own ticks, which go on when the pet's own stand still.
-type Look = { pose: Pose; tick: number; helpers: number; gaze: number; body?: Body | undefined; dress?: Pose | undefined; steps?: number | undefined }
+// `level` is what the pet has earned, and `sign` the two lines of the limit sign it holds up in the limit pose.
+type Look = {
+  pose: Pose; tick: number; helpers: number; gaze: number; body?: Body | undefined; dress?: Pose | undefined; steps?: number | undefined
+  level?: number | undefined; sign?: [string, string] | undefined
+}
+
+// The poses the earned things are worn in: the ones with no costume of their own.
+const WEARS: ReadonlySet<Pose> = new Set<Pose>([
+  'idle', 'thinking', 'planning', 'searching', 'reading', 'asleep', 'delegating', 'wave', 'finished', 'stuck', 'limit', 'commit',
+])
 
 /** What to draw at a tick, counted from when the pose began. */
-export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose, steps }: Look): Pixel[] {
+export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose, steps, level, sign }: Look): Pixel[] {
   const own = POSES[pose](tick, maker(LEFT, FLOOR))
   // With a book it walks as it reads; any other posture replaces the scene's.
   const body = posture === undefined ? own : dress === 'reading' ? { ...own, ...posture } : posture
@@ -19,6 +30,8 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
   const isBlinking = tick % 36 >= 34
   const eyes = body.eyes ?? (isBlinking ? 'shut' : 'open')
   const [gazeX, gazeY] = body.gaze ?? [gaze, 0]
+  const isWorn = level !== undefined && COSTUMES[dress] === undefined && WEARS.has(dress)
+  const isCrowned = isWorn && (level ?? 0) >= 7
 
   const figure = [
     ...(BEHIND[dress]?.(at, tick, arms) ?? []),
@@ -33,13 +46,15 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
     at(23, 9.5, 3, 1.5, BLUSH),
     ...face(eyes, gazeX, gazeY, at),
     ...fine(COSTUMES[dress]?.(at, tick, arms) ?? []),
+    ...(level !== undefined && isWorn ? extras(at, level) : []),
   ]
 
   return [
     ...behind,
     ...(body.isAway === true ? [] : figure.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
     ...front,
-    ...friends(helpers, steps ?? tick, at, COSTUMES[dress] === undefined ? 9 : 17),
+    ...(pose === 'limit' && sign !== undefined ? signPixels(at, sign) : []),
+    ...friends(helpers, steps ?? tick, at, COSTUMES[dress] === undefined && !isCrowned ? 9 : 17),
   ].flatMap(cut)
 }
 

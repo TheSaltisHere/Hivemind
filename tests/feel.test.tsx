@@ -54,15 +54,15 @@ test('a scene stays up long enough to see, then the newest one follows', async (
   await ui.unmount()
 })
 
-test('there are forty-five scenes, and idle it takes only the four breaks', () => {
+test('there are forty-six scenes, and idle it takes only the four breaks', () => {
   const OTHER = ['idle', 'asleep', 'hop', 'love', 'backflip', 'magic', 'wave', 'dance', 'dizzy', 'grumpy']
   const scenes = Object.keys(POSES).filter(pose => !OTHER.includes(pose))
-  expect(scenes).toHaveLength(45)
+  expect(scenes).toHaveLength(46)
   expect([...BREAKS].sort()).toEqual(['coffee', 'football', 'guitar', 'nightowl'])
   // Every other scene is a work scene or one that shows only when there is one: a question, a result or an alarm.
-  const rare = ['asking', 'cheering', 'commit', 'deleting', 'finished', 'merged', 'packing', 'refused', 'rocket', 'stuck', 'trophy', 'untangling', 'worried']
+  const rare = ['asking', 'cheering', 'commit', 'deleting', 'finished', 'merged', 'limit', 'packing', 'refused', 'rocket', 'stuck', 'trophy', 'untangling', 'worried']
   expect(rare.every(pose => scenes.includes(pose) && !(BREAKS as string[]).includes(pose))).toBe(true)
-  expect(scenes.filter(pose => !(BREAKS as string[]).includes(pose))).toHaveLength(41)
+  expect(scenes.filter(pose => !(BREAKS as string[]).includes(pose))).toHaveLength(42)
   expect(new Set(BREAKS).size).toBe(BREAKS.length)
 })
 
