@@ -1,5 +1,7 @@
+import { highlight, roleColors } from './highlight'
+import type { Token } from './highlight'
 import type { Palette } from './skin'
-import { CONTROL_SLOT, escape, HEADER_MID, fitText, MONO, riseDelay, staggerEnd, staggerStep, svgCard, tint } from './svg-kit'
+import { altText, CONTROL_SLOT, escape, HEADER_MID, fitText, MONO, riseDelay, staggerEnd, staggerStep, svgCard, tint } from './svg-kit'
 
 // A fenced code block as a card: the language and line count in a header, line numbers
 // in a gutter, and light highlighting of comments, strings, numbers and keywords.
@@ -9,53 +11,8 @@ const LINE_H = 20
 const CODE = 12.5
 const MAX_LINES = 80
 
-const KEYWORDS = new Set([
-  'const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'switch', 'case', 'break',
-  'continue', 'import', 'from', 'export', 'default', 'class', 'new', 'async', 'await', 'try', 'catch',
-  'throw', 'type', 'interface', 'extends', 'implements', 'def', 'fn', 'pub', 'struct', 'impl', 'enum',
-  'match', 'use', 'mod', 'true', 'false', 'null', 'undefined', 'None', 'True', 'False', 'self', 'this',
-  'in', 'of', 'as', 'with', 'lambda', 'yield', 'static', 'public', 'private', 'protected', 'void',
-])
-
-// Languages whose line comments start with `#`.
-const HASH_COMMENTS = new Set(['py', 'python', 'sh', 'bash', 'zsh', 'shell', 'yaml', 'yml', 'toml', 'ps1', 'powershell', 'rb', 'ruby', 'r'])
-
-export type Token = { text: string; role: 'plain' | 'comment' | 'string' | 'number' | 'keyword' }
-
-export function tokenize(line: string, lang: string): Token[] {
-  const comment = HASH_COMMENTS.has(lang) ? '#.*$' : '\\/\\/.*$|--\\s.*$'
-  const pattern = new RegExp(`(${comment})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\`[^\`]*\`)|(\\b\\d[\\d_.]*\\b)|([A-Za-z_][\\w]*)`, 'g')
-  const tokens: Token[] = []
-  let last = 0
-
-  for (const match of line.matchAll(pattern)) {
-    const at = match.index ?? 0
-    const plain = line.slice(last, at)
-
-    if (plain !== '') {
-      tokens.push({ text: plain, role: 'plain' })
-    }
-
-    const [text = ''] = match
-    const role =
-      match[1] !== undefined
-        ? 'comment'
-        : match[2] !== undefined
-          ? 'string'
-          : match[3] !== undefined
-            ? 'number'
-            : KEYWORDS.has(text)
-              ? 'keyword'
-              : 'plain'
-    tokens.push({ text, role })
-    last = at + text.length
-  }
-
-  return line.slice(last) === '' ? tokens : [...tokens, { text: line.slice(last), role: 'plain' }]
-}
-
 // Cuts a token list to `max` characters, ending in an ellipsis when it lost text.
-function cutTokens(tokens: Token[], max: number): Token[] {
+function cutTokens(tokens: readonly Token[], max: number): Token[] {
   let room = max
   const kept: Token[] = []
 
@@ -93,17 +50,16 @@ export function codeSvg(
   const step = staggerStep(lines.length, 12)
   const gutter = String(all.length).length * 8 + 24
   const maxChars = Math.floor((width - gutter - 24) / (CODE * 0.6))
-  const color: Readonly<Record<Token['role'], string>> = {
-    plain: palette.fg,
-    comment: palette.muted,
-    string: palette.read,
-    number: palette.warn,
-    keyword: palette.user,
-  }
+  // Only the lines drawn are highlighted, and each only up to the one character past what
+  // fits, so the ellipsis still shows. A string or comment that opens past that cut may
+  // colour the lines after it wrongly; that is the price of a long line.
+  const shown = lines.map(line => Array.from(line).slice(0, Math.max(0, maxChars + 1)).join(''))
+  const tokens = highlight(shown.join('\n'), lang)
+  const color = roleColors(palette)
 
-  const rows = lines.map((line, i) => {
+  const rows = lines.map((_, i) => {
     const top = HEADER_H + 8 + i * LINE_H
-    const spans = cutTokens(tokenize(line, lang), maxChars)
+    const spans = cutTokens(tokens[i] ?? [], maxChars)
       .map(
         token =>
           `<tspan style="fill:${color[token.role]}${token.role === 'keyword' ? ';font-weight:600' : ''}${token.role === 'comment' ? ';font-style:italic' : ''}">${escape(token.text)}</tspan>`,
@@ -130,7 +86,8 @@ export function codeSvg(
     source: svgCard(width, height, palette, '', header + rows.join('') + footer),
     width,
     height,
-    alt: `${lang || 'code'}:\n${fitText(code, 4000, true, CODE)}`,
+    // The alt keeps about 500 characters, so only the start of the code is measured.
+    alt: altText(`${lang || 'code'}:\n${fitText(code.slice(0, 4000), 4000, true, CODE)}`),
     entranceMs: staggerEnd(lines.length, step, 60),
   }
 }

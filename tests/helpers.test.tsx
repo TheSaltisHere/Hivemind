@@ -1,11 +1,9 @@
 import { PITCH, crewPixels, settled } from '../parts/pet/hooks/crew'
 import type { Crew, Mate, Room } from '../parts/pet/hooks/crew'
-import { STAGE_H } from '../parts/pet/hooks/moves'
 import { GREEN } from '../parts/pet/hooks/pixels'
 import type { Work } from '../types'
 import { expect, test } from 'claude-code/testing'
 
-const FLOOR = STAGE_H
 const HOME = 380 - 42 // the pet's corner, as the crew tests have it
 const seat = (n: number) => HOME - 28 - n * PITCH
 const mate = (id: string, n: number, work: Work, phase: Mate['phase'] = 'at', since = 0): Mate => ({
@@ -135,7 +133,7 @@ test('settled: seats hold through a short wobble, give way after 1.5 s, come bac
   expect(settled(undefined, 3, 4).seats).toBe(3)
 })
 
-test('with the window unfocused and nothing at work, the pet itself rests; its little ones go on', async ($, on) => {
+test('with the window unfocused and an agent at work, the pet directs it; its little ones go on', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
   const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
@@ -143,11 +141,14 @@ test('with the window unfocused and nothing at work, the pet itself rests; its l
   await ui.setWindowFocused(false)
   await ui.advance(1000)
 
+  // The pet does not rest while it directs the agent, so its own boxes keep changing.
   const own = await boxesFrom(ui, 43)
+  let moved = false
   for (let i = 0; i < 40; i += 1) {
     await ui.advance(1000)
-    expect(await boxesFrom(ui, 43)).toEqual(own)
+    moved ||= JSON.stringify(await boxesFrom(ui, 43)) !== JSON.stringify(own)
   }
+  expect(moved).toBe(true)
 
   const seats: string[] = []
   for (let i = 0; i < 20; i += 1) {
@@ -177,6 +178,8 @@ test('a finished main turn wakes the pet while unfocused; after that it rests ag
   }
   expect(moved).toBe(true)
 
+  // The agent is still at work, so the pet directs it until the agent is done; then it rests again.
+  await $.turn.complete({ reason: 'answer', text: '', turnId: 't1', agentId: 'a1' } as never)
   await ui.advance(10000)
   const rest = await boxesFrom(ui, 43)
   await ui.advance(1000)
@@ -192,13 +195,13 @@ test('a little one that has its check or its puff shows no +N', () => {
   const withMore = (crew: Crew): Crew => ({ ...crew, more: 2 })
 
   const good = four('good')
-  expect(JSON.stringify(crewPixels(withMore(good), 0, false, FLOOR))).toEqual(JSON.stringify(crewPixels(good, 0, false, FLOOR)))
+  expect(JSON.stringify(crewPixels(withMore(good), 0, false))).toEqual(JSON.stringify(crewPixels(good, 0, false)))
 
   const bad = four('bad')
-  expect(JSON.stringify(crewPixels(withMore(bad), 0, false, FLOOR))).toEqual(JSON.stringify(crewPixels(bad, 0, false, FLOOR)))
+  expect(JSON.stringify(crewPixels(withMore(bad), 0, false))).toEqual(JSON.stringify(crewPixels(bad, 0, false)))
 
   const at = four('at')
-  expect(JSON.stringify(crewPixels(withMore(at), 0, false, FLOOR)) === JSON.stringify(crewPixels(at, 0, false, FLOOR))).toBe(false)
+  expect(JSON.stringify(crewPixels(withMore(at), 0, false)) === JSON.stringify(crewPixels(at, 0, false))).toBe(false)
 })
 
 test('on a narrow window, with nothing at work, its two little ones go on while the pet rests', async ($, on) => {
@@ -218,4 +221,50 @@ test('on a narrow window, with nothing at work, its two little ones go on while 
   }
   expect(new Set(frames).size >= 2).toBe(true)
   await ui.unmount()
+})
+
+const NARROW_80 = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 40, view: {},
+  isWorking: false } } as never
+
+// A stage too narrow for seats: no little one is left to keep the timer going, so the pet alone must move on.
+test('a narrow stage, unfocused: when the agent ends the pet moves on from directing, then the timer stops', async ($, on) => {
+  on('turn.start', () => ({ turnId: 't' }) as never)
+  on('turn.complete', () => ({ text: '' }) as never)
+  await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
+  const ui = (await $.ui.mount(NARROW_80)) as unknown as Ui
+  await ui.advance(2000)
+  await ui.setWindowFocused(false)
+  await ui.advance(1000)
+
+  const stage = async () => JSON.stringify(await (ui as Shown).findAll({ type: 'Box', in: 'pet' }))
+  await $.turn.complete({ reason: 'answer', text: '', turnId: 't1', agentId: 'a1' } as never)
+  // Right after the end it still shows the agent's act; a tick later it has moved on to idle.
+  const directing = await stage()
+  await ui.advance(250)
+  expect(await stage()).not.toEqual(directing)
+
+  // At rest, unfocused, the timer has stopped: the drawing stands still.
+  await ui.advance(3000)
+  const still = await stage()
+  await ui.advance(1000)
+  expect(await stage()).toEqual(still)
+  await ui.unmount()
+})
+
+// A new or resumed session starts with no agents: one whose end was never heard must not keep the pet directing.
+test('a cleared or resumed session drops its agents, so the pet stops directing them', async ($, on) => {
+  on('turn.start', () => ({ turnId: 't' }) as never)
+  on('session.end', () => ({ sessionId: 's' }) as never)
+  for (const reason of ['clear', 'resume'] as const) {
+    await $.turn.start({ text: 'a', turnId: `t-${reason}`, agentId: `a-${reason}` } as never)
+    const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
+    await ui.advance(2000)
+    await $.session.end({ reason } as never)
+    await ui.advance(12000)
+
+    const rest = await boxesFrom(ui, 43)
+    await ui.advance(1000)
+    expect([reason, await boxesFrom(ui, 43)]).toEqual([reason, rest])
+    await ui.unmount()
+  }
 })

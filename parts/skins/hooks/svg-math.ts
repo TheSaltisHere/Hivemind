@@ -1,6 +1,6 @@
 import { gapsOf, linear, parseTex, type Accent, type GridAlign, type MathNode, type Sym } from './math'
 import type { Palette } from './skin'
-import { CONTROL_SLOT, escape, HEADER_MID, riseEnd, svgCard } from './svg-kit'
+import { altText, CONTROL_SLOT, escape, HEADER_MID, riseEnd, svgCard } from './svg-kit'
 
 // A display formula as a card, laid out the way TeX lays out boxes: each part a width,
 // a height above the baseline and a depth below it, set side by side, stacked and
@@ -540,5 +540,5 @@ export function mathSvg(
 
   const source = svgCard(cardW, height, palette, '', header + body)
 
-  return { source, width: cardW, height, alt: `math:\n${linear(node)}`, entranceMs: riseEnd(source) }
+  return { source, width: cardW, height, alt: altText(`math:\n${linear(node)}`), entranceMs: riseEnd(source) }
 }

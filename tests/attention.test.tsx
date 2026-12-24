@@ -289,3 +289,27 @@ test('nothing calls ui.notify, however many failures', async ($, on) => {
   expect(calls).toBe(0)
   await ui.unmount()
 })
+
+test('a run the person stopped is no failure: a pass after one failure and one stopped run is no comeback', async ($, on) => {
+  on('clock.now', () => ({ value: 1 }) as never)
+  on('ui.log', () => ({ value: undefined }) as never)
+  const runs = [cut(CUT), FAIL, PASS]
+  on('tool.call', () => runs.shift() as never)
+
+  for (let i = 0; i < 3; i += 1) {
+    await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+  }
+  expect(JSON.stringify(await $.ui.render(beside(false)))).toContain('"isComeback":false')
+})
+
+test('two failed runs and a pass are a comeback, whatever stopped run came before them', async ($, on) => {
+  on('clock.now', () => ({ value: 1 }) as never)
+  on('ui.log', () => ({ value: undefined }) as never)
+  const runs = [cut(CUT), FAIL, FAIL, PASS]
+  on('tool.call', () => runs.shift() as never)
+
+  for (let i = 0; i < 4; i += 1) {
+    await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+  }
+  expect(JSON.stringify(await $.ui.render(beside(false)))).toContain('"isComeback":true')
+})

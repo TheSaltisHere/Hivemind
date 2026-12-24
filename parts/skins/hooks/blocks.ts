@@ -2,6 +2,8 @@
 // itself (GitHub alerts, task lists, headings, plain paragraphs with their numbers, paths
 // and versions picked out) and what stays Claude Code's own markdown.
 
+import { fenceEnd, plainText } from './markdown'
+
 export type AlertType = 'note' | 'tip' | 'important' | 'warning' | 'caution'
 
 export type Task = { done: boolean; depth: number; text: string }
@@ -193,7 +195,7 @@ export function splitBlocks(text: string, options: BlockOptions): Block[] {
     // A fence, closed or still streaming, is Claude Code's to draw.
     if (FENCE.test(line)) {
       flush()
-      const close = lines.findIndex((other, j) => j > i && FENCE.test(other) && other.trim().replace(/[`~]/g, '') === '')
+      const close = fenceEnd(lines, i)
       const end = close === -1 ? lines.length - 1 : close
       markdown(lines.slice(i, end + 1).join('\n'))
       i = end
@@ -238,7 +240,7 @@ export function splitBlocks(text: string, options: BlockOptions): Block[] {
 
     if (heading !== null) {
       flush()
-      blocks.push({ kind: 'heading', level: heading[1]?.length ?? 1, text: (heading[2] ?? '').replace(/\*\*|__|`/g, '') })
+      blocks.push({ kind: 'heading', level: heading[1]?.length ?? 1, text: plainText(heading[2] ?? '') })
       continue
     }
 

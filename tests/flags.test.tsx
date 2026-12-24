@@ -132,6 +132,33 @@ test('a click on a flag: a trick, then the flag', () => {
   expect(run(clicked, after, 30, true).pose).toBe('finished')
 })
 
+const AGENT = { id: 'a2', work: 'reading', count: 1, isOver: false } as PetProps['helpers'][number]
+const ENDED_AGENT = { ...AGENT, end: 'good' } as PetProps['helpers'][number]
+
+test('away, a good end with an agent still at work: no green flag, the pet directs it', () => {
+  const ended = done(true, { helpers: [AGENT] })
+  const seen = poses(step(READING, ended, false, true), ended, 200, true)
+  expect(seen.some(pose => pose === 'finished')).toBe(false)
+  expect(seen[seen.length - 1]).toBe('delegating')
+})
+
+test('away, a good end with every agent done: the green flag, as before', () => {
+  const ended = done(true, { helpers: [ENDED_AGENT] })
+  expect(run(step(READING, ended, false, true), ended, 30, true).pose).toBe('finished')
+})
+
+test('away, a bad end with an agent still at work: the red flag still goes up', () => {
+  const ended = done(false, { helpers: [AGENT] })
+  expect(run(step(READING, ended, false, true), ended, 60, true).pose).toBe('stuck')
+})
+
+test('a green flag that is up when an agent starts is moot: the pet directs the agent', () => {
+  const up = run(run(step(READING, done(true), false, true), done(true), 30, true), done(true), 1, true)
+  expect(up.pose).toBe('finished')
+  const directing = props({ ended: { count: 1, isGood: true }, helpers: [AGENT] })
+  expect(step(up, directing).pose).toBe('delegating')
+})
+
 test('a raised flag that has waited no longer keeps the timer on', () => {
   const idle = props()
   const shown = (pose: Pose, tick: number) => ({ ...START, pose, tick }) as never
@@ -156,7 +183,7 @@ const untilColor = async (ui: Ui, color: string, within: number) => {
 test('unfocused with nothing at work: the green flag goes up after a turn and then stands still; in focus it goes', async ($, on) => {
   on('turn.start', () => ({ turnId: 't' }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
-  await $.turn.start({ text: 'a', turnId: 't1', agentId: 'a1' } as never)
+  await $.turn.start({ text: 'a', turnId: 't1' } as never)
   const ui = (await $.ui.mount(IDLE_80)) as unknown as Ui
   await ui.advance(2000)
   await ui.setWindowFocused(false)

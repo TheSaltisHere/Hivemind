@@ -1,7 +1,7 @@
 import type { Align, Table } from './markdown'
 import { wrapLines } from './markdown'
 import type { Palette } from './skin'
-import { CONTROL_SLOT, escape, HEADER_MID, measure as measureAt, MONO, riseDelay, staggerEnd, staggerStep, svgCard } from './svg-kit'
+import { altText, CONTROL_SLOT, escape, HEADER_MID, measure as measureAt, MONO, riseDelay, staggerEnd, staggerStep, svgCard } from './svg-kit'
 
 // A table as an animated vector card in the skin's colours, with no background of its
 // own so the page shows through, for the surfaces that draw `Svg` (the desktop app).
@@ -61,10 +61,10 @@ const measureHead = (text: string): number => measureAt(text, false, HEAD_SIZE) 
 
 const isMonoKind = (kind: CellKind): boolean => kind !== 'text'
 
-// The cell's text as lines that fit its column, every line kept unless `maxLines` caps it:
-// the card is an image, so a line cut with `…` could not be read anywhere.
-export const wrapCell = (text: string, width: number, isMono: boolean, maxLines = Infinity): string[] =>
-  wrapLines(text, width, maxLines, line => measure(line, isMono))
+// The cell's text as lines that fit its column, every line kept: the card is an image, so a
+// line cut with `…` could not be read anywhere.
+export const wrapCell = (text: string, width: number, isMono: boolean): string[] =>
+  wrapLines(text, width, Infinity, line => measure(line, isMono))
 
 const longestWord = (text: string, widthOf: (text: string) => number): number =>
   Math.max(0, ...text.split(/\s+/).filter(Boolean).map(widthOf))
@@ -242,7 +242,7 @@ export function tableSvg(table: Table, palette: Palette, width: number, hasContr
     source: svgCard(cardWidth, height, palette, style, body),
     width: cardWidth,
     height,
-    alt: [table.header.join(' | '), ...table.rows.map(row => row.join(' | '))].join('\n'),
+    alt: altText([table.header.join(' | '), ...table.rows.map(row => row.join(' | '))].join('\n')),
     entranceMs: Math.max(staggerEnd(table.rows.length, step, ROW_START_MS, ROW_RISE_MS), RULE_DELAY_MS + RULE_MS),
   }
 }

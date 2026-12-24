@@ -2,6 +2,7 @@
 import type { Helper, Work } from '../../../types'
 import { BLUE, BRICK, CLAY, DARK, EDGE, GOLD, GREEN, GREY, RED, STEEL, WHITE, WOOD, beat, maker, pick } from './pixels'
 import type { Pixel } from './pixels'
+import { STAGE_H } from './moves'
 import { little } from './props'
 
 export type Mate = {
@@ -191,17 +192,17 @@ function advance(was: Mate, helper: Helper | undefined, setting: Setting): Mate 
 }
 
 /** The stage's pixels for the little ones, y counted down from the stage's top. `floor` is where they stand. */
-export function crewPixels(crew: Crew, tick: number, isStill: boolean, floor: number): Pixel[] {
-  const pixels = crew.mates.flatMap(mate => pixelsOf(mate, tick, isStill, floor))
+export function crewPixels(crew: Crew, tick: number, isStill: boolean): Pixel[] {
+  const pixels = crew.mates.flatMap(mate => pixelsOf(mate, tick, isStill, STAGE_H))
   const top = crew.mates.reduce<Mate | undefined>((most, mate) => (most === undefined || mate.seat > most.seat ? mate : most), undefined)
 
   // A check or a puff stands where the count would go, so the count waits until it has passed.
   if (crew.more > 0 && top !== undefined && top.phase !== 'good' && top.phase !== 'bad') {
     const isTalking = top.phase === 'at' && TALKING.has(top.work)
-    pixels.push(...written(`+${Math.min(9, crew.more)}`, maker(top.x, floor - 9 - (isTalking ? 11 : 9))))
+    pixels.push(...written(`+${Math.min(9, crew.more)}`, maker(top.x, STAGE_H - 9 - (isTalking ? 11 : 9))))
   }
 
-  return pixels.flatMap(pixel => onStage(pixel, floor))
+  return pixels
 }
 
 /** Where a part of a little one moves to: its body raised or moved aside; the props stay where the act puts them. */
@@ -231,16 +232,6 @@ function pixelsOf(mate: Mate, tick: number, isStill: boolean, floor: number): Pi
   const shut = [2.6, 6.4].flatMap(x => [body(x - 0.2, 1.8, 1.4, 2.4, CLAY), body(x - 0.5, 3, 2, 0.7, DARK)])
 
   return [...little(body), ...shut, put(9, -3 - (isStill ? 0 : mate.tick * 0.4), 1.6, 1.6, GREY)]
-}
-
-/** What is on the stage: nothing above its top, left of its left side, or below the floor; nothing empty. */
-function onStage({ x, y, w, h, color }: Pixel, floor: number): Pixel[] {
-  const left = Math.max(0, x)
-  const top = Math.max(0, y)
-  const right = x + w
-  const bottom = Math.min(floor, y + h)
-
-  return right - left > 0.01 && bottom - top > 0.01 ? [{ x: left, y: top, w: right - left, h: bottom - top, color }] : []
 }
 
 type Put = (x: number, y: number, w: number, h: number, color?: string) => Pixel

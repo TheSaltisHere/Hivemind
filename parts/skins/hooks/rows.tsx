@@ -2,16 +2,12 @@ import type { ElementTable, RenderSurface } from 'claude-code'
 
 import type { Prefs, Touch, TurnStats } from '../../../types'
 import { formatDuration, formatMs } from './format'
-import { columnWidths, hardBreaks, isShell, tableArt, widthOf, wrapLines } from './markdown'
+import { columnWidths, hardBreaks, isShell, tableArt, wrapLines } from './markdown'
 import { diffFenceTag, diffRows, fenceDiff, newOnly } from './diff-fence'
 import { FOLD_CODE, FOLD_ROWS, foldButton, shownCount } from './fold'
 import type { Segment, Table } from './markdown'
 import { splitBlocks } from './blocks'
-import { artRows, chartRows } from './chart-rows'
-import { chartArt } from './chart-art'
-import { chartHeading, parseMermaid } from './mermaid'
-import { mermaidArt } from './mermaid-art'
-import type { Art } from './mermaid-art'
+import { parseMermaid } from './mermaid'
 import type { Chart } from './mermaid'
 import { blockRows } from './prose'
 import { MAX_MARKDOWN } from './reply'
@@ -83,6 +79,9 @@ const KIND_LABEL: Readonly<Record<Kind, string>> = {
 }
 
 const CELL_PAD = 1
+
+// The most a drawing's source may run to.
+const MAX_SVG_SOURCE = 131072
 
 // The worst thing that happened to any of the calls, else how far along they are.
 function status({ skin, icons }: Look, calls: readonly Call[]) {
@@ -422,13 +421,12 @@ function cardWithCopy(look: Look, Svg: SvgElement, built: { source: string; alt:
 }
 
 // Copy takes the markdown; `as text` under the card takes the table as drawn.
-function tableCard(look: Look, table: Table, Svg: SvgElement, columns: number, key: string) {
+function tableCard(look: Look, built: ReturnType<typeof tableSvg>, table: Table, Svg: SvgElement, key: string) {
   const { Box } = look.ui
-  const card = tableSvg(table, look.skin.palette, cardWidth(columns), look.copy !== undefined)
 
   return (
     <Box flexDirection="column">
-      {cardWithCopy(look, Svg, card, key, tableMarkdown(table))}
+      {cardWithCopy(look, Svg, built, key, tableMarkdown(table))}
       {copyRow(look, `${key}-art`, tableArt(table), 'Copy as text')}
     </Box>
   )
@@ -448,10 +446,8 @@ function tableControls(look: Look, key: string, table: Table) {
   )
 }
 
-function mathCard(look: Look, tex: string, Svg: SvgElement, columns: number, key: string) {
-  const card = mathSvg(tex, look.skin.palette, cardWidth(columns), look.copy !== undefined)
-
-  return cardWithCopy(look, Svg, card, key, tex.trim())
+function mathCard(look: Look, built: ReturnType<typeof mathSvg>, tex: string, Svg: SvgElement, key: string) {
+  return cardWithCopy(look, Svg, built, key, tex.trim())
 }
 
 // A formula in cells: stacked fractions, radicals and tall brackets, one Text per row.
@@ -475,8 +471,10 @@ function mathRows(look: Look, tex: string, maxWidth: number, key: string) {
 }
 
 // A table as markdown again, for the clipboard.
-const tableMarkdown = (table: Table): string =>
-  [table.header, table.header.map(() => '---'), ...table.rows].map(cells => `| ${cells.join(' | ')} |`).join('\n')
+export const tableMarkdown = (table: Table): string =>
+  [table.header, table.header.map(() => '---'), ...table.rows]
+    .map(cells => `| ${cells.map(cell => cell.replace(/\|/g, '\\|')).join(' | ')} |`)
+    .join('\n')
 
 // A frame with a label and a control on its top border. They are laid over it from a plain
 // Box around the frame, not from inside it: inside a bordered Box, Windows Terminal drew the
@@ -533,8 +531,13 @@ export function copyRow(look: Look, key: string, text: string, label = 'Copy') {
   )
 }
 
-// One block of a reply, `maxWidth` columns wide.
-function segmentRow(look: Look, segment: Segment, i: number, maxWidth: number, Svg?: SvgElement) {
+// A table's drawing, as built by the row layout.
+type Drawn = ReturnType<typeof tableSvg>
+
+// One block of a reply, `maxWidth` columns wide. `svg` is the block's vector element, or
+// none where it keeps its text (`vectorOf`); `built` is its table drawing at `maxWidth`, if the
+// layout already made it.
+function segmentRow(look: Look, segment: Segment, i: number, maxWidth: number, svg?: SvgElement, built?: Drawn) {
   const { Box, Markdown } = look.ui
 
   if (segment.kind === 'text') {
@@ -548,46 +551,34 @@ function segmentRow(look: Look, segment: Segment, i: number, maxWidth: number, S
   }
 
   if (segment.kind === 'math') {
-    return Svg === undefined ? mathRows(look, segment.tex, maxWidth, `copy-${i}`) : mathCard(look, segment.tex, Svg, maxWidth, `copy-${i}`)
-  }
+    if (svg === undefined) {
+      return mathRows(look, segment.tex, maxWidth, `copy-${i}`)
+    }
 
-  // A shell fence on the desktop stays the app's own block, which has Run and Copy.
-  if (segment.kind === 'code' && Svg !== undefined && isShell(segment)) {
-    return <Markdown text={segment.raw} />
+    // Past the size cap the app would drop the whole reply, so the formula shows its source.
+    const drawn = mathDrawing(look, segment.tex, maxWidth)
+
+    return drawn === null ? <Markdown text={segment.raw} /> : mathCard(look, drawn, segment.tex, svg, `copy-${i}`)
   }
 
   if (segment.kind === 'code') {
+    // A shell fence on the desktop stays the app's own block, which has Run and Copy.
+    if (svg !== undefined && isShell(segment)) {
+      return <Markdown text={segment.raw} />
+    }
+
     // A ```diff fence with changes in it is a diff, not code; ```diff-fsharp names its language.
     const tag = diffFenceTag(segment.lang)
     const diff = tag === null ? null : fenceDiff(segment.code)
 
     if (diff !== null) {
-      return diffFence(look, diff, segment.code, maxWidth, i, Svg, tag?.lang)
+      return diffFence(look, diff, segment.code, maxWidth, i, svg, tag?.lang)
     }
 
-    const { chart, art } = drawingOf(look, segment, maxWidth, Svg)
+    const chart = chartOf(look, segment)
 
-    if (art !== null) {
-      return (
-        <Box flexDirection="column">
-          {artRows(look, art, chart === null ? '' : chartHeading(chart).count)}
-          {copyRow(look, `copy-${i}`, segment.code)}
-        </Box>
-      )
-    }
-
-    if (chart !== null && Svg !== undefined) {
-      return chartCard(look, chart, segment.code, Svg, maxWidth, `copy-${i}`)
-    }
-
-    // A terminal too narrow for a drawing falls back to rows, or to the code.
-    if (chart !== null && (chart.kind === 'flow' || chart.kind === 'xy' || chart.kind === 'pie')) {
-      return (
-        <Box flexDirection="column">
-          {chartRows(look, chart, maxWidth)}
-          {copyRow(look, `copy-${i}`, segment.code)}
-        </Box>
-      )
+    if (chart !== null && svg !== undefined) {
+      return chartCard(look, chart, segment.code, svg, maxWidth, `copy-${i}`)
     }
 
     // The terminal highlights the languages it knows in the skin's colours.
@@ -595,46 +586,77 @@ function segmentRow(look: Look, segment: Segment, i: number, maxWidth: number, S
       return codeRows(look, segment.lang, segment.code, copyButton(look, `copy-${i}`, segment.code), `fold-${i}`)
     }
 
-    return Svg === undefined ? (
+    return svg === undefined ? (
       <Box flexDirection="column">
         <Markdown text={segment.raw} />
         {copyRow(look, `copy-${i}`, segment.code)}
       </Box>
     ) : (
-      codeCard(look, segment.lang, segment.code, Svg, maxWidth, `copy-${i}`, `fold-${i}`)
+      codeCard(look, segment.lang, segment.code, svg, maxWidth, `copy-${i}`, `fold-${i}`)
     )
   }
 
-  return Svg === undefined ? (
-    tableRows(look, segment, maxWidth, tableControls(look, `copy-${i}`, segment), `fold-${i}`)
-  ) : (
-    tableCard(look, segment, Svg, maxWidth, `copy-${i}`)
-  )
+  const drawn = svg === undefined ? null : (built ?? tableDrawing(look, segment, maxWidth))
+
+  return svg === undefined || drawn === null
+    ? tableRows(look, segment, maxWidth, tableControls(look, `copy-${i}`, segment), `fold-${i}`)
+    : tableCard(look, drawn, segment, svg, `copy-${i}`)
 }
 
-// A Mermaid fence's chart, and on the terminal its drawing in cells: the kinds we parse in
-// our own drawings, flowcharts, xy charts and the kinds we do not parse in the vendored one.
-// Kept per segment for the draw that made it: laying a reply out measures a diagram
-// before drawing it.
-const drawings = new WeakMap<Segment, Map<string, { chart: Chart | null; art: Art | null }>>()
+// A Mermaid fence the parser reads, parsed once per segment: a reply is laid out, then drawn.
+const parsed = new WeakMap<Segment, Chart | null>()
 
-function drawingOf(look: Look, segment: Segment & { kind: 'code' }, maxWidth: number, Svg?: SvgElement) {
-  const key = `${maxWidth}|${Svg === undefined}|${look.prefs.charts}|${look.prefs.icons}`
-  const kept = drawings.get(segment)?.get(key)
-
-  if (kept !== undefined) {
-    return kept
+function chartOf(look: Look, segment: Segment): Chart | null {
+  if (segment.kind !== 'code' || segment.lang !== 'mermaid' || !look.prefs.charts) {
+    return null
   }
 
-  const chart = segment.lang === 'mermaid' && look.prefs.charts ? parseMermaid(segment.code) : null
-  const ascii = look.prefs.icons === 'ascii'
-  const ours = Svg === undefined && chart !== null ? chartArt(chart, maxWidth, ascii) : null
-  const vendored = Svg === undefined && segment.lang === 'mermaid' && look.prefs.charts && (chart === null || chart.kind === 'flow' || chart.kind === 'xy')
-  const drawing = { chart, art: ours ?? (vendored ? mermaidArt(segment.code, maxWidth, ascii) : null) }
+  if (!parsed.has(segment)) {
+    parsed.set(segment, parseMermaid(segment.code))
+  }
 
-  drawings.set(segment, (drawings.get(segment) ?? new Map()).set(key, drawing))
+  return parsed.get(segment) ?? null
+}
 
-  return drawing
+// The vector element a block draws with, or none where it keeps its text. Charts and formulas
+// draw wherever the surface has one; tables and code only with tables on. A table's drawing
+// comes with it, so the row does not build it again.
+function vectorOf(look: Look, segment: Segment, maxWidth: number, Svg?: SvgElement): { svg: SvgElement; built?: Drawn } | undefined {
+  if (Svg === undefined || segment.kind === 'text') {
+    return undefined
+  }
+
+  if (segment.kind === 'math' || chartOf(look, segment) !== null) {
+    return { svg: Svg }
+  }
+
+  if (look.prefs.tables !== 'on') {
+    return undefined
+  }
+
+  if (segment.kind !== 'table') {
+    return { svg: Svg }
+  }
+
+  const built = tableDrawing(look, segment, maxWidth)
+
+  return built === null ? undefined : { svg: Svg, built }
+}
+
+// A table's drawing, or null past the cap: such a block keeps its text.
+function tableDrawing(look: Look, table: Table, maxWidth: number) {
+  return withinCap(tableSvg(table, look.skin.palette, cardWidth(maxWidth), look.copy !== undefined))
+}
+
+// A formula's drawing, or null past the cap.
+function mathDrawing(look: Look, tex: string, maxWidth: number) {
+  return withinCap(mathSvg(tex, look.skin.palette, cardWidth(maxWidth), look.copy !== undefined))
+}
+
+// The drawing if the app can take it, else null: past the cap the app drops the whole reply
+// to its own drawing.
+function withinCap<T extends { source: string }>(drawing: T): T | null {
+  return drawing.source.length > MAX_SVG_SOURCE ? null : drawing
 }
 
 // A diff fence: the diff card on the desktop, numbered rows on the terminal, with Copy for
@@ -672,50 +694,39 @@ const BESIDE_GAP = 2
 // The narrowest a card may be drawn beside another on the desktop, in columns.
 const BESIDE_MIN_CARD = 75
 
-// How wide a block is when it may stand beside another: a table, or a drawn diagram. On
-// the terminal its natural width in columns; on the desktop 0, for an even share. Null
-// for any other block.
-function besideWidth(look: Look, segment: Segment, maxWidth: number, Svg?: SvgElement): number | null {
+// How wide a block is when it may stand beside another: a table, or a drawn chart. A block
+// with a vector element takes 0, for an even share; a table without one takes its natural
+// width in columns. Null for any other block.
+function besideWidth(look: Look, segment: Segment, maxWidth: number, svg?: SvgElement): number | null {
   if (segment.kind === 'table') {
-    return Svg !== undefined ? 0 : columnWidths(segment, maxWidth - 4, CELL_PAD * 2).reduce((sum, width) => sum + width + CELL_PAD * 2, 2)
+    return svg !== undefined ? 0 : columnWidths(segment, maxWidth - 4, CELL_PAD * 2).reduce((sum, width) => sum + width + CELL_PAD * 2, 2)
   }
 
-  if (segment.kind !== 'code' || segment.lang !== 'mermaid' || !look.prefs.charts) {
-    return null
-  }
-
-  const { chart, art } = drawingOf(look, segment, maxWidth, Svg)
-
-  if (Svg !== undefined) {
-    return chart === null ? null : 0
-  }
-
-  // A drawing is laid out within two columns less than it is given (`chartArt`,
-  // `mermaidArt`), so its place beside another block keeps those two.
-  return art === null ? null : Math.max(...art.rows.map(row => row.reduce((sum, run) => sum + widthOf(run.text), 0))) + 2
+  return chartOf(look, segment) === null || svg === undefined ? null : 0
 }
 
-type Placed = { segment: Segment; i: number; width: number }
+type Placed = { segment: Segment; i: number; width: number; svg?: SvgElement; built?: Drawn }
 
-// The reply's blocks in rows: a run of tables and diagrams with only blank text between
+// The reply's blocks in rows: a run of tables and charts with only blank text between
 // them shares a row while the row has room; everything else, and a run that does not fit,
 // stacks as before.
-export function layoutRows(look: Look, segments: readonly Segment[], maxWidth: number, Svg?: SvgElement): Placed[][] {
+function layoutRows(look: Look, segments: readonly Segment[], maxWidth: number, Svg?: SvgElement): Placed[][] {
   const rows: Placed[][] = []
   let run: Placed[] = []
   const flush = () => {
-    rows.push(...packRun(run, maxWidth, Svg))
+    rows.push(...packRun(run, maxWidth))
     run = []
   }
 
   for (const [i, segment] of segments.entries()) {
-    const width = besideWidth(look, segment, maxWidth, Svg)
+    const vector = vectorOf(look, segment, maxWidth, Svg)
+    const width = besideWidth(look, segment, maxWidth, vector?.svg)
 
     if (width !== null) {
-      run.push({ segment, i, width })
+      run.push({ segment, i, width, svg: vector?.svg, built: vector?.built })
     } else if (!(segment.kind === 'text' && segment.text.trim() === '' && run.length > 0)) {
       flush()
-      rows.push([{ segment, i, width: maxWidth }])
+      rows.push([{ segment, i, width: maxWidth, svg: vector?.svg, built: vector?.built }])
     }
   }
 
@@ -724,16 +735,18 @@ export function layoutRows(look: Look, segments: readonly Segment[], maxWidth: n
   return rows
 }
 
-// Fills rows left to right; a block that does not fit starts the next row.
-function packRun(run: readonly Placed[], maxWidth: number, Svg?: SvgElement): Placed[][] {
-  if (Svg !== undefined) {
+// Fills rows left to right; a block that does not fit starts the next row. A run with a
+// vector element shares its width evenly; otherwise each block keeps its own width.
+function packRun(run: readonly Placed[], maxWidth: number): Placed[][] {
+  if (run.some(placed => placed.svg !== undefined)) {
     const perRow = Math.max(1, Math.floor((maxWidth + BESIDE_GAP) / (BESIDE_MIN_CARD + BESIDE_GAP)))
     const rows: Placed[][] = []
 
     for (let at = 0; at < run.length; at += perRow) {
       const row = run.slice(at, at + perRow)
       const share = row.length === 1 ? maxWidth : Math.floor((maxWidth - BESIDE_GAP * (row.length - 1)) / row.length)
-      rows.push(row.map(placed => ({ ...placed, width: share })))
+      // A drawing built at the full width is only good for that width.
+      rows.push(row.map(placed => ({ ...placed, width: share, built: share === maxWidth ? placed.built : undefined })))
     }
 
     return rows
@@ -768,12 +781,12 @@ export function replyRows(look: Look, segments: readonly Segment[], maxWidth: nu
     <Box flexDirection="column">
       {layoutRows(look, segments, maxWidth, Svg).map(row =>
         row.length === 1 ? (
-          segmentRow(look, row[0]!.segment, row[0]!.i, maxWidth, Svg)
+          segmentRow(look, row[0]!.segment, row[0]!.i, maxWidth, row[0]!.svg, row[0]!.built)
         ) : (
           <Box flexDirection="row" columnGap={BESIDE_GAP} alignItems="flex-start">
             {row.map(placed => (
-              <Box flexDirection="column" flexShrink={0} {...(Svg === undefined ? { width: placed.width } : { width: 0, flexGrow: 1 })}>
-                {segmentRow(look, placed.segment, placed.i, placed.width, Svg)}
+              <Box flexDirection="column" flexShrink={0} {...(row.some(one => one.svg !== undefined) ? { width: 0, flexGrow: 1 } : { width: placed.width })}>
+                {segmentRow(look, placed.segment, placed.i, placed.width, placed.svg, placed.built)}
               </Box>
             ))}
           </Box>
@@ -943,7 +956,7 @@ function meterView(look: Look, meters: readonly Meter[]) {
 
   if (look.svg !== undefined) {
     const Svg = look.svg
-    const builds = meters.map(meter => ({ meter, built: usageSvg([meter], palette, true) }))
+    const builds = meters.map(meter => ({ meter, built: usageSvg(meter, palette) }))
     const entranceMs = Math.max(0, ...builds.map(({ built }) => built.entranceMs))
     const isFirst = look.isFirstDraw === undefined || look.isFirstDraw(`usage:${metersKey(meters)}`, entranceMs)
 

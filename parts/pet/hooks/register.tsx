@@ -5,7 +5,7 @@ import type { Doing, Helper, PetProps, Stuck, Won, Work } from '../../../types'
 import { STAGE_ROWS } from './moves'
 import { COLUMNS } from './pixels'
 import { asking } from './portrait'
-import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isCutShort, isMergeCall, winOf, workOf } from './work'
+import { amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
@@ -123,6 +123,15 @@ const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null
 /** An agent that waits, for an approval or for one of its own, is still at work. */
 const isAtWork = ({ status }: { status: string }) => ['running', 'waiting', 'pending'].includes(status)
 
+/** Keeps the little ones of the agents that still work, after `trim`. Nothing changes when the agent list cannot be read. */
+async function keepWorking($: EngineInterface, trim: (list: Helper[]) => Helper[] = list => list): Promise<void> {
+  const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id), () => undefined)
+
+  if (working !== undefined) {
+    await alter($, list => trim(list).filter(helper => helper.end !== undefined || working.includes(helper.id)))
+  }
+}
+
 export const register: Register = on => {
   let isBroken = false // the last run failed, and nothing has passed since
   let failures = 0 // test runs failed since the last that passed
@@ -166,7 +175,8 @@ export const register: Register = on => {
         isBroken = isBrokenAfter(work, ran, isBroken)
         failures += work === 'testing' && isBrokenAfter(work, ran, false) ? 1 : 0
 
-        if (RUNS.has(work) && !next.signal.aborted && !isCutShort(ran)) {
+        // A run the person stopped counts for nothing here: isBrokenAfter leaves what was known as it was.
+        if (RUNS.has(work) && !next.signal.aborted) {
           const hasFailed = isBrokenAfter(work, ran, false)
           const hasPassed = !isBrokenAfter(work, ran, true)
 
@@ -280,8 +290,7 @@ export const register: Register = on => {
 
       // A main turn starts clean: only the helpers that truly still work stay, and no call is left over from before.
       conflicts.set('', Math.max(0, (conflicts.get('') ?? 0) - 1))
-      const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id)).catch((): string[] => [])
-      await alter($, list => withLastEnded(list).filter(helper => helper.end !== undefined || working.includes(helper.id)))
+      await keepWorking($, withLastEnded)
       await settle($)
     } else {
       // The agent's entry is replaced in place if it is there, else it goes at the end; the ended ones stay, as above.
@@ -312,17 +321,20 @@ export const register: Register = on => {
       await settle($)
 
       // An agent that ended without a word leaves now; only if the agent list can be read.
-      const working = await $.agent.list().then(all => all.filter(isAtWork).map(agent => agent.id)).catch(() => undefined)
-
-      if (working !== undefined) {
-        await alter($, list => list.filter(helper => helper.end !== undefined || working.includes(helper.id)))
-      }
+      await keepWorking($)
 
       // A stopped turn is no reason to cheer.
       if (e.reason !== 'aborted') {
         await update($, ended, last => ({ count: last.count + 1, isGood: e.reason === 'answer' })).catch(() => undefined)
       }
     }
+
+    return next(e)
+  })
+
+  // A cleared or resumed session starts with no agents: one whose end is never heard must not keep the pet directing.
+  on('session.end', { reason: /^(clear|resume)$/ }, async ($, e, next) => {
+    await update($, crew, () => []).catch(() => undefined)
 
     return next(e)
   })

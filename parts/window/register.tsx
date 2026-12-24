@@ -134,6 +134,33 @@ export async function followSystem($: EngineInterface, dark: boolean | undefined
   await paint($, await savedLook($))
 }
 
+// A system that does not answer at start is asked again after a second and after five: a later answer repaints the window.
+const ASK_AGAIN_MS = [1000, 5000]
+
+/** Asks the system again after a while, once it has not answered at start. Stops at the first answer. */
+function askAgain($: EngineInterface): void {
+  let isAnswered = false
+
+  for (const ms of ASK_AGAIN_MS) {
+    $.clock.after(ms, () => {
+      if (isAnswered) {
+        return
+      }
+
+      void systemDark($)
+        .then(async dark => {
+          if (dark !== undefined && !isAnswered) {
+            isAnswered = true
+            await followSystem($, dark)
+          }
+        })
+        .catch((error: unknown) => {
+          $.ui.log(`look: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+        })
+    })
+  }
+}
+
 /** The person's own choice, from the dashboard. */
 export async function chooseLook($: EngineInterface, look: Look): Promise<void> {
   await $.store.set('look', look)
@@ -146,9 +173,14 @@ export const register: Register = on => {
   on('session.start', { cwd: /$/ }, async ($, e, next) => {
     // A start is also what follows a reload, so the window is painted again whatever the state says.
     painted = undefined
-    await followSystem($, await systemDark($)).catch((error: unknown) => {
+    const dark = await systemDark($)
+    await followSystem($, dark).catch((error: unknown) => {
       $.ui.log(`look: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
     })
+
+    if (dark === undefined) {
+      askAgain($)
+    }
 
     return next(e)
   })

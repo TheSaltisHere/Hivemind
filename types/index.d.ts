@@ -119,7 +119,6 @@ export type Main = {
 }
 
 export type Usage = {
-  pct: number | null
   tokens: number | null
   window: number
   /** The compaction window (`autoCompactWindow`, or the host's own) the host measures context against, when auto-compaction
@@ -134,7 +133,6 @@ export type Usage = {
    *  absent in state saved before it was kept. */
   limits: { kind: string; pct: number; resetsAt?: number | null }[]
   compactions: number
-  lastCompactAt: number | null
   /** `compactions` counts main-loop requests that found the context emptied (afterFillRead), not
    *  session.compact calls, which Claude Code's built-in guard keeps from user plugins. */
   isCompactEstimate: boolean
@@ -145,25 +143,23 @@ export type Usage = {
   hasFill: boolean
 }
 
-export type Consult = { id: string; at: number; endAt: number | null; moment: Moment; via: string }
+export type Consult = { id: string; at: number; endAt: number | null; moment: Moment }
 
 export type Architect = { consults: Consult[]; ids: string[]; seen: string[]; lastAdvice: string }
 
 export type Check = {
   id: string
-  tool: string
   bucket: Bucket
   verdict: Verdict
   inSubagent: boolean
   detail: string
-  at: number
 }
 
 export type Tally = { rule: number; ask: number; cleared: number; deny: number }
 
 export type Gate = { recent: Check[]; totals: Record<Bucket, Tally> }
 
-export type ToolNote = { tool: string; text: string; isError: boolean }
+export type ToolNote = { text: string; isError: boolean }
 
 export type AgentCard = {
   id: string
@@ -184,7 +180,7 @@ export type AgentCard = {
 }
 
 /** A model loop whose id matches no card: a workflow agent, a compaction or a memory fork. */
-export type Loop = { id: string; steps: number; firstAt: number; lastAt: number; isDone: boolean }
+export type Loop = { id: string; steps: number; lastAt: number; isDone: boolean }
 
 export type LogLine = {
   at: number
@@ -312,7 +308,6 @@ declare module 'claude-code' {
       settle: number
       lastReply: string
 
-      meta: { schemaVersion: number }
       main: Main
       deckUsage: Usage
       architect: Architect

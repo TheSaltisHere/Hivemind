@@ -92,6 +92,10 @@ function calmOf(value: unknown): CalmSnapshot | null {
 export function parsePrefs(raw: unknown, names: readonly string[]): Prefs {
   const saved = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
   const skin = saved.skin
+  // Each on/off setting is stored under its field name, with its default when the store has none.
+  const flags = Object.fromEntries(
+    Object.values(TOGGLES).map(field => [field, flagOr(saved[field], DEFAULT_PREFS[field])]),
+  ) as Pick<Prefs, (typeof TOGGLES)[ToggleWord]>
 
   return {
     skin:
@@ -102,25 +106,8 @@ export function parsePrefs(raw: unknown, names: readonly string[]): Prefs {
     prompt: saved.prompt === 'right' || saved.prompt === 'plain' ? saved.prompt : 'left',
     words: saved.words === 'claude' ? 'claude' : 'skin',
     code: saved.code === 'accent' ? 'accent' : 'skin',
-    rail: flagOr(saved.rail, DEFAULT_PREFS.rail),
     tables: tablesOr(saved.tables, DEFAULT_PREFS.tables),
-    shimmer: flagOr(saved.shimmer, DEFAULT_PREFS.shimmer),
-    band: flagOr(saved.band, DEFAULT_PREFS.band),
-    countdown: flagOr(saved.countdown, DEFAULT_PREFS.countdown),
-    clipOutput: flagOr(saved.clipOutput, DEFAULT_PREFS.clipOutput),
-    markdown: flagOr(saved.markdown, DEFAULT_PREFS.markdown),
-    quiet: flagOr(saved.quiet, DEFAULT_PREFS.quiet),
-    charts: flagOr(saved.charts, DEFAULT_PREFS.charts),
-    math: flagOr(saved.math, DEFAULT_PREFS.math),
-    commands: flagOr(saved.commands, DEFAULT_PREFS.commands),
-    shell: flagOr(saved.shell, DEFAULT_PREFS.shell),
-    highlight: flagOr(saved.highlight, DEFAULT_PREFS.highlight),
-    hints: flagOr(saved.hints, DEFAULT_PREFS.hints),
-    links: flagOr(saved.links, DEFAULT_PREFS.links),
-    copy: flagOr(saved.copy, DEFAULT_PREFS.copy),
-    fold: flagOr(saved.fold, DEFAULT_PREFS.fold),
-    expand: flagOr(saved.expand, DEFAULT_PREFS.expand),
-    compact: flagOr(saved.compact, DEFAULT_PREFS.compact),
+    ...flags,
     calm: calmOf(saved.calm),
   }
 }
@@ -143,6 +130,10 @@ const changed = (prefs: Prefs, message: string): Outcome => ({ prefs, message, c
 const refused = (prefs: Prefs, message: string): Outcome => ({ prefs, message, channel: 'row' })
 
 const onOff = (on: boolean): string => (on ? 'on' : 'off')
+
+// One row per on/off setting, in TOGGLES' order.
+const toggleRows = (current: Prefs): [string, string][] =>
+  (Object.keys(TOGGLES) as ToggleWord[]).map(word => [word, onOff(current[TOGGLES[word]] === true)])
 
 // A markdown table, its columns padded so it lines up as plain text too.
 export function markdownTable(head: readonly string[], rows: readonly (readonly string[])[]): string {
@@ -177,24 +168,8 @@ export function listing(current: Prefs, names: readonly string[], extra: readonl
         ['prompt', current.prompt],
         ['words', current.words],
         ['code', current.code],
-        ['rail', onOff(current.rail)],
         ['tables', current.tables],
-        ['shimmer', onOff(current.shimmer)],
-        ['band', onOff(current.band)],
-        ['clip', onOff(current.clipOutput)],
-        ['markdown', onOff(current.markdown)],
-        ['quiet', onOff(current.quiet)],
-        ['charts', onOff(current.charts)],
-        ['math', onOff(current.math)],
-        ['commands', onOff(current.commands)],
-        ['shell', onOff(current.shell)],
-        ['highlight', onOff(current.highlight)],
-        ['hints', onOff(current.hints)],
-        ['links', onOff(current.links)],
-        ['copy', onOff(current.copy)],
-        ['fold', onOff(current.fold)],
-        ['expand', onOff(current.expand)],
-        ['compact', onOff(current.compact)],
+        ...toggleRows(current),
         ['calm', onOff(current.calm !== null)],
         ...extra,
       ],
