@@ -147,7 +147,7 @@ Auto, Light and Dark are chosen with the buttons in the dashboard.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
   styles you made, and styles pinned to folders (with the folder's path).
 - The mod makes no network requests of its own.
-- The chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
+- In the desktop app, the chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
   Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also
   gives Claude one tool, `design`, for making skins. Claude gets that tool in every session, whatever the charts setting
   is.
@@ -190,7 +190,6 @@ claude plugin validate .
 
 - `parts/skins` and `skills/skin-designer` come from [claude-skins](https://github.com/hellosverre/claude-skins) 0.5.16 by hellosverre (MIT).
 - `parts/flightdeck` comes from [claude-flightdeck](https://github.com/scasella/claude-flightdeck) 0.6.2 by Stephen Casella (MIT).
-- `parts/skins/hooks/vendor/mermaid-ascii.js` bundles beautiful-mermaid 1.1.3, copyright Craft Docs (MIT).
 - `parts/window/make-colors.js` is the color helper that Claude Code provides for mods. It is not covered by this
   repository's license.
 
