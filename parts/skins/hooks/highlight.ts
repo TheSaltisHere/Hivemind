@@ -761,8 +761,15 @@ export function highlight(code: string, lang: string): Token[][] {
   }
 }
 
+// Longer than this a line is one plain token: the scan below is quadratic on some lines.
+const LONG_LINE = 2000
+
 // Shell output: paths, numbers, and the words that say something failed or passed.
 export function outputTokens(line: string): Token[] {
+  if (line.length > LONG_LINE) {
+    return [{ text: line, role: 'plain' }]
+  }
+
   const tokens: Token[] = []
   const pattern =
     /(\b(?:error|errors|failed|failure|fatal|panic|exception|denied|not found|FAIL|ERR!?)\b)|(\b(?:warn|warning|warnings|deprecated|WARN)\b)|(\b(?:ok|passed|pass|success|succeeded|done|PASS|OK)\b|✓|✔)|((?:[A-Za-z]:\\|~\/|\.{1,2}\/|\/)?(?:[\w.@-]+[\\/])+[\w.@-]+(?::\d+(?::\d+)?)?|\b[\w-]+\.(?:ts|tsx|js|jsx|mjs|json|md|py|rs|go|c|h|cpp|cs|java|lua|toml|ya?ml|sh|ps1|css|html|sql|lock|txt)(?::\d+(?::\d+)?)?\b)|(\b\d+(?:\.\d+)*(?:ms|s|m|h|%|[kKMG]i?B)?\b)/gi

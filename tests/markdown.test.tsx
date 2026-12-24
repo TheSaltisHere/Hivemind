@@ -1,0 +1,210 @@
+import { expect, test } from 'claude-code/testing'
+
+import { splitBlocks } from '../parts/skins/hooks/blocks'
+import { ticksOf } from '../parts/skins/hooks/chart-art'
+import { inputFields } from '../parts/skins/hooks/detail'
+import { cellsOf, fenceEnd, hardBreaks, plainText, splitReply } from '../parts/skins/hooks/markdown'
+import type { Code, Table } from '../parts/skins/hooks/markdown'
+import { highlight, outputTokens } from '../parts/skins/hooks/highlight'
+import { parseMermaid } from '../parts/skins/hooks/mermaid'
+import { tableMarkdown } from '../parts/skins/hooks/rows'
+import { codeSvg } from '../parts/skins/hooks/svg-code'
+import { escape } from '../parts/skins/hooks/svg-kit'
+import { tableSvg } from '../parts/skins/hooks/svg-table'
+import { usageSvg } from '../parts/skins/hooks/svg-usage'
+import github from '../parts/skins/hooks/themes/github'
+
+const palette = github.palette
+const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f]/
+const DAY = 86_400_000
+
+const codesOf = (text: string): Code[] => splitReply(text).filter((segment): segment is Code => segment.kind === 'code')
+
+// Table cells: code spans keep their text, paired bold loses its stars, `\|` is a bar.
+
+test('a code span keeps its text exactly, underscores and globs included', () => {
+  expect(plainText('`__init__.py`')).toBe('__init__.py')
+  expect(plainText('`src/**/*.ts`')).toBe('src/**/*.ts')
+  expect(plainText('`a` **b** `c`')).toBe('a b c')
+})
+
+test('outside code spans only paired bold loses its stars', () => {
+  expect(plainText('**bold** and __x__')).toBe('bold and __x__')
+  expect(plainText('src/**/*.ts')).toBe('src/**/*.ts')
+  expect(plainText('**open')).toBe('**open')
+})
+
+test('an escaped bar in a cell is a bar, and a table keeps it in its cells', () => {
+  expect(plainText('a \\| b')).toBe('a | b')
+  expect(cellsOf('| x \\| y | z |')).toEqual(['x | y', 'z'])
+})
+
+test('a table cell with code, globs and an escaped bar survives the split', () => {
+  const [table] = splitReply('| file | note |\n|---|---|\n| `__init__.py` | `src/**/*.ts` a \\| b |')
+
+  expect(table).toEqual({
+    kind: 'table',
+    header: ['file', 'note'],
+    align: ['left', 'left'],
+    rows: [['__init__.py', 'src/**/*.ts a | b']],
+  })
+})
+
+test('the clipboard copy of a table keeps an escaped bar escaped', () => {
+  const table: Table = { kind: 'table', header: ['a'], align: ['left'], rows: [['x | y']] }
+
+  expect(tableMarkdown(table)).toBe('| a |\n| --- |\n| x \\| y |')
+})
+
+test('a heading keeps its code span, and the terminal shows it as written', () => {
+  const [heading] = splitBlocks('## Use `__init__`', { prose: true })
+
+  expect(heading).toEqual({ kind: 'heading', level: 2, text: 'Use __init__' })
+})
+
+// Control characters: a card's alt and source never hold one, so the reply still draws.
+
+test('escape drops control characters and keeps the rest of the text', () => {
+  expect(escape('a\u0001<b\u0007>')).toBe('a&lt;b&gt;')
+})
+
+test('a code card has no control characters in its source or its alt text', () => {
+  const card = codeSvg('const a = 1\u0007\u001b[31m\n\tlet b', 'ts', palette, 480)
+
+  expect(CONTROL.test(card.source)).toBe(false)
+  expect(CONTROL.test(card.alt)).toBe(false)
+})
+
+test('a table card and a usage card have no control characters in their alt text', () => {
+  const table: Table = { kind: 'table', header: ['a'], align: ['left'], rows: [['x\u0007y']] }
+  const usage = usageSvg({ label: '5h', percent: 50, resets: '1h\u001b' }, palette)
+
+  expect(CONTROL.test(tableSvg(table, palette, 600).alt)).toBe(false)
+  expect(CONTROL.test(usage.alt)).toBe(false)
+  expect(CONTROL.test(usage.source)).toBe(false)
+})
+
+test('a tool input with ESC or BEL keeps its row, with the characters gone', () => {
+  const [field] = inputFields('Bash', { command: 'ls\u001b[0m\u0007' }, '/work')
+
+  expect(field).toEqual({ label: 'command', value: 'ls' })
+})
+
+// Highlighting: the card reads the terminal's highlighter, which scans each line by its
+// language and carries block comments and strings from line to line.
+
+test('a decrement in a condition is not a comment', () => {
+  const lines = highlight('let n = 3\nwhile (n-- > 0) { go() }', 'ts')
+
+  expect(lines[1]?.some(token => token.role === 'comment')).toBe(false)
+})
+
+test('a Rust lifetime is not a string', () => {
+  const [line] = highlight("fn f<'a>(x: &'a str) -> &'a str { x }", 'rust')
+
+  expect(line?.some(token => token.role === 'string')).toBe(false)
+})
+
+test('the lines of a block comment are comments, and the code after it is code', () => {
+  const [open, close, code] = highlight('/* open\nstill comment */\nlet x = 1', 'ts')
+
+  expect(open?.every(token => token.role === 'comment')).toBe(true)
+  expect(close?.every(token => token.role === 'comment')).toBe(true)
+  expect(code?.some(token => token.role === 'keyword' && token.text === 'let')).toBe(true)
+})
+
+test('a language nobody knows, or an empty one, is plain lines', () => {
+  expect(highlight('a\nb', '')).toEqual([[{ text: 'a', role: 'plain' }], [{ text: 'b', role: 'plain' }]])
+  expect(highlight('x', 'nope')).toEqual([[{ text: 'x', role: 'plain' }]])
+})
+
+test('a long shell output line is one plain token, and quick', () => {
+  const line = 'a-'.repeat(20_000)
+  const started = Date.now()
+  const tokens = outputTokens(line)
+
+  expect(tokens).toEqual([{ text: line, role: 'plain' }])
+  expect(Date.now() - started).toBeLessThan(500)
+})
+
+// Gantt: dates past JavaScript's range and tasks past a thousand years are not drawn.
+
+test('a normal gantt still parses', () => {
+  const chart = parseMermaid('gantt\n  dateFormat YYYY-MM-DD\n  section A\n  Task :a1, 2024-01-01, 10d')
+
+  expect(chart?.kind).toBe('gantt')
+  expect(chart?.kind === 'gantt' ? chart.tasks.length : 0).toBe(1)
+})
+
+test('a duration that runs past the date range is not a gantt, and does not run away', () => {
+  const started = Date.now()
+  const chart = parseMermaid('gantt\n  section A\n  Task :a1, 2024-01-01, 9999999999d')
+
+  expect(chart).toBe(null)
+  expect(Date.now() - started).toBeLessThan(2000)
+})
+
+test('a task of two hundred thousand years is not a gantt', () => {
+  expect(parseMermaid('gantt\n  section A\n  Task :a1, 2024-01-01, 200000y')).toBe(null)
+})
+
+test('ticks over the longest span a task may take are few and quick', () => {
+  const started = Date.now()
+  const ticks = ticksOf(Date.UTC(2000, 0, 1), Date.UTC(2000, 0, 1) + 1000 * 365 * DAY, 800)
+
+  expect(ticks.length).toBeLessThan(200)
+  expect(Date.now() - started).toBeLessThan(500)
+})
+
+// Fences: a fence closes on a line of the same character, at least as long, and nothing else.
+
+test('a four-backtick block holding a three-backtick block is one code block', () => {
+  const [code] = codesOf('````md\n```ts\nx\n```\n````')
+
+  expect(code).toEqual({ kind: 'code', lang: 'md', code: '```ts\nx\n```', raw: '````md\n```ts\nx\n```\n````' })
+})
+
+test('a tilde block holding a backtick block is one code block', () => {
+  const [code] = codesOf('~~~\n```\nx\n```\n~~~')
+
+  expect(code?.code).toBe('```\nx\n```')
+  expect(codesOf('~~~\n```\nx\n```\n~~~').length).toBe(1)
+})
+
+test('a fence with text after it does not close', () => {
+  const [code] = codesOf('```ts\na\n```ts\nb\n```')
+
+  expect(code?.code).toBe('a\n```ts\nb')
+})
+
+test('the closing line is the one a fence ends on, so the blocks after it stay', () => {
+  const lines = ['```', 'a', '```', 'b']
+
+  expect(fenceEnd(lines, 0)).toBe(2)
+  expect(fenceEnd(['````', '```', '````'], 0)).toBe(2)
+  expect(fenceEnd(['```', '````'], 0)).toBe(1)
+  expect(fenceEnd(['~~~', '```'], 0)).toBe(-1)
+})
+
+test('a fence indented in a list loses its indent from the code, and keeps it in raw', () => {
+  const [code] = codesOf('- item\n\n   ```ts\n   const a = 1\n   ```')
+
+  expect(code?.code).toBe('const a = 1')
+  expect(code?.raw).toBe('   ```ts\n   const a = 1\n   ```')
+})
+
+test('a fence with no end stays text, as a streaming reply shows it', () => {
+  const segments = splitReply('Here\n```ts\nconst a = 1')
+
+  expect(segments).toEqual([{ kind: 'text', text: 'Here\n```ts\nconst a = 1' }])
+})
+
+test('a block after a four-backtick block with a three-backtick block inside keeps its heading', () => {
+  const blocks = splitBlocks('````md\n```\nx\n```\n````\n\n# After', { prose: true })
+
+  expect(blocks.at(-1)).toEqual({ kind: 'heading', level: 1, text: 'After' })
+})
+
+test('hard breaks leave a fence alone, even a line that looks like a fence', () => {
+  expect(hardBreaks('````\n```\na\nb\n````\nc\nd')).toBe('````\n```\na\nb\n````\nc  \nd')
+})

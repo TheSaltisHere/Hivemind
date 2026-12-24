@@ -20,7 +20,31 @@ const SHELLS = new Set(['bash', 'sh', 'shell', 'zsh', 'fish', 'console', 'powers
 export const isShell = (segment: Segment): boolean => segment.kind === 'code' && SHELLS.has(segment.lang)
 
 const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
-const FENCE = /^\s*(```|~~~)\s*([\w+#.-]*)/
+
+// An opening fence: its indent, the run of backticks or tildes, and the info string.
+const FENCE = /^(\s*)(`{3,}|~{3,})\s*([\w+#.-]*)/
+
+// The line that closes the fence opened on line `i`: the same character, at least as many
+// as the opener, and nothing else on the line. -1 while it is still open, which leaves the
+// rest of the text as text, as a streaming reply needs.
+export function fenceEnd(lines: readonly string[], i: number): number {
+  const open = FENCE.exec(lines[i] ?? '')
+
+  if (open === null) {
+    return -1
+  }
+
+  const mark = open[2] ?? ''
+  const close = new RegExp(`^\\s*${mark[0]}{${mark.length},}\\s*$`)
+
+  for (let j = i + 1; j < lines.length; j++) {
+    if (close.test(lines[j] ?? '')) {
+      return j
+    }
+  }
+
+  return -1
+}
 
 // Claude Code's own drawing keeps a line break the model wrote; the engine's Markdown
 // reads a lone newline as a soft break and runs the two lines together. The two spaces
@@ -29,12 +53,19 @@ const FENCE = /^\s*(```|~~~)\s*([\w+#.-]*)/
 // spaces would be part of the code, and a line that already ends in a break keeps it.
 export function hardBreaks(markdown: string): string {
   const lines = markdown.split('\n')
-  let inFence = false
+  // The last line of the fence being read; past it, lines are text again.
+  let fenceAt = -1
 
   return lines
     .map((line, i) => {
+      if (i <= fenceAt) {
+        return line
+      }
+
       if (FENCE.test(line)) {
-        inFence = !inFence
+        const end = fenceEnd(lines, i)
+
+        fenceAt = end === -1 ? lines.length : end
 
         return line
       }
@@ -42,19 +73,32 @@ export function hardBreaks(markdown: string): string {
       // A blank line on either side already parts the two, and so does the end of the text.
       const parted = line.trim() === '' || (lines[i + 1] ?? '').trim() === ''
 
-      return inFence || parted || / {2}$/.test(line) || line.endsWith('\\') ? line : `${line}  `
+      return parted || / {2}$/.test(line) || line.endsWith('\\') ? line : `${line}  `
     })
     .join('\n')
 }
 
-// Inline emphasis and code ticks read as noise in a padded cell.
-const clean = (cell: string): string =>
-  cell.replace(/\*\*|__|`/g, '').replace(/\\\|/g, '|').trim()
+// A cell as the reader sees it. Text in a code span keeps every character as written, the
+// ticks gone; a paired `**bold**` loses its stars, and a lone `**` or any `__` stays. `\|`
+// is a bar, as the table's own escape means.
+export function plainText(cell: string): string {
+  const text = cell.replace(/\\\|/g, '|')
+  const bold = (part: string) => part.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '$1')
+  let out = ''
+  let last = 0
+
+  for (const match of text.matchAll(/(`+)(.+?)\1/g)) {
+    out += bold(text.slice(last, match.index)) + (match[2] ?? '')
+    last = match.index + match[0].length
+  }
+
+  return (out + bold(text.slice(last))).trim()
+}
 
 export function cellsOf(line: string): string[] {
   const inner = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
 
-  return inner.split(/(?<!\\)\|/).map(clean)
+  return inner.split(/(?<!\\)\|/).map(plainText)
 }
 
 const alignOf = (cell: string): Align => {
@@ -110,11 +154,11 @@ export function splitReply(markdown: string, options: SplitOptions = SPLIT_ALL):
 
     // A closed fence becomes a code segment; one still streaming stays text.
     if (fence !== null && !inFence) {
-      const close = lines.findIndex((other, j) => j > i && FENCE.test(other) && other.trim().replace(/[`~]/g, '') === '')
+      const close = fenceEnd(lines, i)
 
       if (close !== -1) {
-        const lang = (fence[2] ?? '').toLowerCase()
-        const code = lines.slice(i + 1, close).join('\n')
+        const lang = (fence[3] ?? '').toLowerCase()
+        const code = unindent(lines.slice(i + 1, close), fence[1] ?? '')
 
         if (!options.fence(lang, code)) {
           text.push(...lines.slice(i, close + 1))
@@ -128,9 +172,8 @@ export function splitReply(markdown: string, options: SplitOptions = SPLIT_ALL):
         continue
       }
 
+      // Nothing closes it: the rest of the reply is its text, as a streaming reply shows.
       inFence = true
-    } else if (fence !== null) {
-      inFence = false
     }
 
     const header = cellsOf(line)
@@ -168,19 +211,24 @@ export function splitReply(markdown: string, options: SplitOptions = SPLIT_ALL):
 
 const DISPLAY_OPEN = /^\s*(\$\$|\\\[)(.*)$/
 
+// A fenced block's body with its opener's indent taken off each line, as a list's fence is
+// indented with its item.
+const unindent = (body: readonly string[], indent: string): string =>
+  body.map(line => line.slice(Math.min(indent.length, /^[ \t]*/.exec(line)?.[0].length ?? 0))).join('\n')
+
 // A display formula starting on line `i`: where it ends and the TeX inside. One still
 // streaming (no closing delimiter yet) is not one, so it stays text until it closes.
 function displayMath(lines: readonly string[], i: number, fence: RegExpExecArray | null): { tex: string; end: number } | null {
   const line = lines[i] ?? ''
 
   if (fence !== null) {
-    if ((fence[2] ?? '').toLowerCase() !== 'math') {
+    if ((fence[3] ?? '').toLowerCase() !== 'math') {
       return null
     }
 
-    const close = lines.findIndex((other, j) => j > i && FENCE.test(other) && other.trim().replace(/[`~]/g, '') === '')
+    const close = fenceEnd(lines, i)
 
-    return close === -1 ? null : { tex: lines.slice(i + 1, close).join('\n'), end: close }
+    return close === -1 ? null : { tex: unindent(lines.slice(i + 1, close), fence[1] ?? ''), end: close }
   }
 
   const open = DISPLAY_OPEN.exec(line)
@@ -259,7 +307,7 @@ export const charWidth = (char: string): number => {
 export const widthOf = (text: string): number => [...text].reduce((sum, char) => sum + charWidth(char), 0)
 
 // `text` cut to `width` cells, marked with an ellipsis where it lost text.
-const cutTo = (text: string, width: number): string => {
+export function cutCell(text: string, width: number): string {
   if (widthOf(text) <= width) {
     return text
   }
@@ -299,11 +347,6 @@ export function columnWidths(table: Table, maxWidth: number, gap: number): numbe
   }
 
   return widths
-}
-
-// A cell cut to its column, marked with an ellipsis where it lost text.
-export function cutCell(text: string, width: number): string {
-  return cutTo(text, width)
 }
 
 // Splits a word too long for its column into pieces that each fit.
@@ -363,7 +406,7 @@ export function wrapLines(text: string, width: number, maxLines: number, measure
 }
 
 export function padCell(text: string, width: number, align: Align): string {
-  const cut = cutTo(text, width)
+  const cut = cutCell(text, width)
   const room = width - widthOf(cut)
 
   if (align === 'right') {

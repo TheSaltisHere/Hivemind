@@ -41,6 +41,10 @@ const MAX_CARDS = 60
 // --- Gantt --------------------------------------------------------------------------
 
 const DAY = 86_400_000
+// The edge of JavaScript's dates, and the longest span a gantt task may cover.
+const MAX_TIME = 8.64e15
+const MAX_SPAN = 1000 * 365 * DAY
+const inRange = (time: number): boolean => Number.isFinite(time) && Math.abs(time) <= MAX_TIME
 const UNIT: Readonly<Record<string, number>> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: DAY, w: 7 * DAY, M: 30 * DAY, y: 365 * DAY }
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 // Settings that change how Mermaid labels or highlights the axis, not what it holds.
@@ -220,7 +224,9 @@ export function parseGantt(body: readonly string[]): Gantt | null {
     const end = start === null ? null : endOf(raw, start)
     open.delete(raw.id)
 
-    if (start === null || end === null || end < start) {
+    // Dates past Date's range make ticks that never end, so a task past it is not drawn; a
+    // task longer than a thousand years is not drawn either.
+    if (start === null || end === null || end < start || !inRange(start) || !inRange(end) || end - start > MAX_SPAN) {
       return null
     }
 
