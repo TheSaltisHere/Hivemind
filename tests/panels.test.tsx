@@ -334,14 +334,15 @@ test('the menu on the pulse picks how far back it looks', { options: { panels: '
   expect(after).toContain('█')
 })
 
-test('the pulse draws 15 to 30 bars at each narrow width and period', { options: { panels: 'pulse' } }, async ($, on) => {
+test('the bars of each period fill the width they have, up to 30', { options: { panels: 'pulse' } }, async ($, on) => {
   const { state } = await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 100, calls: 3, errors: 1 }] })
-  for (const width of [24, 40, 66]) {
-    for (const period of PERIODS) {
+  // 20 cells at the narrowest: 15 bars of 2 minutes, 20 of 3, 20 of 9 and 20 of 18.
+  for (const [width, counts] of [[24, [15, 20, 20, 20]], [40, [30, 30, 30, 30]], [66, [30, 30, 30, 30]]] as const) {
+    for (const [i, period] of PERIODS.entries()) {
       state.set('view', { pulseFor: period.minutes })
       const text = await drawn($, width, 'desktop')
       const glyphs = [...text].filter(c => '▁▂▃▄▅▆▇█'.includes(c)).length
-      expect([width, period.minutes, glyphs >= 15 && glyphs <= 30]).toEqual([width, period.minutes, true])
+      expect([width, period.minutes, glyphs]).toEqual([width, period.minutes, counts[i]])
     }
   }
 })
