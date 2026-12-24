@@ -343,29 +343,6 @@ export const charWidth = (char: string): number => {
 
 export const widthOf = (text: string): number => [...text].reduce((sum, char) => sum + charWidth(char), 0)
 
-// `text` cut to `width` cells, marked with an ellipsis where it lost text.
-function cutCell(text: string, width: number): string {
-  if (widthOf(text) <= width) {
-    return text
-  }
-
-  let kept = ''
-  let used = 0
-
-  for (const char of text) {
-    const next = charWidth(char)
-
-    if (used + next > width - 1) {
-      break
-    }
-
-    kept += char
-    used += next
-  }
-
-  return `${kept}…`
-}
-
 // Natural column widths, narrowed from the widest down until the table fits.
 export function columnWidths(table: Table, maxWidth: number, gap: number): number[] {
   const widths = table.header.map((cell, col) =>
@@ -442,21 +419,21 @@ export function wrapLines(text: string, width: number, maxLines: number, measure
   return [...kept.slice(0, -1), `${chars.join('')}…`]
 }
 
+// A cell padded to `width`. Every cell fits: tableArt's widths are the widest cell of each column.
 export function padCell(text: string, width: number, align: Align): string {
-  const cut = cutCell(text, width)
-  const room = width - widthOf(cut)
+  const room = width - widthOf(text)
 
   if (align === 'right') {
-    return ' '.repeat(room) + cut
+    return ' '.repeat(room) + text
   }
 
   if (align === 'center') {
     const left = Math.floor(room / 2)
 
-    return ' '.repeat(left) + cut + ' '.repeat(room - left)
+    return ' '.repeat(left) + text + ' '.repeat(room - left)
   }
 
-  return cut + ' '.repeat(room)
+  return text + ' '.repeat(room)
 }
 
 // What `/skin copy` puts on the clipboard: the whole reply, or with `code` its last code

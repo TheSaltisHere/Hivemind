@@ -5,7 +5,7 @@ import type { Body, Field } from './detail'
 import { shortenPath } from './format'
 import { diffCard, terminalCard } from './rows'
 import type { Look } from './rows'
-import { OUTPUT_FOLD, shellRows } from './shell-rows'
+import { OUTPUT_FOLD, SHELL_FOLD, shellRows } from './shell-rows'
 
 // An opened tool row: what the call was asked, then what it answered, under the row the
 // chevron sits on. Long answers fold behind a `show all` control of their own.
@@ -23,8 +23,6 @@ export type Opened = {
   // Claude Code's own drawing of the call, for a body this cannot draw.
   stock: () => Promise<RenderElement>
 }
-
-const SHELL_FOLD = { head: 8, tail: 4 }
 
 // Shell output shows whole when folding is off or the person opened it.
 const isWhole = (look: Look, opened: Opened): boolean => opened.isAll || !look.prefs.fold || look.folds?.open.has(OUTPUT_FOLD) === true

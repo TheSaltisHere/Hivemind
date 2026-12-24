@@ -3,7 +3,7 @@
 export const oneLine = (text: string): string =>
   (text.split('\n', 1)[0] ?? '').replace(/\s+/g, ' ').trim()
 
-const slashed = (path: string): string => path.replace(/\\/g, '/')
+export const slashed = (path: string): string => path.replace(/\\/g, '/')
 
 // A path under the session's directory shows relative to it; any other stays as given.
 export function shortenPath(path: string, cwd: string): string {

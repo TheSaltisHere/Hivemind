@@ -42,7 +42,7 @@ import {
 import type { Look, SvgElement, Ui } from './rows'
 import { galleryPane } from './gallery'
 import { keepsOwnRow, SHELLS, shellResultOf } from './shell'
-import { OUTPUT_FOLD, shellRows } from './shell-rows'
+import { OUTPUT_FOLD, SHELL_FOLD, shellRows } from './shell-rows'
 import { settingsPane } from './settings'
 import { sightings } from './sightings'
 import { ICONS } from './skin'
@@ -68,8 +68,6 @@ const MAX_PROMPT = 4000
 // The settings pane's prompt button cycles through these.
 const PROMPT_NEXT: Readonly<Record<Prefs['prompt'], Prefs['prompt']>> = { left: 'right', right: 'plain', plain: 'left' }
 
-const CLIP_HEAD = 8
-const CLIP_TAIL = 4
 const FRAME_MS = 90
 // Countdowns read to the minute, so they are looked at once a minute.
 const COUNTDOWN_MS = 60_000
@@ -184,6 +182,11 @@ let hasTouched = false
 
 const cwdOf = async ($: EngineInterface): Promise<string> => sessionCwd ?? (await $.session.cwd())
 
+// Copies on the surface that drew the row, and says whether it did.
+const copyOn = ($: EngineInterface, surface: RenderSurface) => (text: string) => {
+  void $.ui.copy({ text, surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
+}
+
 // Claude Code's own theme decides whether skins draw for a light or a dark background:
 // `SKINS_THEME` first, then the theme setting, and for `auto` the terminal and the system.
 // `theme` is a value just written, which `$.config.list()` does not answer with yet.
@@ -225,7 +228,7 @@ async function refreshTheme($: EngineInterface, theme?: unknown): Promise<boolea
   return dark !== undefined
 }
 
-// Asks the system again on a timer while the theme follows it; any other theme stops it.
+// Asks the system again on a timer whenever it answered, whatever the theme: the window goes by it.
 let appearance: Timer | undefined
 
 async function followTheme($: EngineInterface, theme?: unknown): Promise<void> {
@@ -1028,12 +1031,10 @@ export const register: Register = on => {
     const target = summarize(e.props.tool, e.props.input, cwd)
 
     const meta = {
-      ...(ms >= 0 && !e.props.isRunning ? { ms } : {}),
+      ...(ms >= 0 ? { ms } : {}),
       ...(diff === null ? {} : diff),
     }
-    const copy = (text: string) => {
-      void $.ui.copy({ text, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
-    }
+    const copy = copyOn($, e.surface)
     const fields = (e.props.input ?? {}) as { file_path?: unknown; notebook_path?: unknown }
     const path = fields.file_path ?? fields.notebook_path
     // The chevron opens the row onto the call's input and its answer.
@@ -1105,9 +1106,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     const active = await activeSkin($, e.surface)
     const output = e.props.output as { stdout?: unknown } | null
-    const copy = (text: string) => {
-      void $.ui.copy({ text, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
-    }
+    const copy = copyOn($, e.surface)
     // Only the terminal's shell card has a fold control here.
     const needs = { folds: e.surface === 'terminal' && SHELLS.has(e.props.tool) }
     const look = active === null ? undefined : await sessionLook($, e, lookOf($.ui.resolve(e), active, e.surface, copy), needs)
@@ -1161,7 +1160,7 @@ export const register: Register = on => {
       if (shell !== null) {
         // `/skin fold off`, or the person's `▾ N more`, shows the output whole.
         const isWhole = !look.prefs.fold || look.folds?.open.has(OUTPUT_FOLD) === true
-        const fold = isWhole ? null : { head: CLIP_HEAD, tail: CLIP_TAIL }
+        const fold = isWhole ? null : SHELL_FOLD
 
         return shellRows(look, await read($, memberOf(commandAtom, e)), shell, e.props.isErrored, {
           stdout: fold,
@@ -1174,7 +1173,7 @@ export const register: Register = on => {
       return next(e)
     }
 
-    const stdout = clipLines(output.stdout, CLIP_HEAD, CLIP_TAIL)
+    const stdout = clipLines(output.stdout, SHELL_FOLD.head, SHELL_FOLD.tail)
 
     return stdout === output.stdout
       ? next(e)
@@ -1238,9 +1237,7 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     const svg = svgOf(e.surface, ui)
     lastColumns = e.viewport?.columns
-    const copy = (copied: string) => {
-      void $.ui.copy({ text: copied, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
-    }
+    const copy = copyOn($, e.surface)
 
     const base = await sessionLook($, e, lookOf(ui, active, e.surface, copy), replyNeeds(text, segments))
     const look = base.svg === undefined ? base : { ...base, isFirstDraw: await firstDraws($, e, prefs) }
@@ -1267,9 +1264,7 @@ export const register: Register = on => {
 
     const ui = $.ui.resolve(e)
     const svg = svgOf(e.surface, ui)
-    const copy = (copied: string) => {
-      void $.ui.copy({ text: copied, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? 'Copied' : 'Could not copy here'))
-    }
+    const copy = copyOn($, e.surface)
 
     const base = await sessionLook($, e, lookOf(ui, active, e.surface, copy), replyNeeds(e.props.text, segments))
     const look = base.svg === undefined ? base : { ...base, isFirstDraw: await firstDraws($, e, active.prefs) }

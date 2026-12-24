@@ -819,16 +819,14 @@ export function spinnerRow(look: Look, word: string, frame: number, elapsedMs: n
 export function footerRow(look: Look, word: string, durationMs: number, stats: TurnStats | undefined) {
   const { Text } = look.ui
   const { palette } = look.skin
-  const facts = [
-    ...(stats === undefined || stats.tools === 0 ? [] : [`${stats.tools} tool${stats.tools === 1 ? '' : 's'}`]),
-  ]
+  const tools = stats === undefined || stats.tools === 0 ? '' : `${stats.tools} tool${stats.tools === 1 ? '' : 's'}`
   const hasDiff = stats !== undefined && stats.added + stats.removed > 0
 
   return (
     <Text color={palette.muted}>
       <Text color={palette.user}>{`${look.icons.done} `}</Text>
       {`${word} in ${formatDuration(durationMs)}`}
-      {facts.length > 0 ? `  ·  ${facts.join('  ·  ')}` : ''}
+      {tools === '' ? '' : `  ·  ${tools}`}
       {hasDiff ? '  ·  ' : ''}
       {hasDiff ? <Text color={palette.ok}>{`+${stats.added}`}</Text> : ''}
       {hasDiff ? <Text color={palette.err}>{` −${stats.removed}`}</Text> : ''}
@@ -850,17 +848,6 @@ export function askBand(look: Look, headers: readonly string[]) {
         </Text>
       ))}
     </Text>
-  )
-}
-
-// A vector card in a reply or under a tool row, a line's breath above and below it.
-function card(look: Look, Svg: SvgElement, built: { source: string; alt: string; entranceMs: number }, key: string) {
-  const { Box } = look.ui
-
-  return (
-    <Box marginY={1}>
-      <Svg source={sourceOf(look, key, built)} alt={built.alt} />
-    </Box>
   )
 }
 
@@ -898,8 +885,16 @@ function chartCard(look: Look, chart: Chart, source: string, Svg: SvgElement, co
   return drawn === null ? codeCard(look, 'mermaid', source, Svg, columns, key) : cardWithCopy(look, Svg, drawn, key, source)
 }
 
+// A diff as a vector card in a reply or under a tool row, a line's breath above and below it.
 export function diffCard(look: Look, Svg: SvgElement, input: DiffInput, shownPath: string, columns: number) {
-  return card(look, Svg, diffSvg(input, shownPath, look.skin.palette, cardWidth(columns)), 'diff')
+  const { Box } = look.ui
+  const built = diffSvg(input, shownPath, look.skin.palette, cardWidth(columns))
+
+  return (
+    <Box marginY={1}>
+      <Svg source={sourceOf(look, 'diff', built)} alt={built.alt} />
+    </Box>
+  )
 }
 
 export function terminalCard(look: Look, Svg: SvgElement, output: ShellOutput, isErrored: boolean, columns: number, key = 'copy-output') {
