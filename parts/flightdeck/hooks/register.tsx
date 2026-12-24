@@ -86,7 +86,7 @@ import {
 } from './core'
 import type { Panel } from './core'
 import { LOOKS, chooseLook } from '../../window/register'
-import { blocksSvg } from './blocks'
+import { BLOCKS_HEIGHT, blocksSvg } from './blocks'
 
 // The pane's id keeps its first name, so that the app still knows the pane.
 const PANE = 'flightdeck'
@@ -1179,7 +1179,7 @@ export const register: Register = (on, options) => {
       )
       // A drawing cannot use a theme's colour names: where the window is not painted, it takes the dark look's hex.
       const ink = C.gate.startsWith('#') ? C : WINDOW_COLORS.dark
-      const alt = `${calls} ${word}${errors > 0 ? `, ${errors} failed` : ''} in the last ${period.label}`
+      const alt = `${calls} ${word}${errors > 0 ? `, ${errors} failed` : ''} in the last ${period.label.replace(/^1 /, '')}`
       return (
         <Box flexDirection="column" borderStyle="round" borderColor={C.gate} paddingX={1} width={w}>
           <Box justifyContent="space-between">
@@ -1219,7 +1219,7 @@ export const register: Register = (on, options) => {
             </Box>
           ) : (
             // A surface without a picture element (the terminal's table has none) says the sentence in words.
-            'Svg' in els ? <els.Svg source={blocksSvg(list, ink)} alt={alt} /> : <Text color={C.dim}>{alt}</Text>
+            'Svg' in els ? <els.Svg source={blocksSvg(list, ink)} alt={alt} height={BLOCKS_HEIGHT} /> : <Text color={C.dim}>{alt}</Text>
           )}
           {isTerminal ? null : (
             <Box justifyContent="space-between">
