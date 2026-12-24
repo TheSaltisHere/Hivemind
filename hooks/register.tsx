@@ -1,14 +1,40 @@
+import { atom, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { register as deck } from '../parts/flightdeck/hooks/register'
 import { register as pet } from '../parts/pet/hooks/register'
+import { register as progress } from '../parts/progress/register'
 import { register as skin } from '../parts/skins/hooks/register'
 import { register as colors } from '../parts/window/register'
 
-// One mod out of four: the window's colors, the chat's style, the agent dashboard and the pet.
+const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+
+// Four mods in one, each on unless its switch in the plugin's settings is off: the pet, the GitHub look (the window's
+// colors and the chat's style), the dashboard, and the points that the pet and the dashboard show.
 export const register: Register = (on, options) => {
-  pet(on, options)
-  colors(on, options)
-  skin(on, options)
-  deck(on, options)
+  const isOn = (key: 'pet' | 'dashboard' | 'look') => options[key] !== false
+
+  if (isOn('pet')) {
+    pet(on, options)
+  }
+
+  if (isOn('look')) {
+    colors(on, options)
+    skin(on, options)
+  } else {
+    // A reload keeps the saved window mode but drops the colors, so the pet and dashboard must not think the window is painted.
+    on('session.start', { cwd: /$/ }, async ($, e, next) => {
+      await update($, windowMode, () => null).catch(() => undefined)
+
+      return next(e)
+    })
+  }
+
+  if (isOn('dashboard')) {
+    deck(on, options)
+  }
+
+  if (isOn('pet') || isOn('dashboard')) {
+    progress(on, options)
+  }
 }

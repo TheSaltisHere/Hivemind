@@ -469,6 +469,11 @@ function wayOf(going: Going, { pose, props, isStill }: Now): Way | undefined {
     return 'goal'
   }
 
+  // Holding up a sign it stands still.
+  if (pose === 'limit') {
+    return undefined
+  }
+
   if (!props.isWorking) {
     return going.x < going.end && (pose === 'idle' || going.way === 'home') ? 'home' : undefined
   }
@@ -585,7 +590,11 @@ function momentOf(going: Going): Moment | undefined {
 }
 
 /** All there is to draw on the stage: the little ones first, behind the pet and its things. */
-export function scene(going: Going, look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined }, crew: Pixel[] = []): Pixel[] {
+export function scene(
+  going: Going,
+  look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined; level?: number | undefined; sign?: [string, string] | undefined },
+  crew: Pixel[] = [],
+): Pixel[] {
   const width = going.end + HOME_INSET
   const moment: Partial<Moment> =
     going.hand !== undefined || (going.air !== undefined && going.air.rest === 0)

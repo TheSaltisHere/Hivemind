@@ -23,6 +23,9 @@ export const isAwake = (props: PetProps, shown: Shown, isFocused: boolean, isHel
   isCrewing(props, shown) ||
   // A signal is on its way, or a flag has not waited long enough yet; once it has, the timer stops until you are back.
   (props.ended?.count ?? shown.seenEnd) !== shown.seenEnd ||
+  // A sign is on its way, or still up.
+  (props.sign?.count ?? 0) !== (shown.seenSign ?? 0) ||
+  (shown.pose === 'limit' && shown.tick < (SHORT.get('limit') ?? 0)) ||
   shown.flag !== undefined ||
   ((shown.pose === 'cheering' || shown.pose === 'worried') && shown.tick < REACT_FOR) ||
   (isFlag(shown.pose) && shown.tick < FLAG_WAITS_AT)
@@ -37,7 +40,7 @@ const isDirecting = (props: PetProps) => !props.isWorking && props.helpers.some(
 const isResting = (state: State, props: PetProps) =>
   (state.pose === 'idle' || state.pose === 'asleep' || state.quiet >= REST_BREAK_EVERY) &&
   props.won.count === state.seenWon && props.ended.count === state.seenEnd && !isPending(props.doing) && state.flag === undefined &&
-  !isDirecting(props)
+  !isDirecting(props) && (props.sign?.count ?? 0) === (state.seenSign ?? 0)
 
 const REACT_FOR = seconds(3)
 const FLAG_WAITS_AT = seconds(2) // while you are away its time stands still here, so it stays up a while once you are back
@@ -80,6 +83,7 @@ export type State = {
   gaze: number
   flag?: Flag | undefined // to go up when the cheer or the worry is over
   seenStuck?: number
+  seenSign?: number // the sign's count as last shown
 }
 
 type Flag = 'finished' | 'stuck'
@@ -112,6 +116,7 @@ const SHORT: ReadonlyMap<Pose, number> = new Map<Pose, number>([
   ['refused', seconds(3)],
   ['finished', seconds(6)],
   ['stuck', seconds(6)],
+  ['limit', seconds(8)],
 ])
 // What a click sets off. A click on one of these interrupts nothing new.
 const REACTIONS: ReadonlySet<Pose> = new Set<Pose>([...TRICKS, 'dizzy', 'grumpy'])
@@ -122,10 +127,11 @@ const to = (state: State, pose: Pose): State => (state.pose === pose ? state : {
 /** A flag means nothing any more when a question is pending, when new work has begun, or when the red one is no longer on.
  * A green one is moot too while an agent works: the work is not done yet. */
 const isMoot = (pose: Pose, props: PetProps) =>
-  isFlag(pose) &&
-  (isPending(props.doing) ||
-    (props.isWorking && (pose === 'finished' || !props.stuck?.isOn)) ||
-    (pose === 'finished' && isDirecting(props))) // the work is not done while an agent still works
+  (isFlag(pose) &&
+    (isPending(props.doing) ||
+      (props.isWorking && (pose === 'finished' || !props.stuck?.isOn)) ||
+      (pose === 'finished' && isDirecting(props)))) || // the work is not done while an agent still works
+  (pose === 'limit' && isPending(props.doing)) // a question takes the sign down
 
 /** One tick on. */
 export function step(last: State, props: PetProps, isClicked = false, isAway = false): State {
@@ -142,11 +148,14 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
   }
   const isBusy = state.tick < (SHORT.get(state.pose) ?? 0) && !isMoot(state.pose, props)
 
-  if (won.count !== state.seenWon) {
+  // While the sign is up, a win, an end of the turn and a new stuck run wait until it is down: they are shown then.
+  const isSignUp = state.pose === 'limit' && isBusy
+
+  if (!isSignUp && won.count !== state.seenWon) {
     return { ...state, pose: won.win, tick: 0, seenWon: won.count, quiet: 0, paused: undefined, flag: undefined }
   }
 
-  if (ended.count !== state.seenEnd) {
+  if (!isSignUp && ended.count !== state.seenEnd) {
     const isGood = ended.isGood && !props.stuck?.isOn // an answer while the same run still fails is no success
 
     // Away, the turn ends with a flag: green for done, red for trouble.
@@ -162,12 +171,18 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
 
   // The red flag goes up when the same kind of run has failed again and again. It waits for a question to be answered.
   const stuckCount = props.stuck?.count ?? 0
-  if (stuckCount !== (state.seenStuck ?? 0) && !isPending(doing)) {
+  if (!isSignUp && stuckCount !== (state.seenStuck ?? 0) && !isPending(doing)) {
     if (props.stuck?.isOn) {
       return { ...state, pose: 'stuck', tick: 0, quiet: 0, seenStuck: stuckCount, paused: undefined }
     }
 
     state.seenStuck = stuckCount
+  }
+
+  // A usage limit nearly spent is held up once for each new sign. It waits for a question to be answered.
+  const signCount = props.sign?.count ?? 0
+  if (signCount !== (state.seenSign ?? 0) && !isPending(doing) && !isBusy) {
+    return { ...state, pose: 'limit', tick: 0, quiet: 0, seenSign: signCount, paused: undefined }
   }
 
   if (isClicked) {
@@ -298,6 +313,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
     pokes: 0,
     gaze: 0,
     seenStuck: props.stuck?.count ?? 0,
+    seenSign: props.sign?.count ?? 0,
     going: setOut(width),
     crew: { mates: [], more: 0 },
   }
@@ -372,7 +388,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
   const seats = state.room?.seats ?? seatsFor(state.going.end, clearOf(surface.beneath ?? [], width, false))
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
   const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced)
-  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps }, crewDrawn)
+  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps, level: props.level, sign: props.sign?.lines }, crewDrawn)
   const pixels = props.isLight ? onLight(drawn) : drawn
 
   return (

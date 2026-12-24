@@ -2,7 +2,10 @@ import { atom, read, update } from 'claude-code'
 import { refreshUsage as refreshSkinUsage } from '../../skins/hooks/register'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { AgentCard, Architect, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Roster, Turn, Usage, View } from '../../../types'
+import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Roster, Score, Spend, Turn, Usage, View, Waiting } from '../../../types'
+import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
+import { changeSaved } from '../../progress/saved'
+import { beat, bars, costAdded, dayKey, emptyAt, fmtHour, lastDays, spendFrom, spent } from './stats'
 import {
   DEFAULT_ARCHITECT,
   addCard,
@@ -102,6 +105,11 @@ const LOOK_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
 const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
 const deckClosed = atom({ plugin: 'hivemind', key: 'deckClosed' } as const, false)
+const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
+const pulse = atom({ plugin: 'hivemind', key: 'pulse' } as const, [])
+const waiting = atom({ plugin: 'hivemind', key: 'waiting' } as const, null)
+const spend = atom({ plugin: 'hivemind', key: 'spend' } as const, {})
+const costSeen = atom({ plugin: 'hivemind', key: 'costSeen' } as const, null)
 
 type ServerBlock = { type: string; id?: string; name?: string; tool_use_id?: string }
 
@@ -145,6 +153,15 @@ async function getView($: EngineInterface): Promise<View> {
 async function getRoster($: EngineInterface): Promise<Roster> {
   const r = normalize(DEFAULT_ROSTER, await read($, roster))
   return { architectTypes: listOf(r.architectTypes) }
+}
+async function getScore($: EngineInterface): Promise<Score> {
+  return scoreFrom(await read($, score))
+}
+async function getPulse($: EngineInterface): Promise<Beat[]> {
+  return listOf<Beat>(await read($, pulse))
+}
+async function getSpend($: EngineInterface): Promise<Spend> {
+  return spendFrom(await read($, spend))
 }
 
 async function say($: EngineInterface, who: string, text: string, kind: LogLine['kind'] = 'info', agentId: string | null = null) {
@@ -225,6 +242,8 @@ async function resetAll($: EngineInterface) {
   await update($, turn, () => DEFAULT_TURN)
   await update($, receipt, () => null)
   await update($, view, () => DEFAULT_VIEW)
+  await update($, waiting, () => null)
+  await update($, pulse, () => [])
   // The context gauge waits for the next measurement rather than showing the pre-clear fill.
   await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), tokens: null, compactions: 0, isCompactEstimate: false }))
 }
@@ -244,6 +263,36 @@ async function costNow($: EngineInterface): Promise<number | null> {
   return u?.cost?.usd ?? null
 }
 
+/** A cost step below a cent is not saved yet: it waits in the count until the steps add up to one. */
+const CENT = 0.01
+
+/**
+ * Adds the cost the session has run up since the last saved amount to today's spend. The count moves in the same
+ * write that checks it, so two measures at once never add the same cost twice.
+ */
+async function recordSpend($: EngineInterface, usd: number | undefined) {
+  if (usd === undefined) return
+  let added = 0
+  let claimed = false
+  try {
+    await update($, costSeen, seen => {
+      // The first reading since a resume is only a start: nothing is added for what the session cost before it.
+      if (seen === null) return usd
+      added = costAdded(seen, usd)
+      return added >= CENT ? usd : seen
+    })
+    if (added < CENT) return
+    claimed = true
+    const now = await $.clock.now()
+    const day = dayKey(now)
+    const saved = await changeSaved($, 'spend', spendFrom, s => spent(s, day, added, now))
+    await update($, spend, () => saved)
+  } catch {
+    // The panel is a view: a save that fails leaves the spend as it was, and the claimed cost is counted again next time.
+    if (claimed) await update($, costSeen, () => usd - added).catch(() => undefined)
+  }
+}
+
 async function noteMode($: EngineInterface, mode: string | undefined) {
   if (mode) await update($, main, m => (normalize(DEFAULT_MAIN, m).mode === mode ? normalize(DEFAULT_MAIN, m) : { ...normalize(DEFAULT_MAIN, m), mode }))
 }
@@ -252,6 +301,7 @@ async function noteMode($: EngineInterface, mode: string | undefined) {
 
 export const register: Register = (on, options) => {
   const cfg = parseConfig(options)
+  const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
 
@@ -278,6 +328,18 @@ export const register: Register = (on, options) => {
         limits: u.rateLimits.map(limitOf),
       }))
     }
+    // The week's spend is kept across sessions; the session's cost is read from here on, so its first measure adds only what comes after.
+    try {
+      const stored = await $.store.get('spend')
+      await update($, spend, () => spendFrom(stored))
+    } catch {
+      // Nothing saved, or no store: the panel starts empty.
+    }
+    try {
+      await update($, costSeen, seen => seen ?? u?.cost?.usd ?? 0)
+    } catch {
+      // Without a start reading the session's spend is not recorded (costAdded reads null as nothing to add).
+    }
     if (cfg.openOnStart) void openPane($, cfg).catch(() => undefined)
     await refreshStatus($, cfg)
     const done = await next(e)
@@ -295,7 +357,22 @@ export const register: Register = (on, options) => {
     }
     // The process goes on in another conversation, whose first request may find no fill: no compaction.
     if (e.reason === 'clear' || e.reason === 'resume') await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), hasFill: false }))
+    // The cost count starts again: after a clear from zero, after a resume from the first reading that follows.
+    if (e.reason === 'clear' || e.reason === 'resume') await update($, costSeen, () => (e.reason === 'clear' ? 0 : null))
     return next(e)
+  })
+
+  // The session waiting on the person: since when, and on what. Keeps `since` while it waits on the same thing.
+  on('session.state', async ($, e, next) => {
+    const result = await next(e)
+    if (e.status === 'waiting') {
+      const waitsOn = e.waitingFor ?? ''
+      const now = await $.clock.now()
+      await update($, waiting, w => (w && w.on === waitsOn ? w : { since: now, on: waitsOn }))
+    } else if ((await read($, waiting)) !== null) {
+      await update($, waiting, () => null)
+    }
+    return result
   })
 
   // Closed by mistake, the dashboard is one click away: a button in the bar under the message box, or a row in the right-click menu.
@@ -488,6 +565,7 @@ export const register: Register = (on, options) => {
       }
     })
     if (e.changed.includes('context')) await refreshStatus($, cfg)
+    await recordSpend($, e.cost?.usd)
     const done = await next(e)
     if (isStale) {
       await readCompactWindow($, e.context.window)
@@ -539,6 +617,15 @@ export const register: Register = (on, options) => {
     const g0 = await getGate($)
     const isSettled = settleCheck(g0, e.tool_use_id, didRun) !== g0
     if (isSettled) await update($, gate, g => settleCheck(normalizeGate(g), e.tool_use_id, didRun))
+    // Every call that ran, or ran and failed, counts on the pulse; a refused one does not.
+    if (didRun) {
+      try {
+        const minute = Math.floor((await $.clock.now()) / 60_000)
+        await update($, pulse, p => beat(listOf<Beat>(p), minute, ran.isError === true))
+      } catch {
+        // The pulse is a view: one missed call is one missed bar.
+      }
+    }
     // A background agent hands its report back through this tool; an architect's report is its advice.
     if (String(e.tool) === 'SubagentHandback') {
       const message = (e as unknown as { message?: unknown }).message
@@ -714,7 +801,7 @@ export const register: Register = (on, options) => {
     const mode = await read($, windowModeAtom)
     // On a window the mod painted, the panel takes the window's own colours.
     const C = colorsFor(cfg.palette, e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
-    const [m, u, a, g, cards, lp, lines, t, r, v, now, mono] = await Promise.all([
+    const [m, u, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, sp, wt] = await Promise.all([
       getMain($),
       getUsage($),
       getArchitect($),
@@ -727,7 +814,20 @@ export const register: Register = (on, options) => {
       getView($),
       $.clock.now(),
       (monoRead ??= readMono($)),
+      getScore($),
+      getPulse($),
+      getSpend($),
+      read($, waiting),
     ])
+    const minuteNow = Math.floor(now / 60_000)
+    const pulseLive = pu.some(b => b.at > minuteNow - 30)
+    const spendDays = lastDays(sp, now)
+    const spendTotal = spendDays.reduce((n, d) => n + d.usd, 0)
+    const fiveHour = u.limits.find(l => l.kind === 'five_hour')
+    const level = levelOf(sc.xp)
+    const nextExtra = EXTRAS.find(x => x.level > level.level)
+    // The waiting box's marker blinks only where the client can and the motion is on; else a plain ▶.
+    const hasBlink = hasClient && cfg.motion && !faulted.has(faultKey(e.surface, 'blink.tsx'))
     // The body's own width, down to the narrowest dock Claude Code seats (24): a wider drawing is cut off at the frame.
     const W = Math.max(24, e.props.bodyColumns)
     const layout = v.layout ?? cfg.layout
@@ -742,11 +842,15 @@ export const register: Register = (on, options) => {
     // A panel with nothing to show yet takes no room: most sessions never spawn an agent.
     const isEmpty: Record<Panel, boolean> = {
       main: false,
+      fuel: u.limits.length === 0,
       architect: !showArchitect,
       gate: g.recent.length === 0 && gateSummary(g).total === 0,
       agents: cards.length === 0,
       loops: lp.length === 0,
       receipt: !m.isRunning && !r,
+      level: false,
+      pulse: !pulseLive,
+      spend: spendTotal < 0.01,
       log: false,
     }
     const panels = cfg.panels.filter(p => !isEmpty[p])
@@ -835,6 +939,8 @@ export const register: Register = (on, options) => {
     const effortN = { low: 1, medium: 2, high: 3, xhigh: 4, max: 4 }[m.effort] ?? 0
     const ctxFill = contextFill(u)
     const ctxGauge = ctxFill.pct !== null ? gauge(ctxFill.pct, 10) : null
+    // The limits sit in the fuel panel when it is shown; the main box keeps them only when it is left out.
+    const mainLimits = cfg.panels.includes('fuel') ? [] : u.limits
     const mainPanel = (w: number) => (
       <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
         <Box justifyContent="space-between">
@@ -842,7 +948,11 @@ export const register: Register = (on, options) => {
             {modelName} · main
           </Text>
           <Box flexShrink={0}>
-            <Text color={m.isRunning ? C.main : C.dim}>{m.isRunning ? '● working' : '○ idle'}</Text>
+            {wt ? (
+              <Text color={C.amber}>● waiting</Text>
+            ) : (
+              <Text color={m.isRunning ? C.main : C.dim}>{m.isRunning ? '● working' : '○ idle'}</Text>
+            )}
           </Box>
         </Box>
         {line(
@@ -879,11 +989,11 @@ export const register: Register = (on, options) => {
               w - 4,
             )
           : null}
-        {u.costUsd !== null || u.limits.length > 0
+        {u.costUsd !== null || mainLimits.length > 0
           ? line(
               [
                 u.costUsd !== null ? { spans: [{ text: fmtUsd(u.costUsd), color: C.text }] } : null,
-                ...u.limits.slice(0, 2).map((l, i): Piece => {
+                ...mainLimits.slice(0, 2).map((l, i): Piece => {
                   const lg = gauge(l.pct, 5)
                   // The time to each reset where the line has room for it: both windows fit from 56 columns,
                   // so a wide pane's half column (59 at 120) has them; a window that doesn't fit is left out.
@@ -1039,6 +1149,189 @@ export const register: Register = (on, options) => {
                   </Box>
                 ))
             : null}
+        </Box>
+      )
+    }
+
+    // ---- fuel: the plan limits, and when the five-hour one runs out at this pace
+    const fuelPanel = (w: number) => {
+      const isHot = u.limits.some(l => l.pct >= 80)
+      const pace = fiveHour ? emptyAt(fiveHour, now) : null
+      return (
+        <Box flexDirection="column" borderStyle="round" borderColor={isHot ? C.amber : C.main} paddingX={1} width={w}>
+          <Text color={isHot ? C.amber : C.main} bold wrap="truncate">
+            FUEL
+          </Text>
+          {u.limits.slice(0, 2).map(l => {
+            const lg = gauge(l.pct, 10)
+            const resetIn = fmtResetIn(l.resetsAt, now)
+            return line(
+              [
+                {
+                  spans: [
+                    { text: `${limitLabel(l.kind)} `, dim: true },
+                    { text: lg.on, color: l.pct >= 80 ? C.warn : C.main },
+                    { text: lg.off, color: C.faint },
+                    { text: ` ${Math.round(l.pct)}%`, bold: true },
+                  ],
+                },
+                resetIn ? { spans: [{ text: `↻${resetIn}`, dim: true }], lead: 1 } : null,
+              ],
+              w - 4,
+              1,
+            )
+          })}
+          {pace !== null ? (
+            <Text color={pace === 'lasts' ? C.dim : C.amber} wrap="wrap">
+              {pace === 'lasts' ? 'at this pace: lasts until the reset' : `at this pace: empty around ${fmtHour(pace)}`}
+            </Text>
+          ) : null}
+        </Box>
+      )
+    }
+
+    // ---- level: what the pet has earned, and the next thing it wears
+    const lvlGauge = gauge((level.into * 100) / level.needs, 10)
+    const levelPanel = (w: number) => (
+      <Box flexDirection="column" borderStyle="round" borderColor={C.arch} paddingX={1} width={w}>
+        <Box justifyContent="space-between">
+          <Text color={C.arch} bold wrap="truncate">
+            {`LEVEL ${level.level}`}
+          </Text>
+          {isPetOn ? (
+            <Box flexShrink={1} overflow="hidden">
+              <Text color={C.dim} wrap="truncate">
+                {nextExtra ? `next: ${nextExtra.name}` : 'all earned'}
+              </Text>
+            </Box>
+          ) : null}
+        </Box>
+        {line(
+          [
+            { spans: [{ text: lvlGauge.on, color: C.arch }, { text: lvlGauge.off, color: C.faint }] },
+            { spans: [{ text: `${level.into}/${level.needs} XP` }], fill: true },
+          ],
+          w - 4,
+          1,
+        )}
+        <Text color={C.dim} wrap="truncate">
+          {`tests ${sc.tests} · commits ${sc.commits} · merges ${sc.merges}`}
+        </Text>
+      </Box>
+    )
+
+    // ---- pulse: the calls of the last 30 minutes, one bar a minute, red where a call failed
+    const pulsePanel = (w: number) => {
+      const count = Math.min(30, w - 4)
+      const runs: { text: string; color: string }[] = []
+      for (const b of bars(pu, minuteNow, count)) {
+        const color = b.isError ? C.warn : b.isQuiet ? C.faint : C.gate
+        const last = runs[runs.length - 1]
+        if (last && last.color === color) last.text += b.glyph
+        else runs.push({ text: b.glyph, color })
+      }
+      return (
+        <Box flexDirection="column" borderStyle="round" borderColor={C.gate} paddingX={1} width={w}>
+          <Box justifyContent="space-between">
+            <Text color={C.gate} bold>
+              PULSE
+            </Text>
+            <Box flexShrink={0}>
+              <Text color={C.dim}>{`last ${count} min`}</Text>
+            </Box>
+          </Box>
+          <Box overflow="hidden">
+            <Text wrap="truncate" {...(mono ? { mono: true } : {})}>
+              {runs.map(r => (
+                <Text color={r.color}>
+                  {r.text}
+                </Text>
+              ))}
+            </Text>
+          </Box>
+        </Box>
+      )
+    }
+
+    // ---- spend: what the last seven days cost, by day
+    const spendPanel = (w: number) => {
+      const top = Math.max(...spendDays.map(d => d.usd))
+      return (
+        <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
+          <Box justifyContent="space-between">
+            <Text>
+              <Text color={C.main} bold>
+                SPENT
+              </Text>
+              <Text color={C.dim}>{' last 7 days'}</Text>
+            </Text>
+            <Box flexShrink={0}>
+              <Text color={C.text} bold>
+                {fmtUsd(spendTotal)}
+              </Text>
+            </Box>
+          </Box>
+          <Box flexWrap="wrap" columnGap={2}>
+            {spendDays
+              .filter(d => d.usd > 0)
+              .map(d => (
+                <Box flexShrink={0}>
+                  <Text>
+                    <Text color={C.dim}>{`${d.label} `}</Text>
+                    <Text color={C.main}>{'▰'.repeat(Math.max(1, Math.round((d.usd / top) * 6)))}</Text>
+                    <Text color={C.dim}>{` ${d.usd.toFixed(2)}`}</Text>
+                  </Text>
+                </Box>
+              ))}
+          </Box>
+        </Box>
+      )
+    }
+
+    // ---- waiting: the session waits on the person; a boxed row under the title, or a plain first row in mini
+    const waitingDetail = (waitsOn: string) => {
+      if (waitsOn === 'permission prompt') {
+        // Prompts come one at a time: the oldest one whose call is still open is the one the person is asked about.
+        const ask = g.recent.find(c => c.verdict === 'ask' && callLoop.has(c.id))
+        return ask ? `wants to run: ${ask.detail}` : 'needs your OK'
+      }
+      if (waitsOn === 'input needed') return 'has a question for you'
+      return 'needs your answer'
+    }
+    const waitingMarker = hasBlink ? (
+      <els.Client key="waiting-blink" module="./blink.tsx" props={{ color: C.amber, off: C.line }} />
+    ) : (
+      <Text color={C.amber}>▶</Text>
+    )
+    const waitingRow = (w: number, boxed: boolean) => {
+      if (!wt) return null
+      if (!boxed) {
+        return (
+          <Box columnGap={1} overflow="hidden" width={w}>
+            {waitingMarker}
+            <Text color={C.amber} bold wrap="truncate">
+              WAITING FOR YOU
+            </Text>
+            <Text color={C.dim} wrap="truncate">
+              {waitingDetail(wt.on)}
+            </Text>
+          </Box>
+        )
+      }
+      return (
+        <Box flexDirection="column" borderStyle="round" borderColor={C.amber} paddingX={1} width={w}>
+          <Box justifyContent="space-between" columnGap={1}>
+            <Box columnGap={1} overflow="hidden" flexShrink={1}>
+              {waitingMarker}
+              <Text color={C.amber} bold wrap="truncate">
+                WAITING FOR YOU
+              </Text>
+            </Box>
+            <Box flexShrink={0}>{clock('waiting-clock', wt.since, null, C.amber)}</Box>
+          </Box>
+          <Text color={C.dim} wrap="truncate">
+            {waitingDetail(wt.on)}
+          </Text>
         </Box>
       )
     }
@@ -1247,7 +1540,9 @@ export const register: Register = (on, options) => {
     // ---- log: whatever rows the other panels leave, 4 to 8
     // The main box's speed line, the legend's gap and the gap above the log are a row each.
     const used = 2 + legendGap + 5 + (m.speed ? 1 : 0) + 1 + (showArchitect ? 6 : 0) + 6 + (v.gateOpen ? 5 : 0) +
-      (cards.length > cfg.maxCards ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3
+      (cards.length > cfg.maxCards ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3 +
+      (panels.includes('fuel') ? 4 : 0) + (panels.includes('level') ? 5 : 0) + (panels.includes('pulse') ? 4 : 0) +
+      (panels.includes('spend') ? 4 : 0) + (wt ? 4 : 0)
     const bodyRows = e.props.scroll?.bodyRows ?? e.viewport?.rows ?? 40
     const nLog = logRows(bodyRows, used)
     const shownLines = (viewed ? lines.filter(l => l.agentId === viewed) : lines).slice(-nLog)
@@ -1281,17 +1576,28 @@ export const register: Register = (on, options) => {
     const draw = (p: Panel, w: number) =>
       p === 'main'
         ? mainPanel(w)
-        : p === 'architect'
-          ? architectPanel(w)
-          : p === 'gate'
-            ? gatePanel(w)
-            : p === 'agents'
-              ? agentsPanel(w)
-              : p === 'loops'
-                ? loopsPanel(w)
-                : p === 'receipt'
-                  ? receiptPanel(w)
-                  : logPanel(w)
+        : p === 'fuel'
+          ? fuelPanel(w)
+          : p === 'architect'
+            ? architectPanel(w)
+            : p === 'gate'
+              ? gatePanel(w)
+              : p === 'agents'
+                ? agentsPanel(w)
+                : p === 'loops'
+                  ? loopsPanel(w)
+                  : p === 'receipt'
+                    ? receiptPanel(w)
+                    : p === 'level'
+                      ? levelPanel(w)
+                      : p === 'pulse'
+                        ? pulsePanel(w)
+                        : p === 'spend'
+                          ? spendPanel(w)
+                          : logPanel(w)
+
+    // The boxes that stand on their own: no connector before them or after them.
+    const isLoose = (p: Panel | undefined) => p === 'fuel' || p === 'level' || p === 'pulse' || p === 'spend'
 
     // Panels with the flow between them; the agents panel draws its own rails.
     const column = (ps: Panel[], w: number) => {
@@ -1305,7 +1611,14 @@ export const register: Register = (on, options) => {
           {ps.map((p, i) => {
             const prev = ps[i - 1]
             const link =
-              i === 0 || p === 'agents' || (prev === 'agents' && agentsEndsConnected) || p === 'log' || p === 'loops' || prev === 'loops'
+              i === 0 ||
+              p === 'agents' ||
+              (prev === 'agents' && agentsEndsConnected) ||
+              p === 'log' ||
+              p === 'loops' ||
+              prev === 'loops' ||
+              isLoose(p) ||
+              isLoose(prev)
                 ? null
                 : rail(`link-${p}`, p === 'architect' ? advising : m.isRunning, p === 'architect' ? C.arch : C.main, w)
             return (
@@ -1329,6 +1642,7 @@ export const register: Register = (on, options) => {
       const mg = ctxFill.pct !== null ? gauge(ctxFill.pct, 6) : null
       return (
         <Box flexDirection="column" width={W}>
+          {waitingRow(W, false)}
           {line(
             [
               {
@@ -1402,8 +1716,8 @@ export const register: Register = (on, options) => {
     const body = isWide ? (
       <Box flexDirection="column">
         <Box columnGap={2}>
-          {column(panels.filter(p => p === 'main' || p === 'architect' || p === 'gate'), colW)}
-          {column(panels.filter(p => p === 'agents' || p === 'loops' || p === 'receipt'), colW)}
+          {column(panels.filter(p => p === 'main' || p === 'fuel' || p === 'architect' || p === 'gate'), colW)}
+          {column(panels.filter(p => p === 'agents' || p === 'loops' || p === 'receipt' || p === 'level' || p === 'pulse' || p === 'spend'), colW)}
         </Box>
         {panels.includes('log') ? logPanel(W) : null}
       </Box>
@@ -1417,7 +1731,12 @@ export const register: Register = (on, options) => {
         {line(
           [
             W >= 40 ? { spans: [{ text: 'HIVEMIND', bold: true }, { text: ' ·', color: C.dim, bold: true }] } : null,
-            { spans: [{ text: modelName.toUpperCase(), color: C.main, bold: true }, { text: m.isRunning ? ' WORKS' : ' IDLE', bold: true }] },
+            {
+              spans: [
+                { text: modelName.toUpperCase(), color: C.main, bold: true },
+                wt ? { text: ' WAITING', color: C.amber, bold: true } : { text: m.isRunning ? ' WORKS' : ' IDLE', bold: true },
+              ],
+            },
             showArchitect
               ? {
                   spans: [
@@ -1432,6 +1751,7 @@ export const register: Register = (on, options) => {
           1,
           'center',
         )}
+        {waitingRow(W, true)}
         <Box key="legend" justifyContent="center" columnGap={2} marginBottom={legendGap}>
           {legend.map(l => (
             <Box flexShrink={0}>

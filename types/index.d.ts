@@ -255,10 +255,27 @@ export type PetProps = {
   doing: Doing
   won: Won
   stuck?: Stuck | undefined
+  level?: number | undefined // what it has earned decides what it wears
+  sign?: LimitSign | undefined
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
 }
+
+/** Points earned for real work, kept across sessions, and what they were earned for. */
+export type Score = { xp: number; tests: number; commits: number; merges: number }
+
+/** The sign the pet holds up when a usage limit is nearly spent: a count that moves with each new one, and its two lines. */
+export type LimitSign = { count: number; lines: [string, string] }
+
+/** One minute's tool calls: `at` is the minute since the epoch. */
+export type Beat = { at: number; calls: number; errors: number }
+
+/** Since when the session waits on the person, and on what. */
+export type Waiting = { since: number; on: string }
+
+/** Dollars by local day, `2026-12-24`. */
+export type Spend = Record<string, number>
 
 declare module 'claude-code' {
   // What skins adds to `$` for other mods.
@@ -326,6 +343,14 @@ declare module 'claude-code' {
       won: Won
       stuck: Stuck
       crew: Helper[]
+
+      score: Score
+      limitSign: LimitSign
+      pulse: Beat[]
+      waiting: Waiting | null
+      spend: Spend
+      // The session's cost as last added to `spend`; null before the first reading.
+      costSeen: number | null
     }
   }
 }
