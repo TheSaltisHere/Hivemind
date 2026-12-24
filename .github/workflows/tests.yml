@@ -1,0 +1,57 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    # `edited` also runs it when a pull request is pointed at another branch.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        # xcode-27 is macOS 27: macos-latest is still macOS 26.
+        os: [xcode-27, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --global @anthropic-ai/claude-code@latest
+      - run: claude --version
+      - run: claude plugin validate . --profile directory --strict
+      - run: claude plugin test .
+
+  # The branch rules on GitHub ask for the two jobs below by name: rename one, and its rule waits for ever.
+  passed:
+    name: tests passed
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.tests.result }}
+        run: test "$RESULT" = success
+
+  source:
+    name: comes from staging
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          BASE: ${{ github.base_ref }}
+          FROM: ${{ github.event.pull_request.head.repo.full_name }}:${{ github.head_ref }}
+          STAGING: ${{ github.repository }}:staging
+        run: |
+          if [ "$BASE" = main ] && [ "$FROM" != "$STAGING" ]; then
+            echo "::error::main only takes pull requests from staging. Choose Edit next to this pull request's title and change its base from main to staging."
+            exit 1
+          fi
