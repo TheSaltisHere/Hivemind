@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import { refreshUsage as refreshSkinUsage } from '../../skins/hooks/register'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Spend, Turn, Usage, View, Waiting } from '../../../types'
+import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Spend, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
 import { changeSaved } from '../../progress/saved'
 import { beat, bars, costAdded, dayKey, emptyAt, fmtHour, lastDays, spendFrom, spent } from './stats'
@@ -967,7 +967,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" borderStyle="round" borderColor={C.arch} paddingX={1} width={w}>
           <Box justifyContent="space-between">
             <Text color={C.arch} bold wrap="truncate">
-              {'ARCHITECT'} · {advising ? 'advising' : 'on call'}
+              ARCHITECT · {advising ? 'advising' : 'on call'}
             </Text>
             <Box flexShrink={0}>
               <Text>
@@ -990,19 +990,17 @@ export const register: Register = (on, options) => {
           ) : (
             <Text color={C.dim}>not consulted yet</Text>
           )}
-          {(
-            <Box flexWrap="wrap" columnGap={2}>
-              {(['before a plan', 'error repeats', 'before done'] as const).map(mo => {
-                const isOn = lastConsult?.moment === mo
-                return (
-                  <Text color={isOn ? C.arch : C.dim} bold={isOn}>
-                    {isOn ? '◆' : '◇'} {mo}
-                  </Text>
-                )
-              })}
-              <Text color={C.faint}>(inferred)</Text>
-            </Box>
-          )}
+          <Box flexWrap="wrap" columnGap={2}>
+            {(['before a plan', 'error repeats', 'before done'] as const).map(mo => {
+              const isOn = lastConsult?.moment === mo
+              return (
+                <Text color={isOn ? C.arch : C.dim} bold={isOn}>
+                  {isOn ? '◆' : '◇'} {mo}
+                </Text>
+              )
+            })}
+            <Text color={C.faint}>(inferred)</Text>
+          </Box>
           {a.lastAdvice ? (
             <Text color={C.arch} wrap="truncate">
               » {a.lastAdvice}
@@ -1038,7 +1036,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" borderStyle="round" borderColor={C.gate} paddingX={1} width={w}>
           <Box justifyContent="space-between">
             <Text color={C.gate} bold wrap="truncate">
-              {'GATE'} · permissions
+              GATE · permissions
             </Text>
             <Box flexShrink={0}>
               <Text color={C.dim}>{`${s.total} checks`}</Text>
@@ -1461,7 +1459,7 @@ export const register: Register = (on, options) => {
           )}
           {isReview ? (
             <Text color={C.arch} wrap="wrap">
-              {'architect reviewing before done (inferred)'}
+              architect reviewing before done (inferred)
             </Text>
           ) : null}
         </Box>
