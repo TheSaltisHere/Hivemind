@@ -186,3 +186,11 @@ test('a radar value below min or above a given max is null', () => {
   expect(parseMermaid('radar-beta\n  axis a, b, c\n  max 10\n  curve x{-5, 50, 10}')).toBe(null)
   expect((parseMermaid('radar-beta\n  axis a, b, c\n  max 10\n  curve x{1, 5, 10}') as Radar).kind).toBe('radar')
 })
+
+test('an edge label may start with a dash or an equals sign', () => {
+  for (const [edge, label] of [['-- -1 -->', '-1'], ['-- -v -->', '-v'], ['-- --verbose -->', '--verbose'], ['-- =0 -->', '=0'], ['== =0 ==>', '=0'], ['-. -1 .->', '-1']]) {
+    const flow = parseMermaid(`flowchart LR\n A ${edge} B`)
+
+    expect([edge, flow?.kind === 'flow' ? flow.edges.map(one => [one.to, one.label]) : null]).toEqual([edge, [['B', label]]])
+  }
+})

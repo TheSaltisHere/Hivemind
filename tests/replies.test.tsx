@@ -163,3 +163,16 @@ test('a usage ring has no custom property left', () => {
 
   expect(svg.source).not.toContain('--len')
 })
+
+test('a very long run of backticks is read in time', () => {
+  const text = '`'.repeat(100_000) + 'a`'
+  let took = Infinity
+
+  for (let i = 0; i < 3 && took >= 300; i += 1) {
+    const started = performance.now()
+    splitReply(text)
+    took = Math.min(took, performance.now() - started)
+  }
+
+  expect(took < 300).toBe(true)
+})

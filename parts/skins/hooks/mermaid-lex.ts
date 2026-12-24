@@ -10,8 +10,9 @@ const STYLING = /^(?:class\s+\w[\w-]*(?:\s*,\s*\w[\w-]*)*\s+\w[\w-]*$|style\s+\w
 
 // An edge: `-->`, `---`, `-.->`, `==>`, its label between pipes or between the dashes. An end in a cross or a circle
 // (`--x`, `--o`) is not one this draws, and must not be read as a label that swallows the next box.
+// A label may start with a dash after a space: `-- -1 -->`, `-- --verbose -->`.
 export const EDGE =
-  /^(?:(-->|---(?![xo])|-\.->|-\.-(?![xo])|==>|===(?![xo]))\s*(?:\|([^|]*)\|)?|(--|-\.|==)(?![xo])\s*("[^"]*"|[^|>\-=\s"](?:(?!--[xo]|==[xo]|\.-[xo])[^>])*?)\s*(-->|---|\.->|\.-|==>|===))\s*/
+  /^(?:(-->|---(?![xo])|-\.->|-\.-(?![xo])|==>|===(?![xo]))\s*(?:\|([^|]*)\|)?|(--|-\.|==)(?![xo])\s*("[^"]*"|(?:[^|>\-=\s"]|(?<=\s)[-=](?![-=>])|(?<=\s)--(?=\w))(?:(?!--[xo]|==[xo]|\.-[xo])[^>])*?)\s*(-->|---|\.->|\.-|==>|===))\s*/
 
 export const lineOf = (op: string): 'solid' | 'dotted' | 'thick' => (op.includes('.') ? 'dotted' : op.includes('=') ? 'thick' : 'solid')
 

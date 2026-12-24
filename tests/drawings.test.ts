@@ -172,3 +172,23 @@ test('a formula of 150 terms at 700 wide is not drawn; a normal one is', () => {
   expect(mathSvg(long, palette, 700)).toBe(null)
   expect(mathSvg('x^2', palette, 700) === null).toBe(false)
 })
+
+test('a link along a row passes under the tallest thing it goes by', () => {
+  const source = chartSvg(parseMermaid('block-beta\n columns 3\n a\n block:g\n columns 1\n x\n y\n z\n end\n c\n a -- "reads" --> c') as never, palette, 700)?.source ?? ''
+  const line = Number(/<path d="M[\d.]+ [\d.]+V([\d.]+)H/.exec(source)?.[1])
+  const feet = [...source.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/g)].slice(0, -1).map(match => Number(match[1]) + Number(match[2]))
+
+  // The group and its three boxes, and the two ends; the card's own border comes last and is left out.
+  expect(feet.length).toBe(6)
+  expect(line > Math.max(...feet)).toBe(true)
+  expect(line + 12 < Number(/height="([\d.]+)"/.exec(source)?.[1])).toBe(true)
+})
+
+test('a loop on a box does not reach the box beside it', () => {
+  const source = chartSvg(parseMermaid('flowchart TD\n R --> A\n R --> B\n A -->|retry| A') as never, palette, 480)?.source ?? ''
+  const [, from, reach] = /<path d="M([\d.]+) [\d.]+C([\d.]+) [^"]*"[^>]*\/><text[^>]*>retry</.exec(source) ?? []
+  const lefts = [...source.matchAll(/<rect x="([\d.]+)"/g)].map(match => Number(match[1])).filter(x => x > Number(from))
+
+  expect(lefts.length > 0).toBe(true)
+  expect(Number(from) + (Number(reach) - Number(from)) * 0.75 < Math.min(...lefts)).toBe(true)
+})
