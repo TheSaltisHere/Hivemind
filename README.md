@@ -20,7 +20,7 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Waiting for you:** a blinking line on top when Claude needs your answer.
   - **Fuel:** your usage limits, and about when the 5-hour one runs out at your pace.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
-  - **Pulse:** how busy Claude was over the last 30 minutes, or up to 6 hours if you pick that; red where something
+  - **Pulse:** how busy Claude was in this session over the last hour, 24 hours, week or month; red where something
     failed.
   - **Spent:** what this session has cost so far, straight from Claude Code, and what the last turn cost. On a monthly
     plan it is only an estimate.

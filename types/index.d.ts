@@ -268,7 +268,7 @@ export type Score = { xp: number; tests: number; commits: number; merges: number
 /** The usage limit sign: `count` moves with each new one, `shown` is the last one held up in full, `limit` is what it is for. */
 export type LimitSign = { count: number; shown: number; limit: { kind: string; pct: number; resetsAt: number } | null }
 
-/** One minute's tool calls: `at` is the minute since the epoch. */
+/** Tool calls counted together: `at` is the minute since the epoch, or the first minute of their hour or day once they are older. */
 export type Beat = { at: number; calls: number; errors: number }
 
 /** Since when the session waits on the person, and on what. */

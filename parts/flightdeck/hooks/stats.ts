@@ -5,15 +5,18 @@ const MINUTE = 60_000
 const WINDOW_MS = 5 * 60 * MINUTE
 const MIN_ELAPSED_MS = 30 * MINUTE
 const MIN_PCT = 10
-/** How far back the pulse can look, in minutes. */
+const HOUR = 60
+const DAY = 24 * HOUR
+const WEEK = 7 * DAY
+/** How far back the pulse can look, and how much time one bar stands for, in minutes. */
 export const PERIODS = [
-  { minutes: 30, label: '30 min' },
-  { minutes: 60, label: '1 hour' },
-  { minutes: 180, label: '3 hours' },
-  { minutes: 360, label: '6 hours' },
+  { minutes: HOUR, per: 2, label: '1 hour' },
+  { minutes: DAY, per: HOUR, label: '24 hours' },
+  { minutes: WEEK, per: 6 * HOUR, label: '1 week' },
+  { minutes: 30 * DAY, per: DAY, label: '1 month' },
 ] as const
-/** The longest of them: how long a minute's calls are kept. */
-export const LONGEST = 360
+/** The longest of them: how long calls are kept. */
+export const LONGEST = 30 * DAY
 const GLYPHS = '▁▂▃▄▅▆▇█'
 
 /**
@@ -44,13 +47,25 @@ export function fmtHour(ms: number): string {
   return `${hour % 12 || 12}:${minute} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
-/** Records one call in `minute` (minutes since the epoch), and keeps the last six hours. */
+/** What a call of minute `at` is counted under: its minute for an hour, then its hour for a week, then its day. */
+const keptAt = (at: number, minute: number) => {
+  const size = at > minute - HOUR ? 1 : at > minute - WEEK ? HOUR : DAY
+  return Math.floor(at / size) * size
+}
+
+/** Records one call in `minute` (minutes since the epoch), and keeps the last month: the older, the coarser. */
 export function beat(list: Beat[], minute: number, isError: boolean): Beat[] {
-  const next = list.filter(b => b.at > minute - LONGEST)
-  const errors = isError ? 1 : 0
-  const found = next.find(b => b.at === minute)
-  if (!found) return [...next, { at: minute, calls: 1, errors }]
-  return next.map(b => (b === found ? { ...b, calls: b.calls + 1, errors: b.errors + errors } : b))
+  const next: Beat[] = []
+  for (const b of [...list, { at: minute, calls: 1, errors: isError ? 1 : 0 }]) {
+    if (b.at <= minute - LONGEST) continue
+    const at = keptAt(b.at, minute)
+    const same = next.find(n => n.at === at)
+    if (same) {
+      same.calls += b.calls
+      same.errors += b.errors
+    } else next.push({ ...b, at })
+  }
+  return next
 }
 
 export type Bar = { glyph: string; isError: boolean; isQuiet: boolean }

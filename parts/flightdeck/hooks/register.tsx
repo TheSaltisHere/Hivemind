@@ -1121,10 +1121,11 @@ export const register: Register = (on, options) => {
 
     // ---- pulse: the calls of the period picked in its menu, red where one failed
     const pulsePanel = (w: number) => {
-      // Some 30 bars, or as many as fit, whatever the period: each stands for `per` minutes.
-      const per = Math.ceil(v.pulseFor / Math.min(30, w - 4))
+      const period = PERIODS.find(p => p.minutes === v.pulseFor) ?? PERIODS[0]
+      // Where its bars do not fit, each stands for twice the time, or three times.
+      const per = period.per * Math.ceil(period.minutes / period.per / (w - 4))
       const runs: { text: string; color: string }[] = []
-      for (const b of bars(pu, minuteNow, Math.ceil(v.pulseFor / per), per)) {
+      for (const b of bars(pu, minuteNow, Math.ceil(period.minutes / per), per)) {
         const color = b.isError ? C.warn : b.isQuiet ? C.faint : C.gate
         const last = runs[runs.length - 1]
         if (last && last.color === color) last.text += b.glyph
@@ -1140,7 +1141,7 @@ export const register: Register = (on, options) => {
               <Select
                 key="pulse-for"
                 label="last"
-                value={String(v.pulseFor)}
+                value={String(period.minutes)}
                 options={PERIODS.map(p => ({ value: String(p.minutes), label: p.label }))}
                 onSelect={value => update($, view, x => ({ ...normalize(DEFAULT_VIEW, x), pulseFor: Number(value) }))}
               />

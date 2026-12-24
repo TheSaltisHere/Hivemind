@@ -1,4 +1,5 @@
-import { beat, bars, emptyAt, fmtHour } from '../parts/flightdeck/hooks/stats'
+import { PERIODS, beat, bars, emptyAt, fmtHour } from '../parts/flightdeck/hooks/stats'
+import type { Beat } from '../types'
 import { expect, test } from 'claude-code/testing'
 
 const MIN = 60_000
@@ -45,15 +46,52 @@ test('fmtHour is local time to the nearest ten minutes, as the clock reads it', 
   expect(fmtHour(at(9, 7))).toBe('9:10 AM')
 })
 
-test('beat counts a call in its minute and keeps the last six hours only', () => {
+test('beat counts a call in its minute, then by the hour, then by the day, for a month', () => {
   let list = beat([], 100, false)
   list = beat(list, 100, true)
   expect(list).toEqual([{ at: 100, calls: 2, errors: 1 }])
   list = beat(list, 101, false)
   expect(list.map(b => b.at)).toEqual([100, 101])
-  // A minute 360 or more before the newest is dropped; 359 before is kept.
-  const old = beat([{ at: 640, calls: 1, errors: 0 }, { at: 641, calls: 1, errors: 0 }], 1000, false)
-  expect(old.map(b => b.at)).toEqual([641, 1000])
+
+  const now = 100 * 1440 + 725   // day 100, 12:05
+  const one = (at: number) => ({ at, calls: 1, errors: 1 })
+  const input = [one(now - 59), one(now - 60), one(now - 180), one(now - 179), one(now - 7 * 1440), one(now - 30 * 1440), one(now - 30 * 1440 + 1)]
+  const copy = structuredClone(input) as Beat[]
+  const kept = beat(input, now, true)
+  expect(input).toEqual(copy)
+  expect(kept).toEqual([
+    one(now - 59),
+    { at: Math.floor((now - 60) / 60) * 60, calls: 1, errors: 1 },
+    { at: Math.floor((now - 180) / 60) * 60, calls: 2, errors: 2 },
+    { at: Math.floor((now - 7 * 1440) / 1440) * 1440, calls: 1, errors: 1 },
+    { at: Math.floor((now - 30 * 1440 + 1) / 1440) * 1440, calls: 1, errors: 1 },
+    one(now),
+  ])
+})
+
+test('every period counts each of its calls once, whatever grouping they are kept in', () => {
+  let seed = 7
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+  const start = 1000 * 1440
+  let minute = start
+  let list: Beat[] = []
+  const all: number[] = []
+  for (let i = 0; i < 4000; i++) {
+    minute += Math.floor(random() ** 6 * 400)
+    list = beat(list, minute, false)
+    all.push(minute)
+    if (i % 200 === 199 || i === 3999) {
+      for (const p of PERIODS) {
+        const count = p.minutes / p.per
+        const newest = Math.floor(minute / p.per)
+        const fromAll = Array.from({ length: count }, (_, i) => all.filter(m => Math.floor(m / p.per) === newest - (count - 1 - i)).length)
+        const fromList = Array.from({ length: count }, (_, i) =>
+          list.filter(b => Math.floor(b.at / p.per) === newest - (count - 1 - i)).reduce((n, b) => n + b.calls, 0))
+        expect([p.label, fromList]).toEqual([p.label, fromAll])
+        expect(list.length).toBeLessThanOrEqual(260)
+      }
+    }
+  }
 })
 
 test('bars shows the last minutes, oldest first, scaled to the busiest one', () => {

@@ -108,7 +108,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
         expect([title, text.includes(title)]).toEqual([title, true])
       }
       if (columns >= 40) {
-        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', '"value":"30"', 'all earned']) {
+        for (const value of ['at this pace: empty around 12:10 PM', '640/700 XP', 'tests 12 · commits 5 · merges 2', '"value":"60"', 'all earned']) {
           expect([value, text.includes(value)]).toEqual([value, true])
         }
       }
@@ -317,27 +317,31 @@ test('a kept gate comes back with no question open, and the same total', () => {
 })
 
 test('an old pulse kept from before is not drawn as new', { options: { panels: ALL } }, async ($, on) => {
-  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 400, calls: 3, errors: 0 }] })
+  await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 31 * 1440, calls: 3, errors: 0 }] })
   expect(await drawn($, 66, 'desktop')).not.toContain('PULSE')
 })
 
 test('the menu on the pulse picks how far back it looks', { options: { panels: 'pulse' } }, async ($, on) => {
   const { state } = await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 100, calls: 3, errors: 1 }] })
-  // Nothing in the last 30 minutes: the box is there all the same, so that its menu can be reached.
+  // Nothing in the last hour: the box is there all the same, so that its menu can be reached.
   const before = await drawn($, 66, 'desktop')
   expect(before).toContain('PULSE')
   expect(before).not.toContain('█')
 
-  await $.ui.select({ plugin: 'hivemind', key: 'pulse-for', value: '180' } as never)
-  expect((state.get('view') as { pulseFor: number }).pulseFor).toBe(180)
+  await $.ui.select({ plugin: 'hivemind', key: 'pulse-for', value: '1440' } as never)
+  expect((state.get('view') as { pulseFor: number }).pulseFor).toBe(1440)
   const after = await drawn($, 66, 'desktop')
   expect(after).toContain('█')
+
+  // A period of an earlier version falls back to the first one.
+  state.set('view', { pulseFor: 180 })
+  expect(await drawn($, 66, 'desktop')).toContain('"value":"60"')
 })
 
 test('the bars of each period fill the width they have, up to 30', { options: { panels: 'pulse' } }, async ($, on) => {
   const { state } = await started($, on, { pulse: [{ at: Math.floor(NOW / 60_000) - 100, calls: 3, errors: 1 }] })
-  // 20 cells at the narrowest: 15 bars of 2 minutes, 20 of 3, 20 of 9 and 20 of 18.
-  for (const [width, counts] of [[24, [15, 20, 20, 20]], [40, [30, 30, 30, 30]], [66, [30, 30, 30, 30]]] as const) {
+  // 20 cells at the narrowest: each bar stands for twice the time there.
+  for (const [width, counts] of [[24, [15, 12, 14, 15]], [40, [30, 24, 28, 30]], [66, [30, 24, 28, 30]]] as const) {
     for (const [i, period] of PERIODS.entries()) {
       state.set('view', { pulseFor: period.minutes })
       const text = await drawn($, width, 'desktop')
