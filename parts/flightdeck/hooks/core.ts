@@ -25,7 +25,7 @@ import type {
 export const ARCHITECT = /advisor|architect/i
 export const MAX_CARDS = 3
 
-export const DEFAULT_MAIN: Main = { model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null }
+export const DEFAULT_MAIN: Main = { model: '', effort: '', mode: '', steps: 0, isRunning: false, speed: null, isWhole: false }
 export const DEFAULT_USAGE: Usage = {
   tokens: null,
   window: 0,
