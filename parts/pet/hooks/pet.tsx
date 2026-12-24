@@ -131,7 +131,7 @@ const isMoot = (pose: Pose, props: PetProps) =>
     (isPending(props.doing) ||
       (props.isWorking && (pose === 'finished' || !props.stuck?.isOn)) ||
       (pose === 'finished' && isDirecting(props)))) || // the work is not done while an agent still works
-  (pose === 'limit' && isPending(props.doing)) // a question takes the sign down
+  (pose === 'limit' && (isPending(props.doing) || props.sign === undefined)) // a question takes the sign down; no board, no sign
 
 /** One tick on. */
 export function step(last: State, props: PetProps, isClicked = false, isAway = false): State {
@@ -192,7 +192,8 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
     return { ...state, pose: 'limit', tick: 0, quiet: 0, seenSign: props.sign.count, paused: undefined }
   }
 
-  if (isClicked) {
+  // A click does nothing while the sign is up, and nothing is kept for later.
+  if (isClicked && state.pose !== 'limit') {
     const pokesInRow = state.sincePoke <= CLICKS_WITHIN ? state.pokesInRow + 1 : 1
     const paused = REACTIONS.has(state.pose) ? state.paused : { pose: state.pose, tick: state.tick, quiet: state.quiet }
     const poked = { ...state, tick: 0, quiet: 0, sincePoke: 0, pokesInRow, paused }

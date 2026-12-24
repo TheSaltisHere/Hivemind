@@ -388,3 +388,126 @@ test('a question takes a sign down: the sign is not counted as shown, and it is 
   expect(asked.seenSign).toBe(0)
   expect(step(asked, signed(1)).pose).toBe('limit')
 })
+
+// A click while the sign is up does nothing: a turn that ends meanwhile is cheered once the sign is down, for its full time.
+test('a click does nothing while the sign is up: the sign keeps its 64 ticks, and a turn that ends meanwhile is cheered after', () => {
+  const up = step(START, signed(1))
+  const clicked = step(up, signed(1), true)
+  expect(clicked.pose).toBe('limit')
+  const ended = signed(1, { ended: { count: 1, isGood: true } })
+  const later = run(clicked, ended, 5)
+  expect(later.pose).toBe('limit')
+  expect(run(later, ended, 57).pose).toBe('limit')
+  expect(step(run(later, ended, 57), ended).pose).toBe('cheering')
+})
+
+// A sign the pet no longer has a board for (another session showed it, or its reset passed) is no reason to stand there.
+test('a sign that is gone from the props is no sign to hold: the pet does not stand there', () => {
+  const up = step(START, signed(1))
+  expect(up.pose).toBe('limit')
+  expect(step(up, props()).pose).not.toBe('limit')
+})
+
+// The sign's lettering, relative to its board: the same text gives the same dots, whatever else the pet draws.
+type Painted = { left: number; top: number; width: number; height: number; backgroundColor: string }
+const paintedOf = (found: unknown): Painted[] => {
+  const out: Painted[] = []
+  const walk = (node: unknown): void => {
+    if (typeof node !== 'object' || node === null) return
+    const { left, top, width, height, backgroundColor } = node as Record<string, unknown>
+    if ([left, top, width, height].every(value => typeof value === 'number') && typeof backgroundColor === 'string') {
+      out.push({ left, top, width, height, backgroundColor } as Painted)
+    }
+    Object.values(node).forEach(walk)
+  }
+  walk(found)
+  return out
+}
+const lettering = async (ui: Ui) => {
+  const boxes = paintedOf(await ui.findAll({ type: 'Box', in: 'pet' }))
+  const board = boxes.filter(box => box.backgroundColor === WHITE).sort((a, b) => b.width - a.width)[0]
+  if (board === undefined) return ''
+  const inside = boxes.filter(
+    box =>
+      box.backgroundColor === DARK &&
+      box.left >= board.left && box.left < board.left + board.width &&
+      box.top >= board.top && box.top < board.top + board.height,
+  )
+  return JSON.stringify(inside.map(box => [box.left - board.left, box.top - board.top]))
+}
+
+// A limit waiting to be shown keeps its lines while another limit of the same measure is nearly spent, and that one is due after it.
+test('a sign waiting for one limit keeps its lines when another limit of the measure is due; the other is due once the first is shown', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const saved = kept(on)
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  const resetsAt = soon(60)
+  const fiveHour = { kind: 'five_hour', percentUsed: 85, resetsAt }
+  const seven = { kind: 'seven_day', percentUsed: 92, resetsAt: soon(2880) }
+  await $.session.measure({ ...MEASURE, rateLimits: [fiveHour] } as never)
+  await ui.advance(250)
+  expect(await drawn(ui)).toContain(POLE)
+  const shownFive = await lettering(ui)
+
+  await $.session.measure({ ...MEASURE, rateLimits: [fiveHour, seven] } as never)
+  await ui.advance(250)
+  expect(await drawn(ui)).toContain(POLE)
+  expect(await lettering(ui)).toBe(shownFive)
+
+  await ui.advance(SIGN_OVER)
+  expect(saved.get('warned')).toEqual({ five_hour: Date.parse(resetsAt) })
+
+  await $.session.measure({ ...MEASURE, rateLimits: [seven] } as never)
+  await ui.advance(250)
+  expect(await drawn(ui)).toContain(POLE)
+  expect(await lettering(ui)).not.toBe(shownFive)
+  await ui.unmount()
+})
+
+// A window shown here is done here too, when the store cannot save it: the next measure does not raise it again.
+test('a sign shown here is not raised again here when the store cannot save it', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  on('store.get', () => ({ value: null }) as never)
+  on('store.set', () => {
+    throw new Error('store is out')
+  })
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  await $.session.measure(ONE_HOUR.measure)
+  await ui.advance(250)
+  expect(await drawn(ui)).toContain(POLE)
+  await ui.advance(SIGN_OVER)
+  expect(await drawn(ui)).not.toContain(POLE)
+
+  await $.session.measure(ONE_HOUR.measure)
+  await ui.advance(250)
+  expect(await drawn(ui)).not.toContain(POLE)
+  await ui.unmount()
+})
+
+// A sign whose reset has passed is dropped before the saved warnings are read.
+test('a sign whose reset has passed is not raised, and the saved warnings are not read for it', async ($, on) => {
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  const clock = mock.clock(on, { now: Date.now() })
+  on('session.surfaces', () => ({ value: ['desktop'] }) as never)
+  const reads: string[] = []
+  let isCounting = false
+  on('store.get', (_$, e) => {
+    if (isCounting) reads.push(e.key)
+    return { value: null } as never
+  })
+  const soonest = windowAt(9)
+  await $.session.measure(soonest.measure)
+  await clock.advance(10 * MIN)
+  isCounting = true
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  await ui.advance(5000)
+  expect(await drawn(ui)).not.toContain(POLE)
+  expect(reads).not.toContain('warned')
+  await ui.unmount()
+})
