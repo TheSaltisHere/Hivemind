@@ -1,0 +1,8 @@
+# Once a month, GitHub looks for newer versions of the actions the tests use. `main` only takes changes from `staging`.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    target-branch: staging
