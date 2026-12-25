@@ -169,8 +169,8 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 - **The dashboard is gone:** type `/hivemind`, or click its button in the bottom bar.
 - **The chat looks odd:** `/skin off` turns the chat style off. The window keeps its colors; disabling the plugin brings
   everything back to how it was.
-- **Anything else:** [open an issue](https://github.com/TheSaltisHere/Hivemind/issues). For a security problem, open one
-  that only asks for a private contact, without the details.
+- **Anything else:** [open an issue](https://github.com/TheSaltisHere/Hivemind/issues). For a security problem,
+  [report it privately](SECURITY.md) instead.
 
 ## Build on it
 
