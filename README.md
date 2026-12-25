@@ -8,9 +8,9 @@
 
 Free, for the Claude desktop app. Tested on Mac.
 
-![A recording of Hivemind in the Claude desktop app: Claude finds and fixes a failing test while the pet jumps hurdles and lifts a trophy next to the live dashboard, then the pet is thrown; after that, animated scenes: it hunts a bug, drives a deploy truck, skates, builds stairs, works in eight fields, gets four helpers, asks a question, holds up a green and a red flag, cleans up and solves a merge conflict, warns of a usage limit, sleeps when it is used up, and earns a scarf, a medal and a crown; the dashboard's fuel, level, pulse and spent boxes; and light mode](docs/demo-real.gif)
+![A demo of Hivemind in the Claude desktop app. The pet lands on the message box. Two agents start and two little helpers appear. A test run becomes a hurdle race and ends with a trophy. Claude asks a question, and the pet and the dashboard both show it. The dashboard shows the limits, the spend, the agents and the actions. Tables are easy to read, the look goes from light to dark in one click, and the pet is picked up and thrown. Then come 20 of its scenes and the install command.](docs/demo.webp)
 
-*First a real session, partly sped up, then a few animated extras.*
+*A real session, with some parts sped up or slowed down. The opening, the wall of scenes and the ending are animated.*
 
 ## What you get
 
@@ -51,7 +51,7 @@ Free, for the Claude desktop app. Tested on Mac.
 *A simplified drawing of the dashboard, with example data.*
 
 **The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made for
-the desktop app on macOS and tested there with Claude Code 2.1.354. The other parts are not tested in a terminal. On
+the desktop app on macOS and tested there with Claude Code 2.1.358. The other parts are not tested in a terminal. On
 Windows and Linux the automated tests pass, but nobody has tried it in the app there.
 
 ## Install
