@@ -108,11 +108,9 @@ async function paint($: EngineInterface, look: Look): Promise<void> {
   try {
     const set = await $.theme.set({ colors: theme, backdrop: { color: GROUND[mode] }, overrideColorScheme: mode })
     // One that no window draws yet still stands for the window that comes.
-    isPainted = set.isDrawn || set.requestId !== undefined
-
-    if (!set.isDrawn) {
-      $.ui.status(set.reason)
-    }
+    const refusal = set.isDrawn || set.requestId !== undefined ? undefined : set.reason
+    isPainted = refusal === undefined
+    $.ui.status(refusal)
   } catch (error) {
     $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
   }

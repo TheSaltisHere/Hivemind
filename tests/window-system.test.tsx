@@ -27,8 +27,14 @@ function systems(on: On, answer: () => Answer) {
   return asked
 }
 
-// The window's own colors, as the start paints them: the mode each paint asked for.
-function window(on: On, clock: { advance: (ms: number) => Promise<void> }, sets: string[]) {
+// The window's own colors, as the start paints them: the mode each paint asked for, and what the bottom bar was told.
+function window(
+  on: On,
+  clock: { advance: (ms: number) => Promise<void> },
+  sets: string[],
+  told: unknown[] = [],
+  result: () => object = () => ({ isDrawn: true, requestId: 'theme' }),
+) {
   on('session.cwd', () => ({ value: '/work' }))
   on('session.start', () => ({ cwd: '/work' }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
@@ -38,13 +44,13 @@ function window(on: On, clock: { advance: (ms: number) => Promise<void> }, sets:
   on('store.set', () => ({ value: undefined }))
   on('ui.log', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
-  on('ui.status', () => ({ value: undefined }))
+  on('ui.status', (_$, e) => (told.push((e as { text?: string }).text), { value: undefined }))
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('tool.register', () => ({ value: { tool: 'mcp__hivemind__design' } }))
   on('theme.set', (_$, e) => {
     sets.push((e as { overrideColorScheme?: string }).overrideColorScheme ?? '')
 
-    return { value: { isDrawn: true, requestId: 'theme' } } as never
+    return { value: result() } as never
   })
 
   return (engine: Engine) => engine.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' } as never).then(async started => {
@@ -99,4 +105,19 @@ test('a system that does not answer at start is asked again, and its later answe
   answer = 'light'
   await clock.advance(5000)
   expect(sets).toEqual(['dark', 'light'])
+})
+
+test('colors that wait for their window say nothing in the bottom bar; colors that do not stand say why, until they do', async ($, on) => {
+  const clock = mock.clock(on, { now: 10_000 })
+  const told: unknown[] = []
+  let result: object = { isDrawn: false, reason: 'the colors were refused' }
+  systems(on, () => 'dark')
+  const start = window(on, clock, [], told, () => result)
+
+  await start($)
+  expect(told.at(-1)).toBe('the colors were refused')
+
+  result = { isDrawn: false, requestId: 'theme', reason: 'no attached desktop or mobile client draws themes' }
+  await start($)
+  expect(told.at(-1)).toBe(undefined)
 })
