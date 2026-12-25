@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { limitOf } from '../../flightdeck/hooks/core'
+import { isOff } from '../../switch/state'
 import { changeSaved } from '../../progress/saved'
 import type { Doing, Helper, LimitSign, PetProps, Stuck, Won, Work } from '../../../types'
 import { NO_SCORE, levelOf } from '../../progress/score'
@@ -511,7 +512,8 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'desktop') {
+    // Off: the pet is left out, and the app's own row stands.
+    if (e.surface !== 'desktop' || (await isOff($))) {
       return next(e)
     }
 
@@ -553,7 +555,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
     const theirs = await next(e)
 
-    if (e.surface !== 'desktop') {
+    if (e.surface !== 'desktop' || (await isOff($))) {
       return theirs
     }
 

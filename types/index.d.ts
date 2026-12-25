@@ -312,6 +312,8 @@ declare module 'claude-code' {
       // The person's choice for the window, and what the window part painted: null while the app has its own colors.
       look: 'auto' | 'light' | 'dark'
       windowMode: 'light' | 'dark' | null
+      // Whether Hivemind is off, as the saved switch says: null until it is read.
+      isOff: boolean | null
       images: StateFamily<boolean>
       quiet: StateFamily<boolean>
       // A shell call's command, for its output card's header: ToolResult does not carry it.

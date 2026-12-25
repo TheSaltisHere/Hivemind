@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { commandOf, isMergeCall, winOf } from '../pet/hooks/work'
 import type { Win } from '../../types'
+import { isOff } from '../switch/state'
 import { changeSaved } from './saved'
 import { EXTRAS, NO_SCORE, levelOf, scored, scoreFrom } from './score'
 
@@ -63,7 +64,8 @@ export const register: Register = (on, options) => {
 
         const level = levelOf(after.xp).level
 
-        if (levelOf(before).level < level) {
+        // Off, the points still count; only the toast is left out.
+        if (levelOf(before).level < level && !(await isOff($))) {
           $.ui.toast(levelUp(level, isPetOn))
         }
       }

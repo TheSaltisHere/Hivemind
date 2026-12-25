@@ -1,7 +1,7 @@
 {
   "name": "hivemind",
   "displayName": "Hivemind",
-  "version": "1.16.1",
+  "version": "1.17.0",
   "description": "GitHub Light or Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
   "author": { "name": "TheSaltisHere" },
   "homepage": "https://github.com/TheSaltisHere/Hivemind",
@@ -17,7 +17,7 @@
     },
     "dashboard": {
       "title": "Dashboard",
-      "description": "Show the dashboard, its buttons and the /hivemind command",
+      "description": "Show the dashboard and its buttons",
       "type": "boolean",
       "default": true
     },
