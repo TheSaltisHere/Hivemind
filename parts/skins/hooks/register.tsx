@@ -11,7 +11,8 @@ import { followSystem } from '../../window/register'
 import { isOff, OFF_NOTE } from '../../switch/state'
 import { systemDark } from '../../window/system'
 import { changeSaved } from '../../progress/saved'
-import { parseFolders, prefsFor, withFolder, withoutFolder } from './folders'
+import { parseFolders, prefsFor, storedOf, withoutFolder } from './folders'
+import type { Stored } from './folders'
 import { DESIGN_TOOL, runDesign } from './designer'
 import type { DesignState } from './designer'
 import { clipLines, diffstat, pick } from './format'
@@ -97,7 +98,6 @@ const usageAtom = atom({ plugin: 'hivemind', key: 'usage' } as const, { context:
 // The band's countdowns as last drawn; it changes only when one of them reads differently.
 const countdownsAtom = atom({ plugin: 'hivemind', key: 'countdowns' } as const, {} as Record<string, string>)
 const compactingAtom = atom({ plugin: 'hivemind', key: 'compacting' } as const, false)
-const pinnedAtom = atom({ plugin: 'hivemind', key: 'pinned' } as const, false)
 const settleAtom = atom({ plugin: 'hivemind', key: 'settle' } as const, 0)
 // Whether each tool row is open, as the person left it; `auto` opens a failed call.
 const disclosureAtom = atom({ plugin: 'hivemind', key: 'disclosure' } as const, 'auto' as Disclosure)
@@ -407,7 +407,6 @@ async function load($: EngineInterface): Promise<void> {
 
   await update($, customAtom, () => custom)
   await update($, prefsAtom, () => prefs)
-  await update($, pinnedAtom, () => Object.hasOwn(folders, folder))
   // Links stay text if the environment cannot be read; the look loads either way.
   await readHyperlinks($).catch((error: unknown) => {
     $.ui.log(`hyperlink check: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
@@ -481,9 +480,6 @@ async function reloadIfNewSession($: EngineInterface, known?: string): Promise<v
   await retryTheme($)
 }
 
-// The skins the store holds now: another chat may have made one that this chat does not know.
-const savedNames = async ($: EngineInterface): Promise<string[]> => skinNames(parseCustom(await $.store.get('custom')))
-
 // A pinned folder keeps its prefs to itself; every other folder shares the default. Chats share what is saved, so only
 // what changed here is written, over what the store holds now: a setting another chat changed stays. `named` are the
 // settings asked for by name: they are written even where this chat had them already, since the store may not.
@@ -494,25 +490,35 @@ async function savePrefs($: EngineInterface, before: Prefs, prefs: Prefs, named:
     ),
   ) as Partial<Prefs>
 
-  // Calm is one setting made of four: half of it over another chat's settings would be neither.
-  if (Object.hasOwn(changed, 'calm')) {
-    Object.assign(changed, { shimmer: prefs.shimmer, rail: prefs.rail, quiet: prefs.quiet })
-  }
-
   if (Object.keys(changed).length === 0) {
     return
   }
 
-  const names = await savedNames($)
-  const folder = loadedFolder ?? (await $.session.cwd())
-  const foldersOf = (raw: unknown) => parseFolders(raw, names)
+  // Calm is one setting made of four, so it is turned on or off over what is saved, never copied from this chat.
+  const edit = (raw: unknown): Stored => {
+    const next = { ...storedOf(raw), ...changed }
 
-  // Asked of the store, since another chat may have pinned or unpinned this folder.
-  if (Object.hasOwn(foldersOf(await $.store.get('folders')), folder)) {
-    await changeSaved($, 'folders', foldersOf, folders => withFolder(folders, folder, { ...prefsFor(folder, folders, prefs), ...changed }))
-  } else {
-    await changeSaved($, 'prefs', raw => parsePrefs(raw, names), saved => ({ ...saved, ...changed }))
+    if (!Object.hasOwn(changed, 'calm')) {
+      return next
+    }
+
+    const { calm, shimmer, rail, quiet } = withCalm(parsePrefs(raw, []), prefs.calm !== null)
+
+    return { ...next, calm, shimmer, rail, quiet }
   }
+  const folder = loadedFolder ?? (await $.session.cwd())
+  const isPinned = (folders: Stored) => Object.hasOwn(folders, folder)
+
+  // Asked of the store, since another chat may have pinned or unpinned this folder; it may be unpinned even just before the write.
+  if (isPinned(storedOf(await $.store.get('folders')))) {
+    const folders = await changeSaved($, 'folders', storedOf, held => (isPinned(held) ? { ...held, [folder]: edit(held[folder]) } : held))
+
+    if (isPinned(folders)) {
+      return
+    }
+  }
+
+  await changeSaved($, 'prefs', storedOf, edit)
 }
 
 // /skin pin, unpin and share: this folder's own look, or the default.
@@ -524,10 +530,8 @@ async function runFolderCommand($: EngineInterface, word: string): Promise<strin
     case 'pin': {
       // The folder the session is in now; later saves and an unpin use it too.
       const here = await $.session.cwd()
-      const saved = await savedNames($)
       loadedFolder = here
-      await changeSaved($, 'folders', raw => parseFolders(raw, saved), folders => withFolder(folders, here, prefs))
-      await update($, pinnedAtom, () => true)
+      await changeSaved($, 'folders', storedOf, folders => ({ ...folders, [here]: prefs }))
 
       return 'this folder keeps its own look'
     }
@@ -536,9 +540,8 @@ async function runFolderCommand($: EngineInterface, word: string): Promise<strin
       const custom = parseCustom(await $.store.get('custom'))
       const names = skinNames(custom)
       const fallback = parsePrefs(await $.store.get('prefs'), names)
-      await changeSaved($, 'folders', raw => parseFolders(raw, names), folders => withoutFolder(folders, folder))
+      await changeSaved($, 'folders', storedOf, folders => withoutFolder(folders, folder))
       await update($, customAtom, () => custom)
-      await update($, pinnedAtom, () => false)
       await update($, prefsAtom, () => fallback)
       await refreshUsage($)
 
@@ -643,8 +646,12 @@ async function commit(
   }
 
   const was = await read($, prefsAtom)
+  // Shown first, so that a quick second change starts from it; a look that could not be saved is taken back.
   await update($, prefsAtom, () => state.prefs)
-  await savePrefs($, was, state.prefs, named)
+  await savePrefs($, was, state.prefs, named).catch(async (error: unknown) => {
+    await update($, prefsAtom, () => was)
+    throw error
+  })
 
   // The band fills at once when it is turned on, since nothing was measured while it was off.
   if (state.prefs.band && !was.band) {
@@ -873,7 +880,7 @@ export const register: Register = on => {
     }
 
     // The settings and the skin it was asked for are saved even where this chat has them already: the store may not.
-    // Only those and a change are saved: a read (`show`) must not write this session's prefs over another's.
+    // A read (`show`) saves nothing.
     const { action, apply, settings } = e as { action?: unknown; apply?: unknown; settings?: unknown }
     const named: (keyof Prefs)[] =
       action === 'settings'
@@ -882,7 +889,7 @@ export const register: Register = on => {
           ? ['skin']
           : []
 
-    if (named.length > 0 || JSON.stringify(outcome.state) !== JSON.stringify(before)) {
+    if (action !== 'show') {
       await commit($, outcome.state, before.custom, named)
     }
 
@@ -932,7 +939,8 @@ export const register: Register = on => {
     const names = skinNames(custom)
 
     if (word === 'list') {
-      const folder = (await read($, pinnedAtom)) ? 'pinned' : 'follows the default'
+      const isPinned = Object.hasOwn(storedOf(await $.store.get('folders').catch(() => undefined)), loadedFolder ?? (await $.session.cwd()))
+      const folder = isPinned ? 'pinned' : 'follows the default'
 
       return {
         text: listing(current, names, [

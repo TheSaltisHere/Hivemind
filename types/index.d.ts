@@ -308,7 +308,6 @@ declare module 'claude-code' {
       // Per drawing, the keys of the blocks the person unfolded.
       folds: StateFamily<string[]>
       compacting: boolean
-      pinned: boolean
       settle: number
       lastReply: string
 

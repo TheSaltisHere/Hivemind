@@ -11,7 +11,12 @@ import github from '../parts/skins/hooks/themes/github'
 const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
 
 // A usage that cannot be read makes every call to it throw.
-function computer(on: On, where: { cwd: string; usageFails?: boolean } = { cwd: '/work' }) {
+// `refuse` names a saved key the store turns down while it is set; `beforeSet` runs first on every write to the store.
+// `hold` keeps each 'prefs' write waiting for its own gate, in the order they come; `refuseRead` makes the store refuse to read a key.
+function computer(
+  on: On,
+  where: { cwd: string; usageFails?: boolean; refuse?: string; beforeSet?: (key: string) => void; hold?: Gate[]; refuseRead?: string } = { cwd: '/work' },
+) {
   const clock = mock.clock(on, { now: 10_000 })
   const store = new Map<string, unknown>()
   const versions = new Map<string, number>()
@@ -21,19 +26,36 @@ function computer(on: On, where: { cwd: string; usageFails?: boolean } = { cwd: 
   on('env.get', () => ({ value: undefined }))
   on('config.list', () => ({ value: [] }) as never)
   on('store.get', (_$, e) => {
+    if (where.refuseRead === e.key) throw new Error('the store cannot be read')
+
     const value = store.get(e.key)
 
     return (e.isVersioned === true ? { value, version: versions.get(e.key) ?? 0 } : { value }) as never
   })
   on('store.set', (_$, e) => {
-    const isSet = e.ifVersion === undefined || e.ifVersion === (versions.get(e.key) ?? 0)
+    where.beforeSet?.(e.key)
 
-    if (isSet) {
-      store.set(e.key, e.value)
-      versions.set(e.key, (versions.get(e.key) ?? 0) + 1)
+    const answer = () => {
+      const isSet = where.refuse !== e.key && (e.ifVersion === undefined || e.ifVersion === (versions.get(e.key) ?? 0))
+
+      if (isSet) {
+        store.set(e.key, e.value)
+        versions.set(e.key, (versions.get(e.key) ?? 0) + 1)
+      }
+
+      return { value: { isSet, version: versions.get(e.key) ?? 0 } } as never
     }
 
-    return { value: { isSet, version: versions.get(e.key) ?? 0 } } as never
+    // A held answer comes only for the prefs, so the other writes stay as they were.
+    const gate = e.key === 'prefs' ? where.hold?.shift() : undefined
+
+    if (gate === undefined) {
+      return answer()
+    }
+
+    gate.arrive()
+
+    return gate.open.then(answer) as never
   })
   on('ui.log', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
@@ -55,7 +77,13 @@ function computer(on: On, where: { cwd: string; usageFails?: boolean } = { cwd: 
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'theme' } }) as never)
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock row'] }))
 
-  return { clock, store, usage: () => asked }
+  // Another chat's write: the store changes and its version moves on, so a write that was read before misses.
+  const put = (key: string, value: unknown) => {
+    store.set(key, value)
+    versions.set(key, (versions.get(key) ?? 0) + 1)
+  }
+
+  return { clock, store, put, usage: () => asked }
 }
 
 test('a skin another session made survives a /skin change and a save here', async ($, on) => {
@@ -404,4 +432,224 @@ test('the design tool saves the settings it was asked for, even when this chat h
 
   await $.tool.call({ tool: 'mcp__hivemind__design', action: 'apply', name: 'dracula' } as never)
   expect((store.get('prefs') as { skin: string }).skin).toBe('dracula')
+})
+
+test('the design tool refuses settings it cannot use, and the store keeps what it has', async ($, on) => {
+  const { clock, store } = computer(on)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  const state = { prefs: DEFAULT_PREFS, custom: {} }
+  for (const settings of ['{"math":false}', { rail: null }, { rail: 'yes', tables: 'bogus' }]) {
+    const outcome = runDesign({ action: 'settings', settings }, state)
+    expect(outcome.isError).toBe(true)
+    expect(outcome.state).toBe(state)
+  }
+
+  const saved = { ...(store.get('prefs') as object), rail: false }
+  store.set('prefs', saved)
+  const refused = await $.tool.call({ tool: 'mcp__hivemind__design', action: 'settings', settings: { rail: null } } as never)
+  expect(JSON.stringify(refused)).toContain('takes true or false')
+  expect(store.get('prefs')).toBe(saved)
+
+  for (const [settings, field, value] of [
+    [{ tables: true }, 'tables', 'on'],
+    [{ tables: 'text' }, 'tables', 'text'],
+    [{ icons: 'ascii' }, 'icons', 'ascii'],
+    [{ clip: true }, 'clipOutput', true],
+  ] as const) {
+    const outcome = runDesign({ action: 'settings', settings }, state)
+    expect(outcome.isError).toBe(false)
+    expect(outcome.state.prefs[field]).toBe(value)
+  }
+})
+
+test('a calm off keeps the rail, shimmer and quiet that another chat saved', async ($, on) => {
+  const { clock, store } = computer(on)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+  store.set('prefs', { ...(store.get('prefs') as object), rail: false, shimmer: false, quiet: true })
+  await $.command.run({ command: 'skin', args: 'calm off' } as never)
+  expect(store.get('prefs')).toMatchObject({ rail: false, shimmer: false, quiet: true })
+})
+
+test('a setting is saved after a refused save, and the list shows the setting as it is saved', async ($, on) => {
+  const where: { cwd: string; refuse?: string } = { cwd: '/work', refuse: 'prefs' }
+  const { clock, store } = computer(on, where)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  await $.command.run({ command: 'skin', args: 'rail off' } as never).catch(() => undefined)
+  const listed = (await $.command.run({ command: 'skin', args: 'list' } as never)) as { text?: string }
+  expect(listed.text).toMatch(/\| rail +\| on +\|/)
+
+  where.refuse = undefined
+  await $.command.run({ command: 'skin', args: 'rail off' } as never)
+  expect(store.get('prefs')).toMatchObject({ rail: false })
+})
+
+test('a skin another chat saved just before a setting is kept', async ($, on) => {
+  let done = false
+  const where: { cwd: string; beforeSet?: (key: string) => void } = { cwd: '/work' }
+  const { clock, store, put } = computer(on, where)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  where.beforeSet = key => {
+    if (key === 'prefs' && !done) {
+      done = true
+      put('custom', { fresh: { name: 'fresh', base: 'github' } })
+      put('prefs', { ...(store.get('prefs') as object), skin: 'fresh' })
+    }
+  }
+  await $.command.run({ command: 'skin', args: 'math off' } as never)
+  expect(store.get('prefs')).toMatchObject({ skin: 'fresh', math: false })
+})
+
+test('the list says whether this folder is pinned, as another chat left it', async ($, on) => {
+  const { clock, store } = computer(on)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  store.set('folders', { '/work': { ...DEFAULT_PREFS } })
+  expect(((await $.command.run({ command: 'skin', args: 'list' } as never)) as { text?: string }).text).toContain('pinned')
+
+  store.set('folders', {})
+  expect(((await $.command.run({ command: 'skin', args: 'list' } as never)) as { text?: string }).text).toContain('follows the default')
+})
+
+test('a folder another chat unpins before a setting is saved stays unpinned, and the setting is saved as the default', async ($, on) => {
+  let done = false
+  const where: { cwd: string; beforeSet?: (key: string) => void } = { cwd: '/work' }
+  const { clock, store, put } = computer(on, where)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  await $.command.run({ command: 'skin', args: 'pin' } as never)
+  where.beforeSet = key => {
+    if (key === 'folders' && !done) {
+      done = true
+      put('folders', {})
+    }
+  }
+  await $.command.run({ command: 'skin', args: 'shimmer off' } as never)
+  expect(store.get('folders')).toEqual({})
+  expect(store.get('prefs')).toMatchObject({ shimmer: false })
+})
+
+test('a design save that applies its skin keeps it where another chat changed the skin', async ($, on) => {
+  const { clock, store, put } = computer(on)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  const make = { tool: 'mcp__hivemind__design', name: 'mine', base: 'github', palette: { read: '#abcdef' } }
+  await $.tool.call({ ...make, action: 'save' } as never)
+  put('prefs', { ...(store.get('prefs') as object), skin: 'github' })
+  await $.tool.call({ tool: 'mcp__hivemind__design', action: 'show' } as never)
+  await $.tool.call({ ...make, action: 'save' } as never)
+  expect((store.get('prefs') as { skin: string }).skin).toBe('mine')
+
+  put('custom', {})
+  await $.tool.call({ ...make, action: 'save', apply: false } as never)
+  expect(Object.keys(store.get('custom') as object)).toEqual(['mine'])
+})
+
+// A store that answers a 'prefs' write only when its gate is released; `arrived` says the write has reached the store.
+type Gate = { open: Promise<void>; arrived: Promise<void>; arrive: () => void; release: () => void }
+function gate(): Gate {
+  let release = (): void => undefined
+  let arrive = (): void => undefined
+  const open = new Promise<void>(resolve => {
+    release = resolve
+  })
+  const arrived = new Promise<void>(resolve => {
+    arrive = resolve
+  })
+
+  return { open, arrived, arrive, release }
+}
+
+test('two quick changes both count, saved and shown', async ($, on) => {
+  const first = gate()
+  const second = gate()
+  const { clock, store } = computer(on, { cwd: '/work', hold: [first, second] })
+  store.set('prefs', { ...DEFAULT_PREFS, rail: true, shimmer: true })
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  const pressed = [$.command.run({ command: 'skin', args: 'rail off' } as never)]
+  await first.arrived
+  pressed.push($.command.run({ command: 'skin', args: 'shimmer off' } as never))
+  await second.arrived
+  first.release()
+  second.release()
+  await Promise.all(pressed)
+
+  expect(store.get('prefs')).toMatchObject({ rail: false, shimmer: false })
+  const listed = ((await $.command.run({ command: 'skin', args: 'list' } as never)) as { text?: string }).text ?? ''
+  expect(listed).toMatch(/\| rail +\| off +\|/)
+  expect(listed).toMatch(/\| shimmer +\| off +\|/)
+})
+
+test('a second change before the first save has ended starts from the first', async ($, on) => {
+  const first = gate()
+  const second = gate()
+  const { clock, store } = computer(on, { cwd: '/work', hold: [first, second] })
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  const pressed = [$.command.run({ command: 'skin', args: 'rail off' } as never)]
+  await first.arrived
+  pressed.push($.command.run({ command: 'skin', args: 'rail on' } as never))
+  await second.arrived
+  first.release()
+  second.release()
+  await Promise.all(pressed)
+
+  expect(store.get('prefs')).toMatchObject({ rail: true })
+  const listed = ((await $.command.run({ command: 'skin', args: 'list' } as never)) as { text?: string }).text ?? ''
+  expect(listed).toMatch(/\| rail +\| on +\|/)
+})
+
+test('the list still answers when the folders cannot be read', async ($, on) => {
+  const where: { cwd: string; refuseRead?: string } = { cwd: '/work' }
+  const { clock } = computer(on, where)
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  where.refuseRead = 'folders'
+  const listed = (await $.command.run({ command: 'skin', args: 'list' } as never)) as { text?: string }
+  expect(listed.text).toContain('follows the default')
+})
+
+test('pressing a skin in the settings pane saves it where this chat shows it already', async ($, on) => {
+  const { clock, store } = computer(on)
+  store.set('prefs', { ...DEFAULT_PREFS, skin: 'dracula' })
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+  store.set('prefs', { ...(store.get('prefs') as object), skin: 'github' })
+
+  const ui = (await $.ui.mount({
+    plugin: 'hivemind',
+    viewport: { columns: 100, rows: 30 },
+    surface: 'desktop',
+    component: 'Pane',
+    requestId: 'skins-settings',
+    props: { bodyColumns: 80, bodyRows: 40, placement: 'dock' },
+  } as never)) as unknown as { press: (q: object) => Promise<void>; unmount: () => Promise<void> }
+  await ui.press({ key: 'skin-dracula' })
+
+  expect((store.get('prefs') as { skin: string }).skin).toBe('dracula')
+  await ui.unmount()
 })

@@ -61,7 +61,7 @@ export type Outcome = {
   channel: 'row' | 'toast'
 }
 
-export const flagOr = (value: unknown, fallback: boolean): boolean =>
+const flagOr = (value: unknown, fallback: boolean): boolean =>
   typeof value === 'boolean' ? value : fallback
 
 export const TABLE_MODES = ['on', 'text', 'off'] as const satisfies readonly Prefs['tables'][]

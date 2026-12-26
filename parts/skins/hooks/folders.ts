@@ -5,16 +5,16 @@ import { parsePrefs } from './command'
 // here follows the default prefs.
 export type Folders = Record<string, Prefs>
 
-export function parseFolders(raw: unknown, names: readonly string[]): Folders {
-  const saved = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
+// What the store holds, unchecked: every reader checks it, so an edit must not drop what this chat does not know yet.
+export type Stored = Record<string, unknown>
+export const storedOf = (raw: unknown): Stored => (typeof raw === 'object' && raw !== null ? (raw as Stored) : {})
 
-  return Object.fromEntries(Object.entries(saved).map(([folder, prefs]) => [folder, parsePrefs(prefs, names)]))
+export function parseFolders(raw: unknown, names: readonly string[]): Folders {
+  return Object.fromEntries(Object.entries(storedOf(raw)).map(([folder, prefs]) => [folder, parsePrefs(prefs, names)]))
 }
 
 export const prefsFor = (folder: string, folders: Folders, fallback: Prefs): Prefs =>
   (Object.hasOwn(folders, folder) ? folders[folder] : undefined) ?? fallback
 
-export const withFolder = (folders: Folders, folder: string, prefs: Prefs): Folders => ({ ...folders, [folder]: prefs })
-
-export const withoutFolder = (folders: Folders, folder: string): Folders =>
+export const withoutFolder = (folders: Stored, folder: string): Stored =>
   Object.fromEntries(Object.entries(folders).filter(([name]) => name !== folder))
