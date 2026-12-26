@@ -8,7 +8,7 @@ import { inlineMath } from './math'
 import { parseMermaid } from './mermaid'
 
 // Which markdown the skin draws itself: a reply's blocks, or null to leave the text to
-// Claude Code's own drawing. Shared by replies and by the `$.skins.markdown` other mods call.
+// Claude Code's own drawing.
 
 // Markdown takes at most 10000 characters a block; a longer one keeps Claude Code's own
 // drawing.

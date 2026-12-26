@@ -145,7 +145,7 @@ export function markdownTable(head: readonly string[], rows: readonly (readonly 
 
 const isBuiltIn = (name: string): boolean => SKINS.some(skin => skin.name === name)
 
-// /skin list: the skins, then every setting, laid out as skin-code lays out its list.
+// /skin list: the skins, then every setting.
 // `extra` adds rows to the settings that the command reads from elsewhere.
 export function listing(current: Prefs, names: readonly string[], extra: readonly (readonly [string, string])[] = []): string {
   const mark = (name: string) => (name === current.skin ? `${name} (current)` : name)
@@ -181,7 +181,7 @@ export function listing(current: Prefs, names: readonly string[], extra: readonl
   ].join('\n')
 }
 
-// /skin help: every argument, laid out as skin-code lays out its help.
+// /skin help: every argument.
 export const helpText = (): string =>
   [
     'Skin commands',

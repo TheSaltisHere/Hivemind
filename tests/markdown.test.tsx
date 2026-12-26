@@ -333,3 +333,31 @@ test('a link shows its label, a code span keeps its link text, and an image show
   expect(plainText('[docs](https://en.wikipedia.org/wiki/A_(b))')).toBe('docs')
   expect(plainText('![img](u.png)')).toBe('img')
 })
+
+test('a long CSS line keeps its colors and is quick', () => {
+  const lines = [
+    '.a:hover{color:red;margin:0 0 4px}',
+    'a:hover {',
+    '@media (min-width: 600px) {',
+    '  --main: #fff; /* x */ b { c: d }',
+  ]
+
+  for (const line of lines) {
+    const [tokens] = highlight(line, 'css')
+
+    expect(tokens?.map(token => token.text).join('')).toBe(line)
+  }
+
+  expect(highlight('.a{color:red}', 'css')[0]).toEqual([{ text: '.a{color:red}', role: 'plain' }])
+  expect(highlight('.b{x:1}', 'css')[0]).toEqual([
+    { text: '.b{x:', role: 'tag' },
+    { text: '1', role: 'number' },
+    { text: '}', role: 'plain' },
+  ])
+
+  const long = '.a{' + 'margin:0 1px 2px 3px;'.repeat(2000) + '}'
+  const started = Date.now()
+  highlight(long, 'css')
+
+  expect(Date.now() - started).toBeLessThan(1500)
+})

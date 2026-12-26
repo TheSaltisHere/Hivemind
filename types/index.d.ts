@@ -97,9 +97,6 @@ export type Touch = 'created' | 'edited'
 // call failed.
 export type Disclosure = 'auto' | 'open' | 'closed'
 
-// `$.skins.markdown`'s argument: where the tree draws, the markdown, the width in columns.
-export type SkinsMarkdownArgs = { surface: 'terminal' | 'desktop' | 'vscode' | 'mobile'; text: string; columns: number }
-
 export type Moment = 'before a plan' | 'error repeats' | 'before done'
 
 export type Bucket = 'file' | 'shell' | 'other'
@@ -281,21 +278,6 @@ export type Beat = { at: number; calls: number; errors: number }
 export type Waiting = { since: number; on: string }
 
 declare module 'claude-code' {
-  // What skins adds to `$` for other mods.
-  interface EngineInterface {
-    skins: {
-      // Markdown drawn the way skins draws a reply in the person's skin: tables, code,
-      // diagrams, math, alerts. Undefined when skins is off or the text holds nothing it
-      // draws; throws on a malformed argument. No copy or fold controls.
-      markdown: (args: SkinsMarkdownArgs) => Promise<RenderElement | undefined>
-    }
-    // What the skin-code mod adds, when it is installed (absent, or a call throws, when it
-    // is not): skins leaves it the replies it draws.
-    skinCode?: {
-      draws: (args: { text: string }) => Promise<boolean>
-    }
-  }
-
   interface PluginState {
     'hivemind': {
       prefs: Prefs

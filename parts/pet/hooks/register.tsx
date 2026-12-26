@@ -419,6 +419,7 @@ export const register: Register = on => {
     isBroken = false
     failures = 0
     failing.clear()
+    conflicts.clear()
     stuckOn = undefined
     isRaised = false
 

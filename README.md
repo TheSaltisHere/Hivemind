@@ -151,7 +151,6 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.
 - The usage bar (`/skin band`, off by default) has a button that runs `/compact` when you press it.
-- If you also have a mod called `skin-code`, it is given a reply's text and asked whether it draws that reply.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
   styles you made, styles pinned to folders (with the folder's path), your points, which usage limit it already
   warned about and whether Hivemind is off.
