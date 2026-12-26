@@ -87,6 +87,9 @@ export type CustomSkin = {
 // as the band above the prompt shows them, and when each limit resets (epoch ms) where known.
 export type UsageSnap = { context: number | null; limits: { label: string; percent: number; resetsAt?: number }[] }
 
+/** What the session has cost: `now` is Claude Code's own counter, which starts at zero each time the program does; `past` is what the runs before it came to. */
+export type Cost = { past: number; now: number }
+
 // What one turn did, shown in its footer.
 export type TurnStats = { tools: number; added: number; removed: number }
 
@@ -127,7 +130,6 @@ export type Usage = {
   compactFor: number
   /** Reads for this model window that came back with no breakdown or failed; it stops asking at 3. */
   compactMisses: number
-  costUsd: number | null
   /** `resetsAt`: when the window resets, in ms since the epoch; null when the API gave no time,
    *  absent in state saved before it was kept. */
   limits: { kind: string; pct: number; resetsAt?: number | null }[]
@@ -289,6 +291,8 @@ declare module 'claude-code' {
       duration: StateFamily<number>
       editing: SkinSlot
       usage: UsageSnap
+      // What the session has cost, kept across restarts: null until it is read.
+      cost: Cost | null
       // The usage band's countdowns by limit label, as last drawn.
       countdowns: Record<string, string>
       isLight: boolean

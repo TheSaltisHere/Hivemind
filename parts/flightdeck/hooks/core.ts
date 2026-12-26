@@ -6,6 +6,7 @@ import type {
   Architect,
   Bucket,
   Check,
+  Cost,
   Gate,
   LogLine,
   Loop,
@@ -32,7 +33,6 @@ export const DEFAULT_USAGE: Usage = {
   compactWindow: null,
   compactFor: 0,
   compactMisses: 0,
-  costUsd: null,
   limits: [],
   compactions: 0,
   isCompactEstimate: false,
@@ -226,6 +226,30 @@ export const fmtClock = (ms: number) => (ms > 0 ? new Date(ms).toTimeString().sl
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 export const fmtUsd = (n: number) => `$${n.toFixed(2)}`
+
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+
+/** The kept cost, when what is stored is a cost; it can be edited by hand, so it is checked. */
+export const costOf = (stored: unknown): Cost | null => {
+  if (!isObject(stored) || !isCount(stored.past) || !isCount(stored.now)) return null
+  return { past: stored.past, now: stored.now }
+}
+
+/**
+ * The cost after the counter reads `usd`. A reading lower than the last one means the program started again,
+ * so the last run is added to `past`; an equal or higher one only moves `now`.
+ */
+export const costAfter = (stored: unknown, usd: number): Cost => {
+  const kept = costOf(stored)
+  if (!kept) return { past: 0, now: usd }
+  return usd < kept.now ? { past: kept.past + kept.now, now: usd } : { past: kept.past, now: usd }
+}
+
+/** What the session has cost in all, or null when nothing is kept. */
+export const spentOf = (stored: unknown): number | null => {
+  const kept = costOf(stored)
+  return kept ? kept.past + kept.now : null
+}
 
 /**
  * How soon a request began to answer: from when it was sent to its first piece of response; null when

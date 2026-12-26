@@ -22,8 +22,8 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
   - **Pulse:** how much Claude did in this session over the last hour, 24 hours, week or month, and how much of it
     failed (red).
-  - **Spent:** what this session has cost so far, straight from Claude Code, and what the last turn cost. On a monthly
-    plan it is only an estimate.
+  - **Spent:** what this session has cost so far, added up from Claude Code's own counter even when the app
+    restarts, and what the last turn cost. On a monthly plan it is only an estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
   buttons at the top of the dashboard.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
