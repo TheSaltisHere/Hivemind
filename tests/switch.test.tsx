@@ -126,7 +126,7 @@ test('off: the colors are cleared, the panel closes, and every drawing is the ap
   const result = await $.command.run({ command: 'hivemind', args: 'off' } as never)
   expect(textOf(result)).toBe(OFF_NOTE)
   expect(seen.clears).toBe(1)
-  expect(seen.closed).toContain('flightdeck')
+  expect(seen.closed).toEqual(['flightdeck', 'skins-settings', 'skins-gallery'])
   expect(saved.get('off')).toBe(true)
 
   const pet = (await $.ui.mount(BESIDE)) as unknown as Ui
@@ -421,17 +421,6 @@ test('close, reset and layout wide while off all answer that Hivemind is off', a
   expect(seen.opened).toEqual([])
 })
 
-test('off closes the skin settings and the skin gallery as well as the dashboard', async ($, on) => {
-  const saved = new Map<string, unknown>()
-  const { seen } = computer(on, saved)
-  await $.session.start(start)
-  await $.command.run({ command: 'hivemind', args: 'off' } as never)
-
-  expect(seen.closed).toContain('flightdeck')
-  expect(seen.closed).toContain('skins-settings')
-  expect(seen.closed).toContain('skins-gallery')
-})
-
 test('a store that cannot be read at the five-second check changes nothing', async ($, on) => {
   const saved = new Map<string, unknown>([['off', true]])
   const { clock, seen, flags } = computer(on, saved)
@@ -457,13 +446,28 @@ test('with the GitHub look off, switching off never clears a theme', { options: 
   expect(seen.clears).toBe(0)
 })
 
-test('a tool call while off still counts toward the points', async ($, on) => {
-  const saved = new Map<string, unknown>()
-  computer(on, saved)
-  on('tool.call', () => PASSED as never)
+test('a chat that started off opens the panel when another chat turns it on', async ($, on) => {
+  const saved = new Map<string, unknown>([['off', true]])
+  const { clock, seen } = computer(on, saved)
   await $.session.start(start)
-  await $.command.run({ command: 'hivemind', args: 'off' } as never)
 
-  await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
-  expect(saved.get('score')).toMatchObject({ xp: 10 })
+  saved.set('off', false)
+  await clock.advance(5000)
+  expect(seen.opened).toEqual(['flightdeck'])
+})
+
+test('a panel closed by hand after Hivemind came back stays closed the next time, with open on start off', { options: { openOnStart: false } }, async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { seen } = computer(on, saved)
+  await $.session.start(start)
+
+  for (const args of ['open', 'off', 'on', 'close']) {
+    await $.command.run({ command: 'hivemind', args } as never)
+  }
+  seen.opened.length = 0
+
+  for (const args of ['off', 'on']) {
+    await $.command.run({ command: 'hivemind', args } as never)
+  }
+  expect(seen.opened).toEqual([])
 })

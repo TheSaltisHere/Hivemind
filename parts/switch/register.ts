@@ -2,7 +2,7 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import { PANE, openPane, wasClosed } from '../flightdeck/hooks/register'
 import { repaint, unpaint } from '../window/register'
-import { OFF_NOTE, isOff, mirrorOf, setMirror } from './state'
+import { OFF_NOTE, isOff, mirrorOf, savedOff, setMirror } from './state'
 
 const NO_PANEL = 'The side panel is turned off in Hivemind\'s settings.'
 const USAGE = 'Commands: /hivemind (open the side panel), /hivemind close, /hivemind off, /hivemind on, /hivemind reset, /hivemind layout auto|compact|wide|mini'
@@ -28,15 +28,6 @@ async function attempt($: EngineInterface, step: () => unknown): Promise<void> {
   }
 }
 
-/** Whether the saved switch says off. A save that cannot be read is not off. */
-async function savedOff($: EngineInterface): Promise<boolean> {
-  try {
-    return (await $.store.get('off')) === true
-  } catch {
-    return false
-  }
-}
-
 /** Shows the switch in this chat: colors and panes go when it is off, and come back as they were when it is on. */
 async function setOff($: EngineInterface, off: boolean, options: Options): Promise<void> {
   // Set first, so that the panes closing below are not counted as closed by the person.
@@ -45,11 +36,7 @@ async function setOff($: EngineInterface, off: boolean, options: Options): Promi
   if (off) {
     await unpaint($)
 
-    try {
-      hadPanel ||= (await $.ui.panes()).some(pane => pane.id === PANE)
-    } catch {
-      // A list of panes that cannot be read leaves what was known as it was.
-    }
+    hadPanel ||= (await $.ui.panes().catch(() => [])).some(pane => pane.id === PANE)
 
     for (const id of PANES) {
       await $.ui.close({ id }).catch(() => undefined)
@@ -88,15 +75,9 @@ async function change($: EngineInterface, off: boolean, options: Options): Promi
 async function sync($: EngineInterface, options: Options): Promise<void> {
   // Read before the saved value: a command saves first, so a command typed between the two reads is not undone here.
   const mirrored = await mirrorOf($)
-  let saved: boolean
+  const saved = await savedOff($)
 
-  try {
-    saved = (await $.store.get('off')) === true
-  } catch {
-    return
-  }
-
-  if (saved === mirrored) {
+  if (saved === undefined || saved === mirrored) {
     return
   }
 

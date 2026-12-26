@@ -17,18 +17,12 @@ export function mirrorOf($: EngineInterface): Promise<boolean | null> {
 
 export const OFF_NOTE = 'Hivemind is off. Type /hivemind to bring it back.'
 
-/** Whether Hivemind is off here. Asks the saved value when the state has not been read yet. Never writes. */
+/** What the saved switch says; undefined when the save cannot be read. */
+export function savedOff($: EngineInterface): Promise<boolean | undefined> {
+  return $.store.get('off').then(value => value === true, () => undefined)
+}
+
+/** Whether Hivemind is off here. Asks the saved value when the state has not been read yet; one that cannot be read is not off. */
 export async function isOff($: EngineInterface): Promise<boolean> {
-  const mirrored = await mirrorOf($)
-
-  if (mirrored !== null) {
-    return mirrored
-  }
-
-  try {
-    return (await $.store.get('off')) === true
-  } catch {
-    // A save that cannot be read is not off: Hivemind stays on.
-    return false
-  }
+  return (await mirrorOf($)) ?? (await savedOff($)) ?? false
 }
