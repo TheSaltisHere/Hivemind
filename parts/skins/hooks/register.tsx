@@ -16,6 +16,7 @@ import { buildCustom, resolveSkin, skinNames, withSlot } from './custom'
 import { forTheme, resolveLight } from './light'
 import { limitLabel } from '../../flightdeck/hooks/core'
 import { followSystem } from '../../window/register'
+import { isOff, OFF_NOTE } from '../../switch/state'
 import { systemDark } from '../../window/system'
 import { parseFolders, prefsFor, withFolder, withoutFolder } from './folders'
 import { DESIGN_TOOL, runDesign } from './designer'
@@ -138,12 +139,17 @@ async function dressed($: EngineInterface, skin: Skin, surface?: RenderSurface):
   return forTheme(skin, isLight, mode === 'light')
 }
 
-async function activeSkin($: EngineInterface, surface?: RenderSurface): Promise<Active | null> {
+async function chosenSkin($: EngineInterface, surface?: RenderSurface): Promise<Active | null> {
   const prefs = await read($, prefsAtom)
   const custom = await read($, customAtom)
   const skin = resolveSkin(prefs.skin, custom)
 
   return skin === undefined ? null : { prefs, skin: await dressed($, skin, surface), custom }
+}
+
+// Nothing is drawn while Hivemind is off: the app's own look shows.
+async function activeSkin($: EngineInterface, surface?: RenderSurface): Promise<Active | null> {
+  return (await isOff($)) ? null : chosenSkin($, surface)
 }
 
 // Whether the skin-code mod draws this reply's code in a VS Code theme. False when it is not
@@ -454,6 +460,9 @@ let loadedFolder: string | undefined
 
 // Undefined where nothing answers for the session's id (a test's engine): then there is nothing to compare.
 const sessionId = ($: EngineInterface): Promise<string | undefined> => $.session.id().catch(() => undefined)
+
+// Off or not, by session id, when the session first composed its prompt: see `prompt.compose`.
+const offAtFirstCompose = new Map<string, boolean>()
 
 // Set when the theme could not be read yet: before Claude Code binds the session, $.config.list
 // rejects while the prefs already load. The next draw or row reads it again (#77).
@@ -894,10 +903,14 @@ export const register: Register = on => {
       await commit($, outcome.state, before.custom)
     }
 
-    return { result: outcome.text }
+    return { result: (await isOff($)) ? `${outcome.text}\n${OFF_NOTE}` : outcome.text }
   })
 
   on('command.run', { command: 'skin' }, async ($, e) => {
+    if (await isOff($)) {
+      return { text: OFF_NOTE }
+    }
+
     if (e.args.trim() === '') {
       await $.ui.open({ id: SETTINGS, title: 'Skins', focus: true, closeOnEscape: true })
 
@@ -1205,12 +1218,20 @@ export const register: Register = on => {
   // fence. Nothing for a headless run, which draws nothing.
   on('prompt.compose', async ($, e, next) => {
     const result = await next(e)
-    const active = await activeSkin($)
+    // Whether Hivemind was off when this session first composed its prompt. That answer is kept for the session: a change in
+    // Claude's instructions would make it read the whole chat again, so switching in the middle of a chat changes nothing here.
+    const id = (await sessionId($)) ?? ''
+
+    if (!offAtFirstCompose.has(id)) {
+      offAtFirstCompose.set(id, await isOff($))
+    }
+
+    const active = await chosenSkin($)
     const isHeadless = e.surfaces.length === 0 || e.traits.includes('bare') || e.traits.includes('print')
     // A terminal alone draws a Mermaid fence as code, so there is no chart to ask for.
     const drawsCharts = e.surfaces.some(surface => surface !== 'terminal')
 
-    if (active === null || !active.prefs.charts || !active.prefs.hints || isHeadless || !drawsCharts) {
+    if (active === null || offAtFirstCompose.get(id) === true || !active.prefs.charts || !active.prefs.hints || isHeadless || !drawsCharts) {
       return result
     }
 

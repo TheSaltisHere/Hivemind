@@ -55,11 +55,11 @@ test('with the pet on, the pet draws beside the prompt', async ($, on) => {
   await ui.unmount()
 })
 
-test('with the dashboard off, /hivemind is not registered and the pet still draws', { options: { dashboard: false } }, async ($, on) => {
+test('with the dashboard off, /hivemind is still registered and the pet still draws', { options: { dashboard: false } }, async ($, on) => {
   const { names } = computer(on, new Map())
   const started = $.session.start(start)
   await started
-  expect(names.includes('hivemind')).toBe(false)
+  expect(names.includes('hivemind')).toBe(true)
 
   const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
   expect((await ui.findAll({ type: 'Box', in: 'pet' })).length > 0).toBe(true)

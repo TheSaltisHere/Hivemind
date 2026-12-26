@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
+import { isOff } from '../switch/state'
 import { systemDark } from './system'
 
 // GitHub Light on warm paper, since pure white glares, and GitHub Dark with a slightly darker ground. One solid color sits behind the whole window so the
@@ -89,7 +90,31 @@ let isSystemDark = true
 // whether the window is painted: this starts over with the mod.
 let painted: 'light' | 'dark' | undefined
 
+/** Clears the colors this load painted. Nothing is cleared when it painted nothing, so another mod's theme stays. */
+export async function unpaint($: EngineInterface): Promise<void> {
+  if (painted !== undefined) {
+    try {
+      await $.theme.clear()
+    } catch (error) {
+      $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+    }
+  }
+
+  painted = undefined
+
+  if ((await read($, windowMode)) !== null) {
+    await update($, windowMode, () => null)
+  }
+
+  $.ui.status(undefined)
+}
+
 async function paint($: EngineInterface, look: Look): Promise<void> {
+  // Off: no colors at all, and the window is left as the app has it.
+  if (await isOff($)) {
+    return unpaint($)
+  }
+
   const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
 
   if ((await read($, lookAtom)) !== look) {
@@ -117,6 +142,11 @@ async function paint($: EngineInterface, look: Look): Promise<void> {
 
   painted = isPainted ? mode : undefined
   await update($, windowMode, () => (isPainted ? mode : null))
+
+  // It was switched off while the colors were being set: they go again.
+  if (await isOff($)) {
+    await unpaint($)
+  }
 }
 
 // The choice is kept across sessions, and read again each time so that a session left open follows it too.
@@ -157,6 +187,12 @@ function askAgain($: EngineInterface): void {
         })
     })
   }
+}
+
+/** Paints the saved look again, whatever stands on the window now. */
+export async function repaint($: EngineInterface): Promise<void> {
+  painted = undefined
+  await paint($, await savedLook($))
 }
 
 /** The person's own choice, from the dashboard. */

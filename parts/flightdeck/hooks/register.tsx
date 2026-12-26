@@ -87,10 +87,11 @@ import {
 } from './core'
 import type { Panel } from './core'
 import { LOOKS, chooseLook } from '../../window/register'
+import { isOff } from '../../switch/state'
 import { BLOCKS_HEIGHT, blocksSvg } from './blocks'
 
 // The pane's id keeps its first name, so that the app still knows the pane.
-const PANE = 'flightdeck'
+export const PANE = 'flightdeck'
 const TITLE = 'Hivemind'
 
 // ---------------------------------------------------------------- state
@@ -193,9 +194,14 @@ async function noteAdvice($: EngineInterface, advice: string) {
   await say($, 'architect', `advice: ${shorten(advice, 60)}`, 'consult')
 }
 
-async function openPane($: EngineInterface) {
+export async function openPane($: EngineInterface) {
   // columns apply when docked beside the transcript, rows when seated inline above the prompt.
   return $.ui.open({ id: PANE, title: TITLE, columns: 66, rows: 8 })
+}
+
+/** Whether the person closed the dashboard, as opposed to it never having been open. The atom is read here, where it is defined. */
+export function wasClosed($: EngineInterface): Promise<boolean> {
+  return read($, deckClosed)
 }
 
 async function reopen($: EngineInterface) {
@@ -281,11 +287,6 @@ export const register: Register = (on, options) => {
   const callLoop = new Map<string, string | null>()
 
   on('session.start', { cwd: /^/ }, async ($, e, next) => {
-    await $.command.register({
-      name: 'hivemind',
-      description: 'Hivemind, the live agent dashboard: open, close, reset, or set the layout',
-      argumentHint: '[open|close|reset|layout auto|compact|wide|mini]',
-    })
     // A host without usage (headless, an SDK host, a session not yet bound) just starts without it.
     const u = await $.session.usage().catch(() => null)
     // A resumed session has a fill to draw already: its compaction window is read now, not at its first
@@ -303,7 +304,7 @@ export const register: Register = (on, options) => {
         limits: u.rateLimits.map(limitOf),
       }))
     }
-    if (cfg.openOnStart) void openPane($).catch(() => undefined)
+    if (cfg.openOnStart && !(await isOff($))) void openPane($).catch(() => undefined)
     const done = await next(e)
     if (resumedWindow > 0) await readCompactWindow($, resumedWindow)
     // Not waited for: a long session's file takes a moment to read.
@@ -338,7 +339,8 @@ export const register: Register = (on, options) => {
   // Closed by mistake, the dashboard is one click away: a button in the bar under the message box, or a row in the right-click menu.
   on('ui.close', { id: PANE }, async ($, e, next) => {
     const closed = await next(e)
-    if (e.origin.kind !== 'unload') await update($, deckClosed, () => true)
+    // Closed by the switch is not closed by the person: `hadPanel` in parts/switch/register.ts brings it back.
+    if (e.origin.kind !== 'unload' && !(await isOff($))) await update($, deckClosed, () => true)
     return closed
   })
 
@@ -351,7 +353,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     const isClosed = await read($, deckClosed)
     const modes = await next(e)
-    if (e.surface !== 'desktop' || !isClosed) return modes
+    if (e.surface !== 'desktop' || !isClosed || (await isOff($))) return modes
     const { Box, Button } = $.ui.resolve(e)
     return (
       <Box flexDirection="row" alignItems="center" gap={1}>
@@ -363,7 +365,9 @@ export const register: Register = (on, options) => {
     )
   })
 
-  on('ui.render', { component: 'ContextMenu' }, async ($, e) => {
+  on('ui.render', { component: 'ContextMenu' }, async ($, e, next) => {
+    if (await isOff($)) return next(e)
+
     const { Button } = $.ui.resolve(e)
     return (
       <Button key="hivemind" onPress={() => reopen($)}>
@@ -376,7 +380,7 @@ export const register: Register = (on, options) => {
     const [verb = 'open', arg = ''] = e.args.trim().split(/\s+/)
     if (verb === 'close') {
       await $.ui.close({ id: PANE })
-      return { text: 'Hivemind closed.' }
+      return { text: 'Side panel closed.' }
     }
     if (verb === 'reset') {
       await resetAll($)
@@ -391,7 +395,7 @@ export const register: Register = (on, options) => {
     }
     const opened = await openPane($)
     if (!opened.isPlaced) return { text: `Hivemind is not shown yet: ${opened.reason}` }
-    return { text: 'Hivemind opened. Focus it with ctrl+x tab; 1-6 expand cards, f/s/o open the gate rows.' }
+    return { text: 'Side panel opened. Focus it with ctrl+x tab; 1-6 expand cards, f/s/o open the gate rows.' }
   })
 
   on('classic.UserPromptSubmit', async ($, e, next) => {

@@ -15,8 +15,8 @@ Free, for the Claude desktop app. Tested on Mac.
 ## What you get
 
 - **The dashboard** is a panel beside the chat. It shows the agents that are running, how full the chat's memory is,
-  cost and usage, what Claude was and wasn't allowed to do, and a log. It opens with every session; `/hivemind` opens it
-  again. Its panels:
+  cost and usage, what Claude was and wasn't allowed to do, and a log. It opens with every session, unless you turned
+  Hivemind off; `/hivemind` opens it again. Its panels:
   - **Waiting for you:** a blinking line on top when Claude needs your answer.
   - **Fuel:** your usage limits, and about when the 5-hour one runs out at your pace.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
@@ -73,7 +73,8 @@ In a terminal session of Claude Code, this does the same:
 /plugin install hivemind --marketplace TheSaltisHere/Hivemind
 ```
 
-To turn it off, disable the plugin. Everything goes back to how it was. To remove it:
+To turn it off, type `/hivemind off`: what you see goes back to how it was, in every chat, until you type
+`/hivemind`. Chats that are already open follow within 5 seconds. To remove it:
 
 ```
 claude plugin uninstall hivemind@hivemind-mods
@@ -101,8 +102,9 @@ Type these to Claude in a session:
 
 | Command | What it does |
 | --- | --- |
-| `/hivemind` | open the dashboard |
-| `/hivemind close` | close the dashboard |
+| `/hivemind` | open the dashboard; brings Hivemind back when it is off |
+| `/hivemind off` and `/hivemind on` | turn everything off (dashboard, look and pet) in every chat, or back on |
+| `/hivemind close` | close the dashboard only |
 | `/hivemind reset` | clear what it has counted: requests, compactions, pulse, agents, loops, architect, log, gate, turn and receipt, and the layout choice |
 | `/hivemind layout auto`, `compact`, `wide` or `mini` | set the dashboard's layout |
 | `/skin` | open the chat style settings |
@@ -125,7 +127,7 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Pet | on | Show the pixel pet |
-| Dashboard | on | Show the dashboard, its buttons and the `/hivemind` command |
+| Dashboard | on | Show the dashboard and its buttons |
 | GitHub look | on | Color the window and style the chat like GitHub |
 | Panels | `main,fuel,spend,agents,loops,architect,receipt,pulse,gate,level,log` | Comma-separated panels in display order: main, fuel, spend, agents, loops, architect, receipt, pulse, gate, level, log. Leave one out to hide it. |
 | Open on start | on | Open the pane when a session starts |
@@ -139,7 +141,8 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 - It asks the system whether it is in light or dark mode when a session starts, and every 5 seconds after that
   (`APPEARANCE_MS` in `parts/skins/hooks/register.tsx`). It uses macOS `defaults`, Windows `reg` and Linux
-  `gsettings` (`parts/window/system.ts`).
+  `gsettings` (`parts/window/system.ts`). It also checks every 5 seconds whether you turned Hivemind off or on in
+  another chat (`parts/switch/register.ts`).
 - It reads the session's own events: prompts, tool calls and their results, permission decisions, turns, usage
   and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The
   dashboard tries to mask things that look like keys or passwords before it shows them in its log (`redact` in
@@ -150,8 +153,8 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 - The usage bar (`/skin band`, off by default) has a button that runs `/compact` when you press it.
 - If you also have a mod called `skin-code`, it is given a reply's text and asked whether it draws that reply.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
-  styles you made, styles pinned to folders (with the folder's path), your points and which usage limit it already
-  warned about.
+  styles you made, styles pinned to folders (with the folder's path), your points, which usage limit it already
+  warned about and whether Hivemind is off.
 - It keeps the requests, the permission checks, the pulse, the last turn and the log with the conversation, in the
   session file that Claude Code saves on your computer, so they are still there when you open the session again.
 - When you open a session that began before Hivemind was counting, it reads that session's file, and its agents'
@@ -167,10 +170,10 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 - **The look did not change:** quit Claude Code and open it again.
 - **The dashboard is gone:** type `/hivemind`, or click its button in the bottom bar.
-- **The chat looks odd:** `/skin off` turns the chat style off. The window keeps its colors; disabling the plugin brings
-  everything back to how it was.
-- **Anything else:** [open an issue](https://github.com/TheSaltisHere/Hivemind/issues). For a security problem, open one
-  that only asks for a private contact, without the details.
+- **The chat looks odd:** `/skin off` turns off the chat style only, and the window keeps its colors. `/hivemind off`
+  turns everything off.
+- **Anything else:** [open an issue](https://github.com/TheSaltisHere/Hivemind/issues). For a security problem,
+  [report it privately](SECURITY.md) instead.
 
 ## Build on it
 
@@ -188,6 +191,7 @@ To send in a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `parts/window/register.tsx` | the window's colors |
 | `parts/skins` | the chat style |
 | `parts/flightdeck` | the dashboard |
+| `parts/switch` | turns all of Hivemind off and on |
 | `hooks/register.tsx` | puts the parts together; take a line out to leave a part out |
 | `skills/skin-designer` | teaches Claude to make a skin |
 | `types/index.d.ts` | the types every part shares |
