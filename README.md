@@ -8,9 +8,9 @@
 
 Free, for the Claude desktop app. Tested on Mac.
 
-![A demo of Hivemind in the Claude desktop app. The pet lands on the message box. Two agents start and two little helpers appear. A test run becomes a hurdle race and ends with a trophy. Claude asks a question, and the pet and the dashboard both show it. The dashboard shows the limits, the spend, the agents and the actions. Tables are easy to read, the look goes from light to dark in one click, and the pet is picked up and thrown. Then come 20 of its scenes and the install command.](docs/demo.webp)
+![A short film about Hivemind. One glowing block falls and the rest fly in to build the pet. It jumps along the letters of the name, sends a message, edits a file, searches, hammers a bug, jumps the test hurdles and flies off in a rocket. Claude has a question. The dashboard appears as a city at night, with the limit, the cost, the agents and the actions above it. Then a real recording of the Claude desktop app plays on a big screen, the chat styles change, all 46 scenes stand together, a crown lands on the pet, and the install command appears.](docs/demo.webp)
 
-*A real session, with some parts sped up or slowed down. The opening, the wall of scenes and the ending are animated.*
+*Made in 3D from the pet's own pixels. The part on the big screen is a real recording, sped up in places. The numbers above the city are examples.*
 
 ## What you get
 
