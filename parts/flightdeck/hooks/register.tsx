@@ -109,7 +109,7 @@ const view = atom({ plugin: 'hivemind', key: 'view' } as const, DEFAULT_VIEW)
 const LOOK_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
 const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
-/** Whether the dashboard was closed, by the person or by command: then a button offers it again. */
+/** Whether the dashboard was closed, by the person or by command: then turning Hivemind on leaves it closed. */
 const deckClosed = atom({ plugin: 'hivemind', key: 'deckClosed' } as const, false)
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 const pulse = atom({ plugin: 'hivemind', key: 'pulse' } as const, [])
@@ -336,7 +336,6 @@ export const register: Register = (on, options) => {
     return result
   })
 
-  // Closed by mistake, the dashboard is one click away: a button in the bar under the message box, or a row in the right-click menu.
   on('ui.close', { id: PANE }, async ($, e, next) => {
     const closed = await next(e)
     // Closed by the switch is not closed by the person: `hadPanel` in parts/switch/register.ts brings it back.
@@ -350,10 +349,11 @@ export const register: Register = (on, options) => {
     return opened
   })
 
+  // The dashboard is always one click away: a button in the bar under the message box, or a row in the right-click menu.
+  // It shows with the dashboard open too: open does not mean the app is showing it.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    const isClosed = await read($, deckClosed)
     const modes = await next(e)
-    if (e.surface !== 'desktop' || !isClosed || (await isOff($))) return modes
+    if (e.surface !== 'desktop' || (await isOff($))) return modes
     const { Box, Button } = $.ui.resolve(e)
     return (
       <Box flexDirection="row" alignItems="center" gap={1}>
