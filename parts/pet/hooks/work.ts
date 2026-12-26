@@ -507,6 +507,36 @@ export function actedOut(tool: string, call: object, isBroken = false): Work {
   return work
 }
 
+// Whether a background task is work the pet acts out: a task of some kind, but not a subagent.
+const isCounted = (task: unknown): task is { type: string } =>
+  typeof task === 'object' && task !== null && 'type' in task && typeof task.type === 'string' && task.type !== 'subagent'
+
+// The work still in the background after the reply has ended: the newest task that counts. A subagent has little ones of its own.
+export function backgroundWork(tasks: unknown): Work | null {
+  if (!Array.isArray(tasks)) {
+    return null
+  }
+
+  const task = tasks.filter(isCounted).at(-1)
+
+  if (task === undefined) {
+    return null
+  }
+
+  if (task.type !== 'shell') {
+    return 'running'
+  }
+
+  const call = task as { command?: unknown; description?: unknown }
+  const work = actedOut('Bash', {
+    command: typeof call.command === 'string' ? call.command : '',
+    description: typeof call.description === 'string' ? call.description : '',
+  })
+
+  // A wait is still a running command.
+  return work === 'thinking' ? 'running' : work
+}
+
 const DRAFT_ENOUGH = 40 // characters of a command, before it says much
 
 /** What is known of a call while Claude still writes it, from the start of its arguments: undefined if too little. */

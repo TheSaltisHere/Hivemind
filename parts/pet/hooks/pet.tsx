@@ -48,6 +48,7 @@ const HOLD_WORK_FOR = seconds(1.5) // so a quick tool call can still be seen
 const REST_BREAK_EVERY = seconds(15)
 const BREAK_LASTS = seconds(8)
 const NAP_AFTER = seconds(135) // when every break has had its turn twice
+const WATCHES_FOR = seconds(30 * 60) // on work in the background; a server that never ends must not keep it up for good
 const MUSES_FOR = seconds(10) // on one thought, then on the other
 const TOO_MANY_CLICKS = 5
 const CLICKS_WITHIN = seconds(1.5) // of each other
@@ -236,7 +237,7 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
     return work({ ...now, quiet: 0, flag: undefined }, doing)
   }
 
-  return isDirect ? to({ ...now, quiet: 0, flag: undefined }, 'delegating') : rest(now, props.isSpent === true)
+  return isDirect ? to({ ...now, quiet: 0, flag: undefined }, 'delegating') : rest(now, props)
 }
 
 /** After a click, back to where the pet was, unless that is over by now. */
@@ -270,9 +271,18 @@ function work(state: State, doing: PetProps['doing']): State {
   return isDone || !WORKING.has(state.pose) ? to(state, doing.isOver ? 'thinking' : doing.work) : state
 }
 
-function rest(state: State, isSpent: boolean): State {
+function rest(state: State, props: PetProps): State {
   // Used up, it sleeps at once: a limit that is back wakes it.
-  if (isSpent || state.quiet >= NAP_AFTER) {
+  if (props.isSpent === true) {
+    return to(state, 'asleep')
+  }
+
+  // Work still runs in the background: it acts that out, for a while.
+  if (props.background !== undefined && state.quiet < WATCHES_FOR) {
+    return to(state, props.background)
+  }
+
+  if (state.quiet >= NAP_AFTER) {
     return to(state, 'asleep')
   }
 

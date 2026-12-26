@@ -35,6 +35,7 @@ Free, for the Claude desktop app. Tested on Mac.
   you're in another window, it holds up a flag until you're back: green for finished (not while helpers are still
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
   a row. At 80% of the 5-hour or weekly limit it holds up a sign with the time until that limit resets, once per limit.
+  When a command still runs in the background after Claude has replied, it acts that out too, for up to half an hour.
   When a limit is used up it sleeps until the limit resets or you carry on. It earns a scarf at level 2, a medal at
   level 4 and a crown at level 7.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.

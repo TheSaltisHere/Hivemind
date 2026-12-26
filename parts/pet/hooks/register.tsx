@@ -11,7 +11,7 @@ import { COLUMNS } from './pixels'
 import { asking } from './portrait'
 import { WARN_AT, dueLimit, isSameWindow, signLines, spentUntil } from './sign'
 import type { DueLimit, Limit } from './sign'
-import { actedOut, amid, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
+import { actedOut, amid, backgroundWork, commandOf, conflictAfter, draftOf, isBrokenAfter, isMergeCall, winOf, workOf } from './work'
 
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
@@ -24,6 +24,8 @@ const limitSign = atom({ plugin: 'hivemind', key: 'limitSign' } as const, { coun
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 // The reset of the usage limit that stopped the work, while it is used up: the pet sleeps until then.
 const spent = atom({ plugin: 'hivemind', key: 'spentUntil' } as const, null)
+// What still runs in the background after the reply has ended, as the work the pet acts out.
+const background = atom({ plugin: 'hivemind', key: 'background' } as const, null)
 
 // How much of a call's arguments the pet looks at while Claude writes them, and how often.
 const LOOK_UP_TO = 4000
@@ -357,6 +359,9 @@ export const register: Register = on => {
         await update($, spent, () => null).catch(() => undefined)
       }
 
+      // The work in the background is told anew when the reply ends; a stopped reply tells nothing, and old work must not stay.
+      await update($, background, () => null).catch(() => undefined)
+
       // A turn nobody typed goes on with the same task: its failures still count.
       if (e.text !== '') {
         failing.clear()
@@ -416,6 +421,7 @@ export const register: Register = on => {
   // A cleared or resumed session starts with no agents: one whose end is never heard must not keep the pet directing.
   on('session.end', { reason: /^(clear|resume)$/ }, async ($, e, next) => {
     await update($, crew, () => []).catch(() => undefined)
+    await update($, background, () => null).catch(() => undefined)
     isBroken = false
     failures = 0
     failing.clear()
@@ -467,6 +473,15 @@ export const register: Register = on => {
     }
 
     return done
+  })
+
+  // The main reply has ended: what still runs in the background is what the pet acts out.
+  on('classic.Stop', async ($, e, next) => {
+    if (e.agent_id === undefined) {
+      await update($, background, () => backgroundWork(e.background_tasks)).catch(() => undefined)
+    }
+
+    return next(e)
   })
 
   // The main reply stops because a usage limit is used up: the pet sleeps until the reset, or until the next turn.
@@ -524,6 +539,7 @@ export const register: Register = on => {
     const columns = Math.max(COLUMNS, Math.min(WIDEST, Math.floor(floatColumns - 2 * maxColumns - 4)))
     const sign = await waitingSign($, shownSigns)
     const until = await read($, spent)
+    const inBackground = await read($, background)
     const props: PetProps = {
       isWorking: e.props.isWorking,
       ended: await read($, ended),
@@ -541,6 +557,9 @@ export const register: Register = on => {
 
     // Left out too unless a limit is still used up: the clock is read only when there is one.
     if (until !== null && until > (await $.clock.now())) props.isSpent = true
+
+    // Left out too unless work still runs in the background.
+    if (inBackground !== null) props.background = inBackground
 
     // A cell of no width takes no room; the pet floats from it, standing on the message box.
     return (
