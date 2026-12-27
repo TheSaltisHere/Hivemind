@@ -31,8 +31,8 @@ Free, for the Claude desktop app. Tested on Mac.
   and makes code and tables easier to read. `/skin` changes the style, or ask Claude to make you one.
 - **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net,
   drives a truck for deploys, sweeps up when code is linted, and ties two ropes together in a merge conflict. There
-  are 46 scenes, from training models to security scans and games. Click it for a trick, or pick it up and throw it.
-  When Claude asks you a question, it stands on the question with a bubble until you answer. When a turn ends while
+  are [46 scenes](docs/scenes.md), from training models to security scans and games. Click it for a
+  trick, or pick it up and throw it. When Claude asks you a question, it stands on the question with a bubble until you answer. When a turn ends while
   you're in another window, it holds up a flag until you're back: green for finished (not while helpers are still
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
   a row. At 80% of the 5-hour or weekly limit it holds up a sign with the time until that limit resets, once per limit.
@@ -42,7 +42,31 @@ Free, for the Claude desktop app. Tested on Mac.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
   If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
 
-![Sixteen of the pet's scenes](docs/pet.svg)
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/scenes/testing-along.webp" width="350" alt="The pet in a lab coat jumping over hurdles"><br><b>Testing</b></td>
+<td width="50%" align="center" valign="top"><img src="docs/scenes/debugging-along.webp" width="350" alt="The pet running after a red bug with a net"><br><b>Debugging</b></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/scenes/deploying-along.webp" width="350" alt="The pet in a captain's cap driving a truck"><br><b>Deploying</b></td>
+<td width="50%" align="center" valign="top"><img src="docs/scenes/untangling-along.webp" width="350" alt="The pet pulled between a red and a blue rope"><br><b>Merge conflict</b></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="docs/scenes/typing-along.webp" width="350" alt="The pet with a laptop, leaving lines of code behind it"><br><b>Writing code</b></td>
+<td width="50%" align="center" valign="top"><img src="docs/scenes/building-along.webp" width="350" alt="The pet climbing a stair of bricks"><br><b>Building</b></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="25%" align="center" valign="top"><img src="docs/scenes/trophy.webp" width="165" alt="The pet holding up a golden cup"><br><b>Tests pass</b></td>
+<td width="25%" align="center" valign="top"><img src="docs/scenes/asking.webp" width="165" alt="The pet with a question mark in a speech bubble"><br><b>A question for you</b></td>
+<td width="25%" align="center" valign="top"><img src="docs/scenes/limit.webp" width="165" alt="The pet holding a sign that says 5h 84%, 42m"><br><b>Limit nearly used up</b></td>
+<td width="25%" align="center" valign="top"><img src="docs/scenes/football.webp" width="165" alt="The pet in a blue shirt playing football"><br><b>Football</b></td>
+</tr>
+</table>
+
+**[See all 46 scenes](docs/scenes.md)**
 
 ![The pet with four helpers, each acting out what its agent does](docs/helpers.svg)
 
