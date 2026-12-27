@@ -232,17 +232,29 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isF
 /** The kept cost, when what is stored is a cost; it can be edited by hand, so it is checked. */
 export const costOf = (stored: unknown): Cost | null => {
   if (!isObject(stored) || !isCount(stored.past) || !isCount(stored.now)) return null
-  return { past: stored.past, now: stored.now }
+  return { past: stored.past, now: stored.now, ...(isCount(stored.before) ? { before: stored.before } : {}) }
 }
 
 /**
  * The cost after the counter reads `usd`. A reading lower than the last one means the program started again,
- * so the last run is added to `past`; an equal or higher one only moves `now`.
+ * so the last run is added to `past`; an equal or higher one only moves `now`. What the chat cost before is kept.
  */
 export const costAfter = (stored: unknown, usd: number): Cost => {
   const kept = costOf(stored)
   if (!kept) return { past: 0, now: usd }
-  return usd < kept.now ? { past: kept.past + kept.now, now: usd } : { past: kept.past, now: usd }
+  const past = usd < kept.now ? kept.past + kept.now : kept.past
+  return { past, now: usd, ...(kept.before === undefined ? {} : { before: kept.before }) }
+}
+
+/**
+ * The cost once the chat's files are counted: `billed` is what the files say in all, `usd` the counter when they were read.
+ * What the files say before the counter began (`billed - usd`) replaces the kept past only when it is more; the kept
+ * counter stays, as it is the exact one.
+ */
+export const costWith = (stored: unknown, billed: number, usd: number): Cost => {
+  const kept = costOf(stored) ?? { past: 0, now: usd }
+  const old = Math.max(0, billed - usd)
+  return old > kept.past ? { past: old, now: kept.now, before: old } : { ...kept, before: 0 }
 }
 
 /** What the session has cost in all, or null when nothing is kept. */

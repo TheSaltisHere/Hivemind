@@ -5,7 +5,7 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
 import { LONGEST, PERIODS, beat, bars, emptyAt, fmtHour, gather } from './stats'
-import { readPast } from './history'
+import { readBill, readPast } from './history'
 import {
   DEFAULT_ARCHITECT,
   addCard,
@@ -28,6 +28,8 @@ import {
   afterCompactRead,
   afterFillRead,
   costAfter,
+  costOf,
+  costWith,
   spentOf,
   afterResponse,
   claimCompactRead,
@@ -288,6 +290,35 @@ async function countPast($: EngineInterface): Promise<void> {
   ].filter(b => b.calls > 0), now), { lasts: 'transcript' })
 }
 
+/**
+ * Counts once what the chat cost before Hivemind kept a total, from the chat's own files at list prices, and keeps it as part of
+ * `past`. Nothing is read once it is kept. The write is tried again when the cost moved meanwhile.
+ */
+async function countCost($: EngineInterface, lock: { isBusy: boolean }): Promise<void> {
+  // Two counts of the chat's files at once would read them twice: one that starts while another runs is left to it.
+  if (lock.isBusy) return
+  lock.isBusy = true
+  try {
+    const [{ value }, { transcriptPath }] = await Promise.all([$.state.get(COST), $.session.info()])
+    if (costOf(value)?.before !== undefined || transcriptPath === '') return
+    // A counter that restarted is recorded first, so that the files are compared with what it was.
+    await setCost($)
+    const usd = await costNow($)
+    if (usd === null) return
+    const until = await $.clock.now()
+    const billed = await readBill($, transcriptPath, until)
+    // The chat may have changed while its files were read: then nothing of the old one is written.
+    if (billed === null || (await $.session.info()).transcriptPath !== transcriptPath) return
+    for (let tries = 0; tries < 5; tries += 1) {
+      const { value: now, version } = await $.state.get(COST)
+      if (costOf(now)?.before !== undefined) return
+      if ((await $.state.set(COST, costWith(now, billed, usd), { ifVersion: version, lasts: 'transcript' })).isSet) return
+    }
+  } finally {
+    lock.isBusy = false
+  }
+}
+
 async function noteMode($: EngineInterface, mode: string | undefined) {
   if (mode) await update($, main, m => (normalize(DEFAULT_MAIN, m).mode === mode ? normalize(DEFAULT_MAIN, m) : { ...normalize(DEFAULT_MAIN, m), mode }), { lasts: 'transcript' })
 }
@@ -299,6 +330,7 @@ export const register: Register = (on, options) => {
   const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
+  const counting = { isBusy: false }
 
   on('session.start', { cwd: /^/ }, async ($, e, next) => {
     // A host without usage (headless, an SDK host, a session not yet bound) just starts without it.
@@ -323,6 +355,7 @@ export const register: Register = (on, options) => {
     if (resumedWindow > 0) await readCompactWindow($, resumedWindow)
     // Not waited for: a long session's file takes a moment to read.
     void countPast($).catch(() => undefined)
+    void countCost($, counting).catch(() => undefined)
     return done
   })
 
@@ -444,6 +477,7 @@ export const register: Register = (on, options) => {
     }
     // A session opened inside a running window skips session.start; by its first turn its kept values are back.
     void countPast($).catch(() => undefined)
+    void countCost($, counting).catch(() => undefined)
     return next(e)
   })
 
@@ -778,6 +812,8 @@ export const register: Register = (on, options) => {
     const u = { ...stored, limits: stored.limits.filter(l => l.resetsAt === null || l.resetsAt === undefined || l.resetsAt > now) }
     // What the session has cost in all, read once for this drawing.
     const spent = spentOf(spendKept)
+    // Part of the total was worked out from the chat's files, so it is marked `about`.
+    const isAbout = (costOf(spendKept)?.before ?? 0) > 0
     const minuteNow = Math.floor(now / 60_000)
     // The box stays while its longest period holds a call: hidden with a shorter one empty, its menu could not be reached.
     const pulseLive = pu.some(b => b.at > minuteNow - LONGEST)
@@ -1282,7 +1318,7 @@ export const register: Register = (on, options) => {
           </Text>
           <Box flexShrink={0}>
             <Text color={C.text} bold>
-              {fmtUsd(spent ?? 0)}
+              {`${isAbout ? 'about ' : ''}${fmtUsd(spent ?? 0)}`}
             </Text>
           </Box>
         </Box>

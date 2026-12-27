@@ -87,8 +87,11 @@ export type CustomSkin = {
 // as the band above the prompt shows them, and when each limit resets (epoch ms) where known.
 export type UsageSnap = { context: number | null; limits: { label: string; percent: number; resetsAt?: number }[] }
 
-/** What the session has cost: `now` is Claude Code's own counter, which starts at zero each time the program does; `past` is what the runs before it came to. */
-export type Cost = { past: number; now: number }
+/**
+ * What the session has cost: `now` is Claude Code's own counter, which starts at zero each time the program does; `past` is what the runs before it came to.
+ * `before` is what the chat cost before Hivemind kept a total, counted once from the chat's own files at list prices and part of `past`; missing until counted.
+ */
+export type Cost = { past: number; now: number; before?: number }
 
 // What one turn did, shown in its footer.
 export type TurnStats = { tools: number; added: number; removed: number }
