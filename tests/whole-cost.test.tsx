@@ -114,6 +114,9 @@ test('noteCost follows a compacted or forked file of the own file, and not a lau
   expect(none.size).toBe(0)
 })
 
+// The host answers with the system's own path, C:\home\x\cur.jsonl on Windows: the drive and the slashes are turned first.
+const plain = (path: string) => path.replace(/^[A-Za-z]:/, '').replace(/\\/g, '/')
+
 // The fake disk: files by path, and the folders are those the paths lead through. `onRead` runs before each read;
 // `failOnce` is a path whose first read throws.
 type DiskOpts = { onRead?: (path: string) => Promise<void> | void; failOnce?: string }
@@ -131,10 +134,11 @@ function disk(files: Record<string, string>, opts: DiskOpts = {}) {
     return [...out].map(([name, kind]) => ({ name, kind, size: 0, mtimeMs: 0, isLink: false }))
   }
   const fs = {
-    exists: async (path: string) => text.has(path),
-    stat: async (path: string) => ({ kind: 'file', size: (text.get(path) ?? '').length, mtimeMs: 0, isLink: false }),
-    list: async (dir: string) => list(dir.replace(/\\/g, '/')),
-    read: async (path: string, o?: { offset?: number; length?: number }) => {
+    exists: async (path: string) => text.has(plain(path)),
+    stat: async (path: string) => ({ kind: 'file', size: (text.get(plain(path)) ?? '').length, mtimeMs: 0, isLink: false }),
+    list: async (dir: string) => list(plain(dir)),
+    read: async (asked: string, o?: { offset?: number; length?: number }) => {
+      const path = plain(asked)
       reads.push(path)
       await opts.onRead?.(path)
       if (failing === path) {
@@ -183,6 +187,11 @@ test('readBill counts a chat over its files, its helpers and the earlier files, 
   expect(usd(billed!)).toBe(36)
   expect(fake.reads.includes(`${PROJECTS}/a/launched.jsonl`)).toBe(false)
   expect(new Set(fake.reads).size).toBe(fake.reads.length)
+})
+
+test('readBill follows the earlier files and the helpers of a chat on Windows too', async () => {
+  const billed = await readBill({ fs: disk(CHAT_FILES).fs } as never, 'C:\\home\\x\\projects\\a\\cur.jsonl', T0 + 10 * MIN)
+  expect(usd(billed!)).toBe(36)
 })
 
 test("readBill counts the helper's file of an earlier file", async () => {
