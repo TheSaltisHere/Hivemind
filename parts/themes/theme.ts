@@ -1,6 +1,7 @@
 import type { ThemeColor, ThemeColors, ThemeStyle } from 'claude-code'
 
 import type { ThemeName } from '../../types'
+import type { Art } from './draw'
 
 /** The colors the dashboard writes and draws in. `fill` is what lies behind a panel's words. */
 export type Ink = Record<'main' | 'agent' | 'gate' | 'cleared' | 'amber' | 'warn' | 'arch' | 'dim' | 'faint' | 'line' | 'text' | 'fill', string>
@@ -17,4 +18,5 @@ export type Theme = {
   /** The chat's own rows, in the app's hands. */
   style: ThemeStyle
   ink: Ink
+  art: Art
 }

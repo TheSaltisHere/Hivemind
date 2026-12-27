@@ -4,6 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 import { WINDOW_COLORS, fmtUsd, gateSummary, keptGate, keptMain, normalizeGate, recordCheck } from '../parts/flightdeck/hooks/core'
 import { PERIODS } from '../parts/flightdeck/hooks/stats'
+import { THEMES, THEME_NAMES } from '../parts/themes'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
 const NOW = new Date(2026, 11, 24, 12, 0).getTime()
@@ -96,6 +97,16 @@ async function started($: Engine, on: On, atoms: Record<string, unknown>, five: 
   return { clock, store, state, writes }
 }
 
+const light = (hex: string) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
 const count = (text: string, part: string) => text.split(part).length - 1
 
 // The pulse's drawing on desktop: its blocks, as the svg source gives them.
@@ -580,4 +591,89 @@ test('one check is said as one, and two as two', { options: { panels: ALL } }, a
   state.set('gate', { recent: [], totals: { file: { ...zero, cleared: 1 }, shell: { ...zero, ask: 1 }, other: zero } })
   text = await drawn($, 66, 'desktop')
   expect(text).toContain('2 checks')
+})
+
+// Everything at once, for the themes: six helpers, one of them opened, a wait, an opened kind of check and a full log.
+const totals = { file: { rule: 5, ask: 0, cleared: 9, deny: 1 }, shell: { rule: 0, ask: 2, cleared: 0, deny: 0 }, other: { rule: 0, ask: 0, cleared: 0, deny: 0 } }
+const helper = (i: number, status = 'running') => ({ id: `a${i}`, type: 'Explore', model: 'claude-haiku-5-5', description: `find card ${i}`, status, spawnedAt: NOW - 60_000 - i, endedAt: status === 'running' ? null : NOW - 9000, ctx: 1000, out: 10, steps: 3, lastStop: null, tools: [], answer: '' })
+const BUSY = {
+  ...SAVED,
+  windowMode: 'dark',
+  main: { model: 'claude-opus-5-6', effort: 'high', mode: 'auto', steps: 12, isRunning: true, speed: { ttftMs: 900 } },
+  gate: { recent: Array.from({ length: 40 }, (_, i) => ({ id: `g${i}`, bucket: 'shell', verdict: ['rule', 'cleared', 'ask', 'deny'][i % 4], inSubagent: i % 5 === 0, detail: 'Bash → npm test' })), totals },
+  architect: { consults: [{ id: 'c', at: NOW - HOUR, endAt: NOW - HOUR / 2, moment: 'before a plan' }], ids: ['a'], seen: [], lastAdvice: 'keep it small' },
+  agents: [helper(1), helper(2), helper(3), helper(4, 'done'), helper(5, 'failed'), helper(6, 'stopped')],
+  loops: Array.from({ length: 30 }, (_, i) => ({ id: `L${i}`, steps: 2, lastAt: NOW, isDone: i % 2 === 0 })),
+  waiting: { since: NOW - 90_000, on: 'permission prompt' },
+  view: { gateOpen: 'shell', expanded: 'a1' },
+}
+// The words alone: a theme draws the marks and the bars.
+const wordsOf = (tree: unknown) => textOf(tree as Drawn).replace(/[\s▰▱▮▯■●○◐◆◇━─·✗✓]/g, '')
+
+for (const columns of [24, 34, 46, 66, 120])
+  test(`Dragon says what Retro says at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
+    const { state } = await started($, on, BUSY)
+    const retro = await $.ui.render(PANE(columns, 'desktop'))
+    state.set('theme', 'dragon')
+    const themed = await $.ui.render(PANE(columns, 'desktop'))
+
+    expect(wordsOf(themed)).toBe(wordsOf(retro))
+    const buttons = (tree: unknown) => nodesIn(tree).filter(n => n.type === 'Button' || n.type === 'Select').map(n => n.props?.key)
+    expect(buttons(themed)).toEqual(buttons(retro))
+    // A drawing may hold 100,000 characters.
+    expect(JSON.stringify(themed).length).toBeLessThan(97_000)
+
+    for (const { props } of nodesIn(themed).filter(n => n.type === 'Svg')) {
+      expect(String(props?.source)).not.toMatch(/NaN|undefined|Infinity|(?:width|height|r)="-/)
+    }
+  })
+
+test('a theme says what Retro says with its helpers on cards, and in the small summary', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, { ...BUSY, agents: BUSY.agents.slice(2, 5) })
+
+  for (const view of [{}, { layout: 'mini' }]) {
+    state.set('view', view)
+    state.set('theme', null)
+    const retro = wordsOf(await $.ui.render(PANE(66, 'desktop')))
+    state.set('theme', 'dragon')
+    expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(retro)
+  }
+})
+
+test('a terminal keeps its own look whatever theme the window has', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, BUSY)
+  const before = await drawn($, 66, 'terminal')
+  state.set('theme', 'dragon')
+  expect(await drawn($, 66, 'terminal')).toBe(before)
+})
+
+test('the theme menu saves a theme, and light and dark are offered only where they count', { options: { panels: ALL } }, async ($, on) => {
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 'theme' } }) as never)
+  const { store } = await started($, on, SAVED)
+  await $.command.run({ command: 'hivemind', args: 'theme retro' } as never)
+  const keys = async () => nodesIn(await $.ui.render(PANE(66, 'desktop'))).map(n => n.props?.key)
+  const looks = ['look-auto', 'look-light', 'look-dark']
+  expect((await keys()).filter(key => looks.includes(String(key)))).toEqual(looks)
+
+  await $.ui.select({ plugin: 'hivemind', key: 'theme', value: 'dragon' } as never)
+  expect(store.get('theme')).toBe('dragon')
+  expect((await keys()).filter(key => looks.includes(String(key)))).toEqual([])
+})
+
+test('every theme draws any share, and its words can be read', () => {
+  for (const name of THEME_NAMES) {
+    const { art, ink } = THEMES[name]()
+
+    for (const share of [-1, 0, 0.5, 1, 3, NaN]) {
+      const drawings = [40, 300].flatMap(width => [
+        art.bar(width, share, { isHot: false, isMoving: true, pace: share }), art.level(width, share), art.speed(width, share),
+        ...['running', 'done', 'failed', 'stopped'].map(state => art.helper(width, share, share, state)),
+      ])
+      for (const source of drawings) expect(source).not.toMatch(/NaN|undefined|Infinity|(?:width|height|r)="-/)
+    }
+
+    for (const [part, color] of Object.entries(ink)) {
+      if (part !== 'line' && part !== 'fill') expect([name, part, contrast(color, ink.fill) >= 4.5]).toEqual([name, part, true])
+    }
+  }
 })

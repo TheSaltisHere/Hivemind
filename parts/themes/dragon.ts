@@ -1,15 +1,9 @@
 import { makeColors } from '../window/make-colors.js'
+import { FILL, dragonArt } from './dragon-art'
 import type { Theme } from './theme'
 
 // A dragon and its hoard: fire, gold, green scales and purple wings on a night-dark cave.
 const GROUND = '#0a0c10'
-const FILL = '#13120f'
-
-// Scales as arcs, `r` wide, over a box of `w` by `h`.
-const scales = (w: number, h: number, r: number) =>
-  Array.from({ length: Math.ceil(h / r) + 1 }, (_, row) =>
-    Array.from({ length: Math.ceil(w / (2 * r)) + 1 }, (__, i) => `M${i * 2 * r - (row % 2) * r} ${row * r}a${r} ${r} 0 0 0 ${2 * r} 0`).join(''),
-  ).join('')
 
 export function dragon(): Theme {
   const { theme, problems } = makeColors({
@@ -77,10 +71,11 @@ export function dragon(): Theme {
       warn: '#ff6257',
       arch: '#c39bff',
       dim: '#b9b0a3',
-      faint: '#5b5346',
+      faint: '#94897a',
       line: '#6d5a34',
       text: '#f7f0e4',
       fill: FILL,
     },
+    art: dragonArt,
   }
 }

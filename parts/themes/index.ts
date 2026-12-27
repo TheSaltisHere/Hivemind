@@ -18,6 +18,9 @@ export const THEME_NAMES = Object.keys(THEMES) as ThemeName[]
 const LABELS: Record<Choice, string> = { auto: 'Auto', retro: 'Retro', dragon: 'Dragon' }
 const DEFAULT: Choice = 'retro'
 
+/** Everything to choose from, in the order it is offered. */
+export const CHOICES = Object.keys(LABELS) as Choice[]
+
 export const isChoice = (value: unknown): value is Choice => typeof value === 'string' && Object.hasOwn(LABELS, value)
 export const labelOf = (choice: Choice): string => LABELS[choice]
 

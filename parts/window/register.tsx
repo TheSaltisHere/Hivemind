@@ -232,7 +232,12 @@ export async function followSaved($: EngineInterface): Promise<void> {
 export async function chooseTheme($: EngineInterface, name: Choice): Promise<void> {
   await $.store.set('theme', name)
   await repaint($)
+  // The menu shows the choice too: Auto and Dragon may be the same colors.
+  $.ui.invalidate('ui.render')
 }
+
+/** What is chosen, as last read. */
+export const chosenTheme = (): Choice => choice
 
 /** The person's own choice, from the dashboard. */
 export async function chooseLook($: EngineInterface, look: Look): Promise<void> {
