@@ -20,6 +20,9 @@ export type SkinSlot =
   | 'err'
   | 'warn'
 
+// The themes there are, besides Retro.
+export type ThemeName = 'dragon'
+
 // What /skin and the settings pane change. `skin` is a skin's name, or 'off'.
 export type Prefs = {
   skin: string
@@ -302,6 +305,8 @@ declare module 'claude-code' {
       // The person's choice for the window, and what the window part painted: null while the app has its own colors.
       look: 'auto' | 'light' | 'dark'
       windowMode: 'light' | 'dark' | null
+      // The theme painted on the window: null for Retro, and while the app has its own colors.
+      theme: ThemeName | null
       // Whether Hivemind is off, as the saved switch says: null until it is read.
       isOff: boolean | null
       images: StateFamily<boolean>

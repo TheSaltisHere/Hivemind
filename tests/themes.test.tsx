@@ -1,0 +1,178 @@
+import type { On } from 'claude-code'
+import { expect, mock, test } from 'claude-code/testing'
+
+import { THEMES, THEME_NAMES, choiceOf, inForce } from '../parts/themes'
+
+// The themes: which one is chosen, saved and painted, and that every one of them can be read.
+const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
+type Set = { backdrop?: unknown; style?: unknown; overrideColorScheme?: string; colors?: { label?: string } }
+
+function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, isDark = true } = {}) {
+  const clock = mock.clock(on, { now: 10_000 })
+  const sets: Set[] = []
+  const flags = { readsFail: false }
+  on('session.id', () => ({ value: 'one' }) as never)
+  on('session.cwd', () => ({ value: '/work' }))
+  on('session.start', () => ({ cwd: '/work' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  on('env.get', () => ({ value: undefined }))
+  on('config.list', () => ({ value: [] }) as never)
+  on('store.get', (_$, e) => {
+    if (flags.readsFail) throw new Error('disk full')
+    return { value: saved.get(e.key) } as never
+  })
+  on('store.set', (_$, e) => (saved.set(e.key, e.value), { value: { isSet: true, version: 1 } }) as never)
+  on('ui.log', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true as const } }))
+  on('ui.close', () => ({ value: undefined }))
+  on('ui.panes', () => ({ value: [] }) as never)
+  on('command.register', (_$, e) => ({ value: { command: e.name } }) as never)
+  on('tool.register', () => ({ value: { tool: 'mcp__hivemind__design' } }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: isDark ? 'Dark\n' : '', stderr: '' } }) as never)
+  on('prompt.compose', () => ({ sections: [] }) as never)
+  on('theme.clear', () => ({ value: { isDrawn: true, requestId: 'theme' } }) as never)
+  on('theme.set', (_$, e) => {
+    const set = e as Set
+    if (refusesStyle && set.style !== undefined) throw new Error('style: out of range')
+    sets.push(set)
+    return { value: { isDrawn: true, requestId: 'theme' } } as never
+  })
+  return { clock, sets, flags }
+}
+
+const textOf = (result: unknown): string => (result as { text?: string } | undefined)?.text ?? ''
+const theme = ($: { command: { run: (e: never) => Promise<unknown> } }, args: string) => $.command.run({ command: 'hivemind', args: `theme ${args}`.trim() } as never).then(textOf)
+const RETRO = '#0a0c10'
+const last = (sets: Set[]) => sets.at(-1)
+
+test('a saved choice that is damaged or no longer there counts as none', () => {
+  const none = choiceOf(undefined)
+
+  expect([choiceOf('dragn'), choiceOf(7), choiceOf(null), choiceOf({ name: 'dragon' }), choiceOf('toString')]).toEqual([none, none, none, none, none])
+  expect([choiceOf('dragon'), choiceOf('retro'), choiceOf('auto')]).toEqual(['dragon', 'retro', 'auto'])
+})
+
+test('auto goes by the window, a theme stays itself, and Retro is none', () => {
+  expect([inForce('auto', true), inForce('dragon', true), inForce('dragon', false), inForce('retro', true), inForce('retro', false)])
+    .toEqual(['dragon', 'dragon', 'dragon', null, null])
+})
+
+test('/hivemind theme saves a theme and paints it, and retro brings the old window back', async ($, on) => {
+  const saved = new Map<string, unknown>([['theme', 'retro']])
+  const { sets } = computer(on, saved)
+  await $.session.start(start)
+  expect(last(sets)?.backdrop).toEqual({ color: RETRO })
+  expect(last(sets)?.style).toBeUndefined()
+
+  expect(await theme($, 'Dragon')).toBe('Theme: Dragon.')
+  expect(saved.get('theme')).toBe('dragon')
+  expect(last(sets)?.colors?.label).toBe('Dragon')
+
+  await theme($, 'retro')
+  expect(saved.get('theme')).toBe('retro')
+  expect(last(sets)?.colors?.label).toBe('GitHub')
+})
+
+test('/hivemind theme alone, or with a name there is not, changes nothing and lists them all', async ($, on) => {
+  const saved = new Map<string, unknown>([['theme', 'dragon']])
+  const { sets } = computer(on, saved)
+  await $.session.start(start)
+  const before = sets.length
+
+  for (const args of ['', 'dragn']) {
+    const said = await theme($, args)
+
+    for (const name of ['auto', 'retro', ...THEME_NAMES]) {
+      expect([name, said.includes(name)]).toEqual([name, true])
+    }
+
+    expect(said).toContain('dragon (now)')
+  }
+
+  expect(saved.get('theme')).toBe('dragon')
+  expect(sets.length).toBe(before)
+})
+
+test('a theme chosen in another chat reaches this one, and a save that cannot be read changes nothing', async ($, on) => {
+  const saved = new Map<string, unknown>([['theme', 'retro']])
+  const { clock, sets, flags } = computer(on, saved)
+  await $.session.start(start)
+
+  saved.set('theme', 'dragon')
+  await clock.advance(6000)
+  expect(last(sets)?.colors?.label).toBe('Dragon')
+  const count = sets.length
+
+  flags.readsFail = true
+  await clock.advance(12_000)
+  expect(sets.length).toBe(count)
+})
+
+test('off clears the theme, and on brings it back', async ($, on) => {
+  const saved = new Map<string, unknown>([['theme', 'dragon']])
+  const { sets } = computer(on, saved)
+  await $.session.start(start)
+  await $.command.run({ command: 'hivemind', args: 'off' } as never)
+  const count = sets.length
+  expect(await theme($, 'retro')).toContain('off')
+  expect(saved.get('theme')).toBe('dragon')
+  await $.command.run({ command: 'hivemind', args: 'on' } as never)
+  expect(sets.length).toBe(count + 1)
+  expect(last(sets)?.colors?.label).toBe('Dragon')
+})
+
+test('with the window colors turned off in the settings, the command says so and saves nothing', { options: { look: false } }, async ($, on) => {
+  const saved = new Map<string, unknown>()
+  computer(on, saved)
+  await $.session.start(start)
+  expect(await theme($, 'dragon')).toContain('settings')
+  expect(saved.has('theme')).toBe(false)
+})
+
+test('a refused message style leaves the theme without it', async ($, on) => {
+  const { sets } = computer(on, new Map<string, unknown>([['theme', 'dragon']]), { refusesStyle: true })
+  await $.session.start(start)
+  expect(last(sets)?.colors?.label).toBe('Dragon')
+  expect(last(sets)?.style).toBeUndefined()
+})
+
+test('a theme keeps its own background on a computer of the other kind', async ($, on) => {
+  const { sets } = computer(on, new Map<string, unknown>([['theme', 'dragon']]), { isDark: false })
+  await $.session.start(start)
+  expect(last(sets)?.overrideColorScheme).toBe('dark')
+})
+
+const light = (hex: string) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
+
+for (const name of THEME_NAMES) {
+  test(`${name}: the app paints it, and everything written in it can be read`, () => {
+    const { ground, ink, mode, problems, style } = THEMES[name]()
+    const bubble = style.UserMessage as { color: string; backgroundColor: string }
+
+    expect(problems.filter(line => line.startsWith('Desktop won\'t paint'))).toEqual([])
+    expect(light(ground) < 0.2).toBe(mode === 'dark')
+
+    for (const paper of [ground, ink.fill]) {
+      for (const key of ['text', 'dim', 'main', 'agent', 'gate', 'cleared', 'arch', 'amber', 'warn'] as const) {
+        expect([key, paper, contrast(ink[key], paper) >= 4.5]).toEqual([key, paper, true])
+      }
+    }
+
+    expect(contrast(bubble.color, bubble.backgroundColor) >= 4.5).toBe(true)
+
+    // Red means failed, and nothing else is red.
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => Number.parseInt(ink.warn.slice(i, i + 2), 16))
+    expect(r > 1.6 * g && r > 1.6 * b).toBe(true)
+  })
+}

@@ -1,11 +1,13 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import { PANE, openPane, wasClosed } from '../flightdeck/hooks/register'
-import { repaint, unpaint } from '../window/register'
+import { THEME_NAMES, choiceOf, isChoice, labelOf } from '../themes'
+import { chooseTheme, followSaved, repaint, unpaint } from '../window/register'
 import { OFF_NOTE, isOff, mirrorOf, savedOff, setMirror } from './state'
 
 const NO_PANEL = 'The side panel is turned off in Hivemind\'s settings.'
-const USAGE = 'Commands: /hivemind (open the side panel), /hivemind close, /hivemind off, /hivemind on, /hivemind reset, /hivemind layout auto|compact|wide|mini'
+const NO_LOOK = 'The window colors are turned off in Hivemind\'s settings, and the themes with them.'
+const USAGE = 'Commands: /hivemind (open the side panel), /hivemind close, /hivemind off, /hivemind on, /hivemind reset, /hivemind layout auto|compact|wide|mini, /hivemind theme (list the themes)'
 // How often a chat that is already open looks at the saved switch, so that a change made in another chat reaches it.
 const CHECK_MS = 5000
 // The panes that go when Hivemind is off: the dashboard, and the chat style's settings and gallery.
@@ -71,6 +73,32 @@ async function change($: EngineInterface, off: boolean, options: Options): Promi
   return undefined
 }
 
+/** `/hivemind theme`: the list, or the theme that was named. */
+async function theme($: EngineInterface, name: string, options: Options): Promise<string> {
+  if (await isOff($)) {
+    return OFF_NOTE
+  }
+
+  if (options.look === false) {
+    return NO_LOOK
+  }
+
+  if (!isChoice(name)) {
+    const now = choiceOf(await $.store.get('theme').catch(() => undefined))
+    const names = ['auto', 'retro', ...THEME_NAMES].map(each => (each === now ? `${each} (now)` : each))
+
+    return `${name === '' ? '' : `There is no theme called ${name}. `}Themes: ${names.join(', ')}. Pick one with /hivemind theme <name>.`
+  }
+
+  try {
+    await chooseTheme($, name)
+  } catch (error) {
+    return `Could not save the theme: ${message(error)}`
+  }
+
+  return `Theme: ${labelOf(name)}.`
+}
+
 /** Follows the saved switch, since another chat may have changed it. A save that cannot be read changes nothing. */
 async function sync($: EngineInterface, options: Options): Promise<void> {
   // Read before the saved value: a command saves first, so a command typed between the two reads is not undone here.
@@ -78,6 +106,11 @@ async function sync($: EngineInterface, options: Options): Promise<void> {
   const saved = await savedOff($)
 
   if (saved === undefined || saved === mirrored) {
+    // The theme may have been changed in another chat too.
+    if (mirrored === false && options.look !== false) {
+      await followSaved($)
+    }
+
     return
   }
 
@@ -101,7 +134,7 @@ export const register: Register = (on, options) => {
       $.command.register({
         name: 'hivemind',
         description: 'Hivemind: open the side panel, or turn all of it off and on',
-        argumentHint: '[off|on|open|close|reset|layout auto|compact|wide|mini]',
+        argumentHint: '[off|on|open|close|reset|theme <name>|layout auto|compact|wide|mini]',
       }),
     )
     await attempt($, () => sync($, options))
@@ -118,7 +151,7 @@ export const register: Register = (on, options) => {
   on('command.run', { command: 'hivemind' }, async ($, e, next) => {
     // Words are matched in lower case; the other parts get the same words.
     const args = e.args.trim().toLowerCase()
-    const verb = args.split(/\s+/)[0]
+    const [verb = '', name = ''] = args.split(/\s+/)
 
     if (verb === 'off' || verb === 'on') {
       const off = verb === 'off'
@@ -129,6 +162,10 @@ export const register: Register = (on, options) => {
       }
 
       return { text: off ? OFF_NOTE : 'Hivemind is on.' }
+    }
+
+    if (verb === 'theme') {
+      return { text: await theme($, name, options) }
     }
 
     if (verb === '' || verb === 'open') {

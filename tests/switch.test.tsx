@@ -16,7 +16,7 @@ const TOOL = {
 const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
 const PASSED = { result: { stdout: '12 passed, 0 failed', stderr: '' } }
 const USAGE =
-  'Commands: /hivemind (open the side panel), /hivemind close, /hivemind off, /hivemind on, /hivemind reset, /hivemind layout auto|compact|wide|mini'
+  'Commands: /hivemind (open the side panel), /hivemind close, /hivemind off, /hivemind on, /hivemind reset, /hivemind layout auto|compact|wide|mini, /hivemind theme (list the themes)'
 
 type Ui = {
   find: (q: object) => Promise<unknown>

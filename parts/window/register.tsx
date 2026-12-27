@@ -4,6 +4,8 @@ import type { EngineInterface, Register } from 'claude-code'
 import { makeColors } from './make-colors.js'
 import { isOff } from '../switch/state'
 import { systemDark } from './system'
+import { THEMES, choiceOf, inForce } from '../themes'
+import type { Choice } from '../themes'
 
 // GitHub Light on warm paper, since pure white glares, and GitHub Dark with a slightly darker ground. One solid color sits behind the whole window so the
 // sidebar and the chat match.
@@ -81,6 +83,7 @@ export type Look = (typeof LOOKS)[number]
 const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
 // What was painted. Whatever is drawn on the window reads it, so that nothing is light on dark or dark on light.
 const windowMode = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+const themeAtom = atom({ plugin: 'hivemind', key: 'theme' } as const, null)
 
 const isLook = (value: unknown): value is Look => LOOKS.some(look => look === value)
 
@@ -88,7 +91,11 @@ const isLook = (value: unknown): value is Look => LOOKS.some(look => look === va
 let isSystemDark = true
 // What this load of the mod painted. A reload drops the mod's theme but keeps `$.state`, so the state alone cannot say
 // whether the window is painted: this starts over with the mod.
-let painted: 'light' | 'dark' | undefined
+let painted: string | undefined
+// What is being painted right now: two checks may come at the same moment, and one paints for both.
+let painting: string | undefined
+// The theme choice read last: a save that cannot be read changes nothing.
+let choice: Choice = choiceOf(undefined)
 
 /** Clears the colors this load painted. Nothing is cleared when it painted nothing, so another mod's theme stays. */
 export async function unpaint($: EngineInterface): Promise<void> {
@@ -106,32 +113,48 @@ export async function unpaint($: EngineInterface): Promise<void> {
     await update($, windowMode, () => null)
   }
 
+  if ((await read($, themeAtom)) !== null) {
+    await update($, themeAtom, () => null)
+  }
+
   $.ui.status(undefined)
 }
 
-async function paint($: EngineInterface, look: Look): Promise<void> {
+async function dress($: EngineInterface, look: Look): Promise<void> {
   // Off: no colors at all, and the window is left as the app has it.
   if (await isOff($)) {
     return unpaint($)
   }
 
-  const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
+  const wanted = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
+  choice = await $.store.get('theme').then(choiceOf, () => choice)
+  const name = inForce(choice, wanted === 'dark')
+  const chosen = name === null ? null : THEMES[name]()
+  const mode = chosen?.mode ?? wanted
+  const paint = name ?? mode
 
   if ((await read($, lookAtom)) !== look) {
     await update($, lookAtom, () => look)
   }
 
-  // Asked every few seconds: a window is left alone only when this load painted it in this mode and the state says so too.
+  // Asked every few seconds: a window is left alone only when this load painted it this way and the state says so too.
   // Both have to agree: a reload starts `painted` over, and /clear starts the state over.
-  if (painted === mode && (await read($, windowMode)) === mode) {
+  if (painted === paint && (await read($, windowMode)) === mode && (await read($, themeAtom)) === name) {
     return
   }
 
+  if (painting === paint) {
+    return
+  }
+
+  painting = paint
   let isPainted = false
 
   // Whatever goes wrong with the colors stays here: the other parts start all the same.
   try {
-    const set = await $.theme.set({ colors: theme, backdrop: { color: GROUND[mode] }, overrideColorScheme: mode })
+    const plain = { colors: chosen?.colors ?? theme, backdrop: { color: chosen?.ground ?? GROUND[mode] }, overrideColorScheme: mode }
+    // A message style the app refuses is left out: the colors stand without it.
+    const set = await (chosen === null ? $.theme.set(plain) : $.theme.set({ ...plain, style: chosen.style }).catch(() => $.theme.set(plain)))
     // One that no window draws yet still stands for the window that comes.
     const refusal = set.isDrawn || set.requestId !== undefined ? undefined : set.reason
     isPainted = refusal === undefined
@@ -140,8 +163,13 @@ async function paint($: EngineInterface, look: Look): Promise<void> {
     $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
   }
 
-  painted = isPainted ? mode : undefined
+  painting = undefined
+  painted = isPainted ? paint : undefined
   await update($, windowMode, () => (isPainted ? mode : null))
+
+  if ((await read($, themeAtom)) !== (isPainted ? name : null)) {
+    await update($, themeAtom, () => (isPainted ? name : null))
+  }
 
   // It was switched off while the colors were being set: they go again.
   if (await isOff($)) {
@@ -159,7 +187,7 @@ async function savedLook($: EngineInterface): Promise<Look> {
 /** `dark` is what the system just answered; undefined where it cannot be asked. */
 export async function followSystem($: EngineInterface, dark: boolean | undefined): Promise<void> {
   isSystemDark = dark ?? true
-  await paint($, await savedLook($))
+  await dress($, await savedLook($))
 }
 
 // A system that does not answer at start is asked again after a second and after five: a later answer repaints the window.
@@ -192,7 +220,18 @@ function askAgain($: EngineInterface): void {
 /** Paints the saved look again, whatever stands on the window now. */
 export async function repaint($: EngineInterface): Promise<void> {
   painted = undefined
-  await paint($, await savedLook($))
+  await dress($, await savedLook($))
+}
+
+/** Paints again only if what is saved is not what stands there: another chat may have changed it. */
+export async function followSaved($: EngineInterface): Promise<void> {
+  await dress($, await savedLook($))
+}
+
+/** The person's own theme, or Retro. Rejects when it cannot be saved. */
+export async function chooseTheme($: EngineInterface, name: Choice): Promise<void> {
+  await $.store.set('theme', name)
+  await repaint($)
 }
 
 /** The person's own choice, from the dashboard. */
@@ -200,7 +239,7 @@ export async function chooseLook($: EngineInterface, look: Look): Promise<void> 
   await $.store.set('look', look)
   // A press paints whatever stands there, so the buttons also bring the colors back if something else replaced them.
   painted = undefined
-  await paint($, look)
+  await dress($, look)
 }
 
 export const register: Register = on => {
