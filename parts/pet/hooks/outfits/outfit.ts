@@ -18,3 +18,6 @@ export type Outfit = {
   crown: number // how much higher an earned crown sits, in pixels
   isBreath?: true // what it holds comes and goes, as fire does
 }
+
+/** What stands beside the pet, as one part: from its left end, the floor at 0; `w` and `h` in half pixels. */
+export type Beside = { inks: readonly string[]; part: Part; w: number; h: number }

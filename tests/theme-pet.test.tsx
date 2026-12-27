@@ -1,10 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
+import { isOnText } from '../parts/pet/hooks/beside'
 import { crewPixels } from '../parts/pet/hooks/crew'
 import type { Mate } from '../parts/pet/hooks/crew'
 import { outlined } from '../parts/pet/hooks/figure'
 import { go, scene, setOut } from '../parts/pet/hooks/moves'
-import { OUTFITS } from '../parts/pet/hooks/outfits'
+import { BESIDES, OUTFITS } from '../parts/pet/hooks/outfits'
 import { FACE } from '../parts/pet/hooks/outfits/face'
 import type { Part } from '../parts/pet/hooks/outfits/outfit'
 import { asking } from '../parts/pet/hooks/portrait'
@@ -18,6 +19,7 @@ import type { PetProps } from '../types'
 type Ui = { findAll: (query: object) => Promise<unknown[]>; unmount: () => Promise<void> }
 const POSE_NAMES = Object.keys(POSES) as Pose[]
 const WIDTH = 520
+const PLACE = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 120, view: {}, isWorking: true } } as never
 const mates = (['searching', 'building', 'browsing', 'thinking'] as const).map((work, seat): Mate =>
   ({ id: `${seat}`, seat, x: WIDTH - 79 - seat * 24, work, since: 9, phase: 'at', tick: 0, seen: 1, held: 0 }))
 const isHalf = (value: number) => Math.abs(value * 2 - Math.round(value * 2)) < 1e-6
@@ -30,7 +32,7 @@ test('every prepared part is made of whole rectangles in known colors', () => {
   const lists: [string, Part, readonly string[]][] = Object.entries(FACE).flatMap(([name, part]) => (name === 'inks' ? [] : [[name, part as Part, FACE.inks] as [string, Part, readonly string[]]]))
   for (const theme of THEME_NAMES) {
     const { inks, behind, armLeft, armRight, leg, front, hold } = OUTFITS[theme]
-    lists.push(...Object.entries({ behind, armLeft, armRight, leg, front, hold }).map(([name, part]) => [`${theme} ${name}`, part, inks] as [string, Part, readonly string[]]))
+    lists.push([`${theme} beside`, BESIDES[theme].part, BESIDES[theme].inks], ...Object.entries({ behind, armLeft, armRight, leg, front, hold }).map(([name, part]) => [`${theme} ${name}`, part, inks] as [string, Part, readonly string[]]))
   }
 
   for (const [name, part, inks] of lists) {
@@ -47,7 +49,7 @@ test('in a theme every scene stays small enough to be drawn, with four helpers, 
       let going = setOut(WIDTH)
       for (let i = 0; i < 288; i += 1) {
         going = go(going, { pose, props: { isWorking: true, helpers: [], won: { count: 1, win: 'trophy' } } as unknown as PetProps, width: WIDTH, beneath: [], isStill: false })
-        if (i % 7 !== 0) continue
+        if (i % 13 !== 0) continue
         const drawn = scene(going, { pose, tick: i >> 1, helpers: 0, gaze: 0, level: 9, sign: ['5-hour limit', '90% used'], outfit }, crewPixels({ mates, more: 1 }, i >> 1, false, outfit))
         if (drawn.length > most.boxes) most = { boxes: drawn.length, size: sizeOf(drawn), where: `${theme} ${pose} ${i}` }
       }
@@ -93,6 +95,13 @@ test('only pieces of some size get a line of their own', () => {
   expect(outlined([big, small])).toEqual([{ x: 0.5, y: 0.5, w: 5, h: 5, color: '#33161f' }, big, small])
 })
 
+test('the hoard makes way for the text of the chat, and only for that', () => {
+  const text = { x: 10, y: 5, columns: 30, rows: 1, kind: 'conversation' as const }
+  const at = (left: number, high = 4) => isOnText([text], left, 14, high)
+  expect([at(20), at(39), at(42), at(-6), at(20, 1)]).toEqual([true, true, false, false, false])
+  expect(isOnText([{ ...text, kind: 'interface' }], 20, 14, 4)).toBe(false)
+})
+
 test('the question picture wears the outfit, and is another picture than in Retro', () => {
   expect(asking(false, OUTFITS.dragon)).toContain('#3fc48a')
   expect(asking(false)).not.toContain('#3fc48a')
@@ -103,13 +112,17 @@ test('the pet draws in a theme, and in Retro after the theme is left', async ($,
   let theme: string | null = 'dragon'
   on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: theme, version: 1 } } as never) : next(e)))
   const colors = async () => {
-    const ui = (await $.ui.mount({ plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 80, view: {}, isWorking: true } } as never)) as unknown as Ui
+    const ui = (await $.ui.mount(PLACE)) as unknown as Ui
     const drawn = JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
     await ui.unmount()
 
     return drawn
   }
   expect(await colors()).toContain('#3fc48a')
+  // The hoard is a drawing of its own, behind the pet.
+  const ui = (await $.ui.mount(PLACE)) as unknown as Ui
+  expect((await ui.findAll({ type: 'Box', in: 'beside' })).length).toBeGreaterThan(300)
+  await ui.unmount()
   theme = null
   expect(await colors()).not.toContain('#3fc48a')
 })

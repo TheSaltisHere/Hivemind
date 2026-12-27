@@ -12,7 +12,7 @@ export const ELBOW = 9
 /** Parts lie on half pixels: anything between them would leave gaps. */
 export const snap = (value: number) => Math.round(value * 2) / 2
 
-const put = (inks: readonly string[], part: Part, x: number, y: number): Pixel[] =>
+export const put = (inks: readonly string[], part: Part, x: number, y: number): Pixel[] =>
   Array.from({ length: part.length / 5 }, (_, i) => {
     const [px = 0, py = 0, w = 0, h = 0, ink = 0] = part.slice(i * 5, i * 5 + 5)
 

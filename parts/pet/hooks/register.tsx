@@ -569,6 +569,11 @@ export const register: Register = on => {
     // A cell of no width takes no room; the pet floats from it, standing on the message box.
     return (
       <Box width={0}>
+        {name === null ? null : (
+          <Box position="absolute" anchor="above" right={1}>
+            <Client key="beside" module="./beside.tsx" props={{ theme: name, columns }} width={columns} height={STAGE_ROWS} />
+          </Box>
+        )}
         <Box position="absolute" anchor="above" right={1}>
           <Client key="pet" module="./pet.tsx" props={props} width={columns} height={STAGE_ROWS} />
         </Box>
