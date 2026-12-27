@@ -20,6 +20,7 @@ export type Body = {
   eyes?: Eyes | undefined
   gaze?: [number, number]
   behind?: Pixel[]
+  hat?: Pixel[] // over everything it wears; a theme's outfit has its own
   front?: Pixel[]
 }
 

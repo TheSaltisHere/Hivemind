@@ -1,4 +1,6 @@
 // How the pet gets about on the message box: each kind of work has its own way of going along it.
+import { outlined, snap } from './figure'
+import type { Outfit } from './outfits/outfit'
 import type { Beneath } from 'claude-code'
 
 import type { PetProps } from '../../../types'
@@ -590,9 +592,10 @@ function momentOf(going: Going): Moment | undefined {
 /** All there is to draw on the stage: the little ones first, behind the pet and its things. */
 export function scene(
   going: Going,
-  look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined; level?: number | undefined; sign?: [string, string] | undefined },
+  look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined; level?: number | undefined; sign?: [string, string] | undefined; outfit?: Outfit | undefined },
   crew: Pixel[] = [],
 ): Pixel[] {
+  const isDressed = look.outfit !== undefined
   const width = going.end + HOME_INSET
   const moment: Partial<Moment> =
     going.hand !== undefined || (going.air !== undefined && going.air.rest === 0)
@@ -602,7 +605,9 @@ export function scene(
         : going.way === 'home'
           ? { gait: 'walk', dir: 1 }
           : (momentOf(going) ?? {})
-  const { gait, dir, things = [], own = [] } = moment
+  const { gait, dir } = moment
+  const [things = [], own = []] = isDressed ? [outlined(moment.things ?? []), outlined(moment.own ?? [])] : [moment.things, moment.own]
+  const [x, y] = isDressed ? [snap(going.x), snap(going.y)] : [going.x, going.y]
   const pose = moment.pose ?? look.pose
   const steps = going.frame >> 1
   const body = gait === undefined ? undefined : GAITS[gait](steps)
@@ -621,8 +626,8 @@ export function scene(
   return [
     ...crew,
     ...things.map(pixel => ({ ...pixel, x: pixel.x + going.low, y: pixel.y + STAGE_H })),
-    ...figure.map(pixel => facing(pixel, 2 * LEFT + PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x - LEFT, y: pixel.y + STAGE_H - 44 - going.y })),
-    ...own.map(pixel => facing(pixel, PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x, y: pixel.y + STAGE_H })),
+    ...figure.map(pixel => facing(pixel, 2 * LEFT + PET_W)).map(pixel => ({ ...pixel, x: pixel.x + x - LEFT, y: pixel.y + STAGE_H - 44 - y })),
+    ...own.map(pixel => facing(pixel, PET_W)).map(pixel => ({ ...pixel, x: pixel.x + x, y: pixel.y + STAGE_H })),
   ].flatMap(pixel => clip(pixel, width, STAGE_H))
 }
 

@@ -183,8 +183,8 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       sink,
       arms: [-3, -3],
       eyes: 'shut',
+      hat: nightcap(at, sink),
       front: [
-        ...nightcap(at, sink),
         ...snore(at, 31 + drift / 4, -3 - drift, 1),
         ...snore(at, 34 + drift / 4, -9 - drift, 1.3),
       ],
@@ -279,13 +279,13 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
       dx: x,
       arms: [isHit ? 1 : 7, 0],
       gaze: [-2, isHit ? 1 : 0],
+      hat: hardHat(at, x),
       front: [
         ...Array.from({ length: bricks }, (_, i) => {
           const row = Math.floor(i / 2)
 
           return at(-13 + (i % 2) * 6.5 + (row % 2), 17.2 - row * 2.8, 6, 2.4, row % 2 === 0 ? BRICK : '#a44a3f')
         }),
-        ...hardHat(at, x),
         ...(isHit
           ? [at(-1, 7.5, 10, 1.6, WOOD), at(-3, 5.5, 3, 5.5, GREY), at(-5, 4, 1.2, 1.2, GOLD), at(-6, 8, 1.2, 1.2, GOLD), at(-4, 12, 1.2, 1.2, GOLD)]
           : [at(9, -7, 1.6, 9, WOOD), at(7, -9.5, 5.6, 3, GREY)]),
@@ -452,11 +452,11 @@ export const POSES: Record<Pose, (tick: number, at: At) => Body> = {
     arms: [1, 1],
     legs: [0, beat(tick, 2) * 2],
     eyes: 'cross',
+    hat: nightcap(at, 0),
     front: [
       at(13, 11.5, 6, 1, DARK),
       at(12, 12.5, 1, 1, DARK),
       at(19, 12.5, 1, 1, DARK),
-      ...nightcap(at, 0),
       ...[0, 1].flatMap(i => {
         const puff = (tick + i * 4) % 8
 

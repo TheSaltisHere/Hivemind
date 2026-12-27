@@ -4,6 +4,8 @@ import type { PetProps } from '../../../types'
 import { crewPixels, muster, seatsFor, settled } from './crew'
 import type { Crew, Room } from './crew'
 import { onLight } from './daylight'
+import { ELBOW } from './figure'
+import { OUTFITS } from './outfits'
 import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from './moves'
 import type { Going } from './moves'
 import { PIXEL_H, PIXEL_W, TICK_MS } from './pixels'
@@ -314,6 +316,9 @@ const crewOf = (shown: Shown): Crew => shown.crew ?? { mates: [], more: 0 }
 /** Whether any agent still works, or one of its little ones is on the stage. */
 const isCrewing = (props: PetProps, shown: Shown) => props.helpers.some(helper => helper.end === undefined) || crewOf(shown).mates.length > 0
 
+/** The pet's place as its little ones see it: further from its corner when it wears an outfit. */
+const crewHome = (end: number, props: PetProps) => (props.theme === undefined ? end : end - ELBOW)
+
 export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
   latest = props
 
@@ -372,9 +377,10 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       // Each tick the little ones take their seats again, as many as the text beside the pet leaves room for; the seats
       // only give way when the text has been in the way for a while, and come back when it has been clear for a while.
       const low = clearOf(surface.beneath ?? [], wide, false)
-      const room = isTick ? settled(last.room, seatsFor(going.end, low), seatsFor(going.end, clearOf([], wide, false))) : last.room
+      const home = crewHome(going.end, latest)
+      const room = isTick ? settled(last.room, seatsFor(home, low), seatsFor(home, clearOf([], wide, false))) : last.room
       const crew = isTick
-        ? muster(crewOf(last), latest.helpers, { home: going.end, pet: going.x, seats: room?.seats ?? 0, isStill: surface.isMotionReduced })
+        ? muster(crewOf(last), latest.helpers, { home, pet: going.x, seats: room?.seats ?? 0, isStill: surface.isMotionReduced })
         : crewOf(last)
 
       if (isTick || isOnTheMove(going) || isOnTheMove(last.going)) {
@@ -409,11 +415,13 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
 
   const { Box } = surface.elements
   // With no seat for them it carries up to two, as before; with seats each little one stands at its own.
-  const seats = state.room?.seats ?? seatsFor(state.going.end, clearOf(surface.beneath ?? [], width, false))
+  const seats = state.room?.seats ?? seatsFor(crewHome(state.going.end, props), clearOf(surface.beneath ?? [], width, false))
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
-  const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced)
-  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps, level: props.level, sign: props.sign?.lines }, crewDrawn)
-  const pixels = props.isLight ? onLight(drawn) : drawn
+  const outfit = props.theme === undefined ? undefined : OUTFITS[props.theme]
+  const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced, outfit)
+  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps, level: props.level, sign: props.sign?.lines, outfit }, crewDrawn)
+  // A theme's own line round everything keeps it clear of a light window.
+  const pixels = props.isLight && outfit === undefined ? onLight(drawn) : drawn
 
   return (
     <Box width={width * PIXEL_W} height={STAGE_ROWS}>

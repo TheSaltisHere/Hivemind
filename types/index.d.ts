@@ -272,6 +272,7 @@ export type PetProps = {
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
+  theme?: ThemeName | undefined // whose outfit it wears; none in Retro
 }
 
 /** Points earned for real work, kept across sessions, and what they were earned for. */

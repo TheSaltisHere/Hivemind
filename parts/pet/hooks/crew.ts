@@ -1,4 +1,5 @@
 // The little ones: each running agent has one at its own seat beside the pet, acting out what that agent is doing.
+import type { Outfit } from './outfits/outfit'
 import type { Helper, Work } from '../../../types'
 import { BLUE, BRICK, CLAY, DARK, EDGE, GOLD, GREEN, GREY, RED, STEEL, WHITE, WOOD, beat, maker, pick } from './pixels'
 import type { Pixel } from './pixels'
@@ -191,8 +192,8 @@ function advance(was: Mate, helper: Helper | undefined, setting: Setting): Mate 
 }
 
 /** The stage's pixels for the little ones, y counted down from the stage's top. `floor` is where they stand. */
-export function crewPixels(crew: Crew, tick: number, isStill: boolean): Pixel[] {
-  const pixels = crew.mates.flatMap(mate => pixelsOf(mate, tick, isStill, STAGE_H))
+export function crewPixels(crew: Crew, tick: number, isStill: boolean, outfit?: Outfit): Pixel[] {
+  const pixels = crew.mates.flatMap(mate => pixelsOf(mate, tick, isStill, STAGE_H, outfit))
   const top = crew.mates.reduce<Mate | undefined>((most, mate) => (most === undefined || mate.seat > most.seat ? mate : most), undefined)
 
   // A check or a puff stands where the count would go, so the count waits until it has passed.
@@ -207,30 +208,30 @@ export function crewPixels(crew: Crew, tick: number, isStill: boolean): Pixel[] 
 /** Where a part of a little one moves to: its body raised or moved aside; the props stay where the act puts them. */
 const moved = (put: Put, dx: number, dy: number): Put => (x, y, w, h, color) => put(x + dx, y + dy, w, h, color)
 
-function pixelsOf(mate: Mate, tick: number, isStill: boolean, floor: number): Pixel[] {
+function pixelsOf(mate: Mate, tick: number, isStill: boolean, floor: number, outfit: Outfit | undefined): Pixel[] {
   const put = maker(mate.x, floor - 9)
 
   if (mate.phase === 'at') {
     const act = ACTS[mate.work](isStill ? 14 : mate.since, put)
 
-    return [...little(moved(put, act.aside ?? 0, -(act.up ?? 0))), ...act.things]
+    return [...little(moved(put, act.aside ?? 0, -(act.up ?? 0)), outfit), ...act.things]
   }
 
   if (mate.phase === 'in' || mate.phase === 'off') {
-    return little(moved(put, 0, isStill ? 0 : -beat(tick, 1) * 0.8))
+    return little(moved(put, 0, isStill ? 0 : -beat(tick, 1) * 0.8), outfit)
   }
 
   if (mate.phase === 'good') {
     const body = moved(put, 0, isStill ? 0 : -(GOOD_HOP[Math.min(mate.tick, GOOD_HOP.length - 1)] ?? 0))
 
-    return [...little(body), ...CHECK.map(([dx, dy]) => body(1 + dx, -6 + dy, 1.4, 1.4, GREEN))]
+    return [...little(body, outfit), ...CHECK.map(([dx, dy]) => body(1 + dx, -6 + dy, 1.4, 1.4, GREEN))]
   }
 
   // Failed: sunk, with its eyes shut, and a puff that rises.
   const body = moved(put, 0, 1.4)
   const shut = [2.6, 6.4].flatMap(x => [body(x - 0.2, 1.8, 1.4, 2.4, CLAY), body(x - 0.5, 3, 2, 0.7, DARK)])
 
-  return [...little(body), ...shut, put(9, -3 - (isStill ? 0 : mate.tick * 0.4), 1.6, 1.6, GREY)]
+  return [...little(body, outfit), ...shut, put(9, -3 - (isStill ? 0 : mate.tick * 0.4), 1.6, 1.6, GREY)]
 }
 
 type Put = (x: number, y: number, w: number, h: number, color?: string) => Pixel
