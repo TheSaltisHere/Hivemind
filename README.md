@@ -22,9 +22,9 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
   - **Pulse:** how much Claude did in this session over the last hour, 24 hours, week or month, and how much of it
     failed (red).
-  - **Spent:** what this session has cost so far, every restart included: what came before Hivemind is worked out once
-    from the chat's own files at Claude's list prices and marked "about", the rest is Claude Code's own counter. Also
-    what the last turn cost. On a monthly plan it is only an estimate.
+  - **Spent:** what this chat has cost since its first message, every restart included, and what the last turn cost.
+    What came before Hivemind is worked out once from the chat's own files at Claude's list prices; the rest is Claude
+    Code's own counter. On a monthly plan it is only an estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
   buttons at the top of the dashboard.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,

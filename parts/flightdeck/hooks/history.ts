@@ -64,8 +64,8 @@ export async function readPast($: EngineInterface, path: string, until: number):
   return past
 }
 
-/** What a chat cost, reply by reply: dollars by message id, and the ids of the earlier files it was carried over from. */
-export type Bill = { until: number; replies: Map<string, number>; earlier: Set<string> }
+/** A file's replies by message id: its highest price and its earliest date. */
+export type Replies = Map<string, { usd: number; at: number }>
 
 const parse = (line: string): Record<string, unknown> | null => {
   try {
@@ -78,15 +78,16 @@ const parse = (line: string): Record<string, unknown> | null => {
 
 /**
  * Adds what one line of a chat's file says. Only an assistant reply with a price is read, and a reply written on several
- * lines counts at its highest price: a line written mid-reply has fewer tokens.
+ * lines counts at its highest price: a line written mid-reply has fewer tokens. In the chat's own file (`earlier` given),
+ * a `derived-from` line names the earlier files, in the order they were carried over.
  */
-export function noteCost(bill: Bill, line: string): void {
+export function noteCost(replies: Replies, until: number, line: string, earlier: Set<string> | null): void {
   if (line.startsWith('{"type":"derived-from"')) {
     const sessions = parse(line)?.sessions
     for (const s of Array.isArray(sessions) ? sessions : []) {
       const { id, via } = (s ?? {}) as { id?: unknown; via?: unknown }
       // Only a compacted or forked file is the chat's own; a launch is another chat, and an id becomes part of a path.
-      if ((via === 'compact' || via === 'fork') && typeof id === 'string' && /^[\w-]+$/.test(id)) bill.earlier.add(id)
+      if (earlier && (via === 'compact' || via === 'fork') && typeof id === 'string' && /^[\w-]+$/.test(id)) earlier.add(id)
     }
     return
   }
@@ -96,21 +97,27 @@ export function noteCost(bill: Bill, line: string): void {
   const message = reply?.message as { id?: unknown; model?: unknown; usage?: unknown } | undefined
   const at = Date.parse(String(reply?.timestamp ?? ''))
   if (reply?.type !== 'assistant' || typeof message?.id !== 'string' || typeof message.model !== 'string') return
-  if (!Number.isFinite(at) || at > bill.until) return
-  bill.replies.set(message.id, Math.max(bill.replies.get(message.id) ?? 0, priceOf(message.model, message.usage)))
+  if (!Number.isFinite(at) || at > until) return
+  const prev = replies.get(message.id)
+  replies.set(message.id, { usd: Math.max(prev?.usd ?? 0, priceOf(message.model, message.usage)), at: Math.min(prev?.at ?? at, at) })
 }
 
 // `<projects>/<folder>/<id>.jsonl`: the chat's folder, and the folders beside it under the same projects.
 const CHAT_PATH = /^(.*)[\\/]([^\\/]+)[\\/]([^\\/]+)\.jsonl$/
 
 /**
- * What the chat cost up to `until`, in dollars, from its file, its agents' files and the earlier files it was carried over
- * from; null when there is no file yet. An earlier file is looked for in the chat's own folder first, then in the others.
- * Each file is read once, and a file that cannot be read is left out.
+ * What the chat cost up to `until`, in dollars; null when there is no file yet, or when the chat's own file holds no reply of
+ * its own that is not in an earlier file while those files have replies: where it split from them is not known yet, and a later
+ * turn counts it.
+ *
+ * The files are gone through in the order they were carried over: the earlier ones as the chat's own file lists them, then the
+ * own file. Each file's replies are merged into what the chat has so far. A restart and a branch look the same in the files, and
+ * what the original spent after a branch split off is not the branch's; after a restart nothing is dated later than the first
+ * new reply. So a file's first reply that was not in an earlier one marks the split, and the replies dated later than it that
+ * this file does not hold are dropped.
  */
 export async function readBill($: EngineInterface, path: string, until: number): Promise<number | null> {
   if (!(await $.fs.exists(path))) return null
-  const bill: Bill = { until, replies: new Map(), earlier: new Set() }
   const chat = CHAT_PATH.exec(path)
   const projects = chat?.[1]
   const folder = chat?.[2]
@@ -122,12 +129,6 @@ export async function readBill($: EngineInterface, path: string, until: number):
     const entries = await $.fs.list(dir).catch(() => [])
     listings.set(dir, entries)
     return entries
-  }
-  // The chat's own file is not left out when it cannot be read: a count that misses it would keep too little.
-  const countFile = async (file: string, isOwn: boolean) => {
-    const read = readFile($, file, line => noteCost(bill, line))
-    await (isOwn ? read : read.catch(() => undefined))
-    await readAgents($, file.replace(/\.jsonl$/, '/subagents'), line => noteCost(bill, line))
   }
   // The chat's own folder, then each other folder under the same projects; a folder is listed once.
   const findEarlier = async (name: string): Promise<string | undefined> => {
@@ -141,12 +142,40 @@ export async function readBill($: EngineInterface, path: string, until: number):
     }
     return undefined
   }
-  await countFile(path, true)
-  const done = new Set<string>(id === undefined ? [] : [id])
-  for (let next = [...bill.earlier].find(e => !done.has(e)); next !== undefined; next = [...bill.earlier].find(e => !done.has(e))) {
-    done.add(next)
-    const file = await findEarlier(`${next}.jsonl`)
-    if (file !== undefined) await countFile(file, false)
+  // A file with its agents' files. The chat's own file is not left out when it cannot be read: a count that misses it would keep too little.
+  const repliesOf = async (file: string, earlier: Set<string> | null): Promise<Replies> => {
+    const replies: Replies = new Map()
+    const note = (line: string, names: Set<string> | null) => noteCost(replies, until, line, names)
+    const read = readFile($, file, line => note(line, earlier))
+    await (earlier ? read : read.catch(() => undefined))
+    await readAgents($, file.replace(/\.jsonl$/, '/subagents'), line => note(line, null))
+    return replies
   }
-  return [...bill.replies.values()].reduce((sum, usd) => sum + usd, 0)
+  const earlier = new Set<string>()
+  const own = await repliesOf(path, earlier)
+  // The earlier files, each once and not the chat's own id, then the own file.
+  const files: Replies[] = []
+  for (const name of earlier) {
+    if (name === id) continue
+    const file = await findEarlier(`${name}.jsonl`)
+    if (file !== undefined) files.push(await repliesOf(file, null))
+  }
+  const hasEarlier = files.some(f => f.size > 0)
+  files.push(own)
+  const seen = new Set<string>()
+  const kept: Replies = new Map()
+  for (const file of files) {
+    const fresh = [...file.keys()].filter(rid => !seen.has(rid))
+    if (file === own && fresh.length === 0 && hasEarlier) return null
+    if (fresh.length > 0) {
+      const split = Math.min(...fresh.map(rid => file.get(rid)!.at))
+      for (const [rid, reply] of kept) if (!file.has(rid) && reply.at > split) kept.delete(rid)
+    }
+    for (const [rid, reply] of file) {
+      const prev = kept.get(rid)
+      kept.set(rid, { usd: Math.max(prev?.usd ?? 0, reply.usd), at: Math.min(prev?.at ?? reply.at, reply.at) })
+      seen.add(rid)
+    }
+  }
+  return [...kept.values()].reduce((sum, reply) => sum + reply.usd, 0)
 }
