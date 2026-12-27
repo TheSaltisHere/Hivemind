@@ -156,11 +156,13 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
   styles you made, styles pinned to folders (with the folder's path), your points, which usage limit it already
   warned about and whether Hivemind is off.
-- It keeps the requests, the permission checks, the pulse, the last turn and the log with the conversation, in the
+- It keeps the requests, the permission checks, the pulse, the cost, the last turn and the log with the conversation, in the
   session file that Claude Code saves on your computer, so they are still there when you open the session again.
 - When you open a session that began before Hivemind was counting, it reads that session's file, and its agents'
   files, once, on your computer, to count the requests and tool calls already made. It keeps only the counts and
   their times.
+- To work out what the chat cost before Hivemind was counting, it reads the chat's own file, the earlier files the chat
+  was carried over from, and their agents' files, once, on your computer. It keeps only the amount.
 - The mod makes no network requests of its own.
 - In the desktop app, the chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
   Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also
