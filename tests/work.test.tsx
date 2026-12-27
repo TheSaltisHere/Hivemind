@@ -295,3 +295,12 @@ test('control: a failed test run leaves the pet debugging after the next edit', 
   await edit
   await busy.unmount()
 })
+
+test('a PowerShell call is read the way a Bash call is', () => {
+  const call = { command: 'npm test' }
+  const ran = { result: { stdout: '12 passed', stderr: '' } }
+  expect(workOf('PowerShell', call)).toBe('testing')
+  expect(winOf(commandOf('PowerShell', call), ran)).toBe('trophy')
+  expect(actedOut('PowerShell', { command: 'ls', description: 'Run the tests' })).toBe(actedOut('Bash', { command: 'ls', description: 'Run the tests' }))
+  expect(draftOf('PowerShell', '{"command":"npm test"')).toBe('testing')
+})

@@ -87,6 +87,12 @@ export type CustomSkin = {
 // as the band above the prompt shows them, and when each limit resets (epoch ms) where known.
 export type UsageSnap = { context: number | null; limits: { label: string; percent: number; resetsAt?: number }[] }
 
+/**
+ * What the session has cost: `now` is Claude Code's own counter, which starts at zero each time the program does; `past` is what the runs before it came to.
+ * `before` is what the chat cost before Hivemind kept a total, counted once from the chat's own files at list prices and part of `past`; missing until counted.
+ */
+export type Cost = { past: number; now: number; before?: number }
+
 // What one turn did, shown in its footer.
 export type TurnStats = { tools: number; added: number; removed: number }
 
@@ -96,9 +102,6 @@ export type Touch = 'created' | 'edited'
 // How a tool row stands: opened or closed by the person, or `auto`, open only when the
 // call failed.
 export type Disclosure = 'auto' | 'open' | 'closed'
-
-// `$.skins.markdown`'s argument: where the tree draws, the markdown, the width in columns.
-export type SkinsMarkdownArgs = { surface: 'terminal' | 'desktop' | 'vscode' | 'mobile'; text: string; columns: number }
 
 export type Moment = 'before a plan' | 'error repeats' | 'before done'
 
@@ -130,7 +133,6 @@ export type Usage = {
   compactFor: number
   /** Reads for this model window that came back with no breakdown or failed; it stops asking at 3. */
   compactMisses: number
-  costUsd: number | null
   /** `resetsAt`: when the window resets, in ms since the epoch; null when the API gave no time,
    *  absent in state saved before it was kept. */
   limits: { kind: string; pct: number; resetsAt?: number | null }[]
@@ -263,6 +265,7 @@ export type PetProps = {
   level?: number | undefined // what it has earned decides what it wears
   sign?: { count: number; shown: number; lines: [string, string] } | undefined // the sign to hold up: `count` is its number, `shown` the last one shown in full
   isSpent?: boolean | undefined // a limit is used up and the work stopped for it: the pet sleeps
+  background?: Work | undefined // what still runs in the background after the reply has ended: the pet acts it out
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
@@ -281,21 +284,6 @@ export type Beat = { at: number; calls: number; errors: number }
 export type Waiting = { since: number; on: string }
 
 declare module 'claude-code' {
-  // What skins adds to `$` for other mods.
-  interface EngineInterface {
-    skins: {
-      // Markdown drawn the way skins draws a reply in the person's skin: tables, code,
-      // diagrams, math, alerts. Undefined when skins is off or the text holds nothing it
-      // draws; throws on a malformed argument. No copy or fold controls.
-      markdown: (args: SkinsMarkdownArgs) => Promise<RenderElement | undefined>
-    }
-    // What the skin-code mod adds, when it is installed (absent, or a call throws, when it
-    // is not): skins leaves it the replies it draws.
-    skinCode?: {
-      draws: (args: { text: string }) => Promise<boolean>
-    }
-  }
-
   interface PluginState {
     'hivemind': {
       prefs: Prefs
@@ -306,6 +294,8 @@ declare module 'claude-code' {
       duration: StateFamily<number>
       editing: SkinSlot
       usage: UsageSnap
+      // What the session has cost, kept across restarts: null until it is read.
+      cost: Cost | null
       // The usage band's countdowns by limit label, as last drawn.
       countdowns: Record<string, string>
       isLight: boolean
@@ -326,7 +316,6 @@ declare module 'claude-code' {
       // Per drawing, the keys of the blocks the person unfolded.
       folds: StateFamily<string[]>
       compacting: boolean
-      pinned: boolean
       settle: number
       lastReply: string
 
@@ -352,6 +341,8 @@ declare module 'claude-code' {
       limitSign: LimitSign
       // The reset of the usage limit that stopped the work (ms since the epoch), while it is used up.
       spentUntil: number | null
+      // What still runs in the background after the reply has ended, as the work the pet acts out.
+      background: Work | null
       pulse: Beat[]
       waiting: Waiting | null
     }

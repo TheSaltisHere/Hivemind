@@ -1,5 +1,5 @@
 import type { CustomSkin, Prefs } from '../../../types'
-import { DEFAULT_PREFS, TOGGLES, flagOr, tablesOr } from './command'
+import { DEFAULT_PREFS, TABLE_MODES, TOGGLES, tablesOr } from './command'
 import type { ToggleWord } from './command'
 import { buildCustom, resolveSkin, SLOT_HELP, skinNames } from './custom'
 import { SKINS } from './themes'
@@ -7,6 +7,21 @@ import { SKINS } from './themes'
 // Every setting "settings" takes, by the word the /skin command uses for it.
 const SETTING_WORDS = [...Object.keys(TOGGLES), 'tables', 'icons']
 const BOOLEAN_SETTINGS = Object.fromEntries(Object.keys(TOGGLES).map(word => [word, { type: 'boolean' }]))
+
+// What a setting takes: tables a boolean or a mode, icons a set, every switch a boolean.
+const takes = (name: string, value: unknown): boolean =>
+  name === 'tables'
+    ? typeof value === 'boolean' || TABLE_MODES.some(mode => mode === value)
+    : name === 'icons'
+      ? value === 'unicode' || value === 'ascii'
+      : typeof value === 'boolean'
+
+const takesText = (name: string): string =>
+  name === 'tables'
+    ? '"tables" takes "on", "text" or "off"'
+    : name === 'icons'
+      ? '"icons" takes "unicode" or "ascii"'
+      : `"${name}" takes true or false`
 
 // The tool the person's own agent calls to design a skin with them.
 export const DESIGN_TOOL = {
@@ -89,22 +104,36 @@ function save(input: Input, state: DesignState): DesignOutcome {
 }
 
 function settings(input: Input, state: DesignState): DesignOutcome {
-  const asked = (typeof input.settings === 'object' && input.settings !== null ? input.settings : {}) as Input
+  const asked = input.settings ?? {}
+
+  if (typeof asked !== 'object' || Array.isArray(asked)) {
+    return fail(state, 'settings must be an object, like {"rail": false}')
+  }
+
+  const values = asked as Input
   // A name the tool does not know must not pass as done.
-  const unknown = Object.keys(asked).find(name => !SETTING_WORDS.includes(name))
+  const unknown = Object.keys(values).find(name => !SETTING_WORDS.includes(name))
 
   if (unknown !== undefined) {
     return fail(state, `unknown setting "${unknown}"; the settings are ${SETTING_WORDS.join(', ')}`)
   }
 
-  const icons = asked.icons === 'ascii' || asked.icons === 'unicode' ? asked.icons : state.prefs.icons
+  // A value the setting does not take is refused too, not passed over.
+  const wrong = Object.keys(values).find(name => !takes(name, values[name]))
+
+  if (wrong !== undefined) {
+    return fail(state, takesText(wrong))
+  }
+
+  // Every value is checked above, so a missing one keeps the setting and a given one is the one to take.
+  const icons = (values.icons ?? state.prefs.icons) as Prefs['icons']
   const flags = Object.fromEntries(
-    (Object.keys(TOGGLES) as ToggleWord[]).map(word => [TOGGLES[word], flagOr(asked[word], state.prefs[TOGGLES[word]])]),
+    (Object.keys(TOGGLES) as ToggleWord[]).map(word => [TOGGLES[word], (values[word] ?? state.prefs[TOGGLES[word]]) as boolean]),
   )
   const prefs: Prefs = {
     ...state.prefs,
     ...flags,
-    tables: tablesOr(asked.tables, state.prefs.tables),
+    tables: tablesOr(values.tables, state.prefs.tables),
     icons,
   }
 

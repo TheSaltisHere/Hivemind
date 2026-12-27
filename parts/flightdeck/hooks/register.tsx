@@ -5,7 +5,7 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
 import { LONGEST, PERIODS, beat, bars, emptyAt, fmtHour, gather } from './stats'
-import { readPast } from './history'
+import { readBill, readPast } from './history'
 import {
   DEFAULT_ARCHITECT,
   addCard,
@@ -27,6 +27,10 @@ import {
   afterCompactHooked,
   afterCompactRead,
   afterFillRead,
+  costAfter,
+  costOf,
+  costWith,
+  spentOf,
   afterResponse,
   claimCompactRead,
   compactMark,
@@ -98,6 +102,9 @@ const TITLE = 'Hivemind'
 
 const main = atom({ plugin: 'hivemind', key: 'main' } as const, DEFAULT_MAIN)
 const usage = atom({ plugin: 'hivemind', key: 'deckUsage' } as const, DEFAULT_USAGE)
+// What the session has cost, kept across restarts: see setCost.
+const COST = { plugin: 'hivemind', key: 'cost' } as const
+const costKept = atom(COST, null)
 const architect = atom({ plugin: 'hivemind', key: 'architect' } as const, DEFAULT_ARCHITECT)
 const gate = atom({ plugin: 'hivemind', key: 'gate' } as const, DEFAULT_GATE)
 const agents = atom({ plugin: 'hivemind', key: 'agents' } as const, [])
@@ -109,7 +116,7 @@ const view = atom({ plugin: 'hivemind', key: 'view' } as const, DEFAULT_VIEW)
 const LOOK_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
 const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
-/** Whether the dashboard was closed, by the person or by command: then a button offers it again. */
+/** Whether the dashboard was closed, by the person or by command: then turning Hivemind on leaves it closed. */
 const deckClosed = atom({ plugin: 'hivemind', key: 'deckClosed' } as const, false)
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
 const pulse = atom({ plugin: 'hivemind', key: 'pulse' } as const, [])
@@ -242,9 +249,18 @@ async function costNow($: EngineInterface): Promise<number | null> {
   return u?.cost?.usd ?? null
 }
 
-/** Shows the session's cost as the host reports it; null means it could not be read, and the cost stays as it was. */
-async function setCost($: EngineInterface, usd: number | null) {
-  if (usd !== null) await update($, usage, x => ({ ...normalize(DEFAULT_USAGE, x), costUsd: usd }))
+/**
+ * Adds the host's cost to what the session has cost in all, kept with the conversation (`lasts`), so it survives a
+ * restart. The counter is read after the kept value, and written only if nothing else was meanwhile: an older reading
+ * that came late would look like a restart, and count twice. A cost that cannot be read leaves the total as it was.
+ */
+async function setCost($: EngineInterface) {
+  for (let tries = 0; tries < 5; tries += 1) {
+    const { value, version } = await $.state.get(COST)
+    const usd = await costNow($)
+    if (usd === null) return
+    if ((await $.state.set(COST, costAfter(value, usd), { ifVersion: version, lasts: 'transcript' })).isSet) return
+  }
 }
 
 /**
@@ -274,6 +290,36 @@ async function countPast($: EngineInterface): Promise<void> {
   ].filter(b => b.calls > 0), now), { lasts: 'transcript' })
 }
 
+/**
+ * Counts once what the chat cost before Hivemind kept a total, from the chat's own files at list prices, and keeps it as part of
+ * `past`. It runs when a main turn completes, and nothing is read once it is kept. A count that cannot yet say where the chat split
+ * from its earlier files is left to a later turn; the write is tried again when the cost moved meanwhile.
+ */
+async function countCost($: EngineInterface, lock: { isBusy: boolean }): Promise<void> {
+  // Two counts of the chat's files at once would read them twice: one that starts while another runs is left to it.
+  if (lock.isBusy) return
+  lock.isBusy = true
+  try {
+    const [{ value }, { transcriptPath }] = await Promise.all([$.state.get(COST), $.session.info()])
+    if (costOf(value)?.before !== undefined || transcriptPath === '') return
+    // A counter that restarted is recorded first, so that the files are compared with what it was.
+    await setCost($)
+    const usd = await costNow($)
+    if (usd === null) return
+    const until = await $.clock.now()
+    const billed = await readBill($, transcriptPath, until)
+    // The chat may have changed while its files were read: then nothing of the old one is written.
+    if (billed === null || (await $.session.info()).transcriptPath !== transcriptPath) return
+    for (let tries = 0; tries < 5; tries += 1) {
+      const { value: now, version } = await $.state.get(COST)
+      if (costOf(now)?.before !== undefined) return
+      if ((await $.state.set(COST, costWith(now, billed, usd), { ifVersion: version, lasts: 'transcript' })).isSet) return
+    }
+  } finally {
+    lock.isBusy = false
+  }
+}
+
 async function noteMode($: EngineInterface, mode: string | undefined) {
   if (mode) await update($, main, m => (normalize(DEFAULT_MAIN, m).mode === mode ? normalize(DEFAULT_MAIN, m) : { ...normalize(DEFAULT_MAIN, m), mode }), { lasts: 'transcript' })
 }
@@ -285,6 +331,7 @@ export const register: Register = (on, options) => {
   const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
+  const counting = { isBusy: false }
 
   on('session.start', { cwd: /^/ }, async ($, e, next) => {
     // A host without usage (headless, an SDK host, a session not yet bound) just starts without it.
@@ -300,9 +347,9 @@ export const register: Register = (on, options) => {
         compactFor: resumedWindow,
         compactMisses: 0,
         hasFill: u.context.tokens !== undefined,
-        costUsd: u.cost?.usd ?? null,
         limits: u.rateLimits.map(limitOf),
       }))
+      await setCost($)
     }
     if (cfg.openOnStart && !(await isOff($))) void openPane($).catch(() => undefined)
     const done = await next(e)
@@ -336,7 +383,6 @@ export const register: Register = (on, options) => {
     return result
   })
 
-  // Closed by mistake, the dashboard is one click away: a button in the bar under the message box, or a row in the right-click menu.
   on('ui.close', { id: PANE }, async ($, e, next) => {
     const closed = await next(e)
     // Closed by the switch is not closed by the person: `hadPanel` in parts/switch/register.ts brings it back.
@@ -350,10 +396,11 @@ export const register: Register = (on, options) => {
     return opened
   })
 
+  // The dashboard is always one click away: a button in the bar under the message box, or a row in the right-click menu.
+  // It shows with the dashboard open too: open does not mean the app is showing it.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    const isClosed = await read($, deckClosed)
     const modes = await next(e)
-    if (e.surface !== 'desktop' || !isClosed || (await isOff($))) return modes
+    if (e.surface !== 'desktop' || (await isOff($))) return modes
     const { Box, Button } = $.ui.resolve(e)
     return (
       <Box flexDirection="row" alignItems="center" gap={1}>
@@ -405,7 +452,7 @@ export const register: Register = (on, options) => {
 
   // /clear, /resume and /branch empty the state and skip session.start: the cost is read again there, as it is on each turn.
   on('classic.SessionStart', { source: /^(clear|resume|fork)$/ }, async ($, e, next) => {
-    await setCost($, await costNow($))
+    await setCost($)
     return next(e)
   })
 
@@ -413,7 +460,7 @@ export const register: Register = (on, options) => {
     // A subagent's turn (its spawn, or a resume by SendMessage) is its card's, not the main turn's.
     if (e.agentId !== undefined) return next(e)
     const [now, cost] = await Promise.all([$.clock.now(), costNow($)])
-    await setCost($, cost)
+    await setCost($)
     await update($, turn, () => ({ ...DEFAULT_TURN, startedAt: now, costAtStart: cost }))
     await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: true }), { lasts: 'transcript' })
     // A background architect's report reaches the main loop as the text opening this turn. The
@@ -518,10 +565,10 @@ export const register: Register = (on, options) => {
         ...claim.usage,
         tokens: e.context.tokens ?? null,
         window: e.context.window,
-        costUsd: e.cost?.usd ?? null,
         limits: e.rateLimits.map(limitOf),
       }
     })
+    await setCost($)
     const done = await next(e)
     if (isStale) await readCompactWindow($, e.context.window)
     return done
@@ -687,6 +734,8 @@ export const register: Register = (on, options) => {
       })
       await update($, receipt, () => r, { lasts: 'transcript' })
       await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: false }), { lasts: 'transcript' })
+      // Not waited for: reading the chat's files takes a moment.
+      void countCost($, counting).catch(() => undefined)
       return done
     }
     if ((await getArchitect($)).ids.includes(id)) {
@@ -742,7 +791,7 @@ export const register: Register = (on, options) => {
     const mode = await read($, windowModeAtom)
     // On a window the mod painted, the panel takes the window's own colours.
     const C = colorsFor(e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
-    const [m, stored, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, wt] = await Promise.all([
+    const [m, stored, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, wt, spendKept] = await Promise.all([
       getMain($),
       getUsage($),
       getArchitect($),
@@ -758,9 +807,12 @@ export const register: Register = (on, options) => {
       getScore($),
       getPulse($),
       read($, waiting),
+      read($, costKept),
     ])
     // A limit whose reset has passed is a window that ended: its reading is left out until the next measurement brings one.
     const u = { ...stored, limits: stored.limits.filter(l => l.resetsAt === null || l.resetsAt === undefined || l.resetsAt > now) }
+    // What the session has cost in all, read once for this drawing.
+    const spent = spentOf(spendKept)
     const minuteNow = Math.floor(now / 60_000)
     // The box stays while its longest period holds a call: hidden with a shorter one empty, its menu could not be reached.
     const pulseLive = pu.some(b => b.at > minuteNow - LONGEST)
@@ -790,7 +842,7 @@ export const register: Register = (on, options) => {
       receipt: !m.isRunning && !r,
       level: false,
       pulse: !pulseLive,
-      spend: u.costUsd === null || u.costUsd < 0.01,
+      spend: spent === null || spent < 0.01,
       log: false,
     }
     const panels = cfg.panels.filter(p => !isEmpty[p])
@@ -884,7 +936,7 @@ export const register: Register = (on, options) => {
     // The limits sit in the fuel panel when it is shown; the main box keeps them only when it is left out.
     const mainLimits = cfg.panels.includes('fuel') ? [] : u.limits
     // The cost sits in the spend box when it is shown; the main box keeps it only when that box is left out.
-    const mainCost = cfg.panels.includes('spend') ? null : u.costUsd
+    const mainCost = cfg.panels.includes('spend') ? null : spent
     const mainPanel = (w: number) => (
       <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
         <Box justifyContent="space-between">
@@ -1265,7 +1317,7 @@ export const register: Register = (on, options) => {
           </Text>
           <Box flexShrink={0}>
             <Text color={C.text} bold>
-              {fmtUsd(u.costUsd ?? 0)}
+              {fmtUsd(spent ?? 0)}
             </Text>
           </Box>
         </Box>
@@ -1638,7 +1690,7 @@ export const register: Register = (on, options) => {
                 : u.compactions > 0
                   ? { spans: [{ text: compactMark(u), color: C.amber }] }
                   : null,
-              u.costUsd !== null ? { spans: [{ text: `· ${fmtUsd(u.costUsd)}`, dim: true }] } : null,
+              spent !== null ? { spans: [{ text: `· ${fmtUsd(spent)}`, dim: true }] } : null,
               showArchitect ? { spans: [{ text: `· architect ${advising ? 'advising' : a.consults.length}`, color: C.arch }] } : null,
             ],
             W,

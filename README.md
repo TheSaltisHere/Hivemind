@@ -8,9 +8,9 @@
 
 Free, for the Claude desktop app. Tested on Mac.
 
-![A demo of Hivemind in the Claude desktop app. The pet lands on the message box. Two agents start and two little helpers appear. A test run becomes a hurdle race and ends with a trophy. Claude asks a question, and the pet and the dashboard both show it. The dashboard shows the limits, the spend, the agents and the actions. Tables are easy to read, the look goes from light to dark in one click, and the pet is picked up and thrown. Then come 20 of its scenes and the install command.](docs/demo.webp)
+![A short film about Hivemind. One glowing block falls and the rest fly in to build the pet. It jumps along the letters of the name, sends a message, edits a file, searches, hammers a bug, jumps the test hurdles and flies off in a rocket. Claude has a question. The dashboard appears as a city at night, with the limit, the cost, the agents and the actions above it. Then a real recording of the Claude desktop app plays on a big screen, the chat styles change, all 46 scenes stand together, a crown lands on the pet, and the install command appears.](docs/demo.webp)
 
-*A real session, with some parts sped up or slowed down. The opening, the wall of scenes and the ending are animated.*
+*Made in 3D from the pet's own pixels. The part on the big screen is a real recording, sped up in places. The numbers above the city are examples.*
 
 ## What you get
 
@@ -22,8 +22,9 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Level:** passed tests, commits, pushes and merges earn points, and the points make up levels.
   - **Pulse:** how much Claude did in this session over the last hour, 24 hours, week or month, and how much of it
     failed (red).
-  - **Spent:** what this session has cost so far, straight from Claude Code, and what the last turn cost. On a monthly
-    plan it is only an estimate.
+  - **Spent:** what this chat has cost since its first message, every restart included, and what the last turn cost.
+    What came before Hivemind is worked out once from the chat's own files at Claude's list prices; the rest is Claude
+    Code's own counter. On a monthly plan it is only an estimate.
 - **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
   buttons at the top of the dashboard.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
@@ -35,6 +36,7 @@ Free, for the Claude desktop app. Tested on Mac.
   you're in another window, it holds up a flag until you're back: green for finished (not while helpers are still
   working), red for trouble. The red one also goes up when the same kind of run, such as the tests, fails 3 times in
   a row. At 80% of the 5-hour or weekly limit it holds up a sign with the time until that limit resets, once per limit.
+  When a command still runs in the background after Claude has replied, it acts that out too, for up to half an hour.
   When a limit is used up it sleeps until the limit resets or you carry on. It earns a scarf at level 2, a medal at
   level 4 and a crown at level 7.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
@@ -151,15 +153,16 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.
 - The usage bar (`/skin band`, off by default) has a button that runs `/compact` when you press it.
-- If you also have a mod called `skin-code`, it is given a reply's text and asked whether it draws that reply.
 - It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
   styles you made, styles pinned to folders (with the folder's path), your points, which usage limit it already
   warned about and whether Hivemind is off.
-- It keeps the requests, the permission checks, the pulse, the last turn and the log with the conversation, in the
+- It keeps the requests, the permission checks, the pulse, the cost, the last turn and the log with the conversation, in the
   session file that Claude Code saves on your computer, so they are still there when you open the session again.
 - When you open a session that began before Hivemind was counting, it reads that session's file, and its agents'
   files, once, on your computer, to count the requests and tool calls already made. It keeps only the counts and
   their times.
+- To work out what the chat cost before Hivemind was counting, it reads the chat's own file, the earlier files the chat
+  was carried over from, and their agents' files, once, on your computer. It keeps only the amount.
 - The mod makes no network requests of its own.
 - In the desktop app, the chat style can also draw charts, and this is on by default. While it is on, Hivemind adds a short note about it to
   Claude's instructions. `/skin hints off` stops it (`prompt.compose` in `parts/skins/hooks/register.tsx`). It also

@@ -1,24 +1,18 @@
 import { atom, memberOf, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderElement, RenderSurface, SessionContextUsage, Timer } from 'claude-code'
+import type { EngineInterface, Register, RenderSurface, SessionContextUsage, Timer } from 'claude-code'
 
-import type {
-  CustomSkin,
-  Disclosure,
-  Prefs,
-  SkinSlot,
-  SkinsMarkdownArgs,
-  Touch,
-  TurnStats,
-  UsageSnap,
-} from '../../../types'
+import type { CustomSkin, Disclosure, Prefs, SkinSlot, Touch, TurnStats, UsageSnap } from '../../../types'
 import { DEFAULT_PREFS, listing, nextTables, parsePrefs, runSkinCommand, TOGGLES, withCalm } from './command'
+import type { ToggleWord } from './command'
 import { buildCustom, resolveSkin, skinNames, withSlot } from './custom'
 import { forTheme, resolveLight } from './light'
 import { limitLabel } from '../../flightdeck/hooks/core'
 import { followSystem } from '../../window/register'
 import { isOff, OFF_NOTE } from '../../switch/state'
 import { systemDark } from '../../window/system'
-import { parseFolders, prefsFor, withFolder, withoutFolder } from './folders'
+import { changeSaved } from '../../progress/saved'
+import { parseFolders, prefsFor, storedOf, withoutFolder } from './folders'
+import type { Stored } from './folders'
 import { DESIGN_TOOL, runDesign } from './designer'
 import type { DesignState } from './designer'
 import { clipLines, diffstat, pick } from './format'
@@ -104,7 +98,6 @@ const usageAtom = atom({ plugin: 'hivemind', key: 'usage' } as const, { context:
 // The band's countdowns as last drawn; it changes only when one of them reads differently.
 const countdownsAtom = atom({ plugin: 'hivemind', key: 'countdowns' } as const, {} as Record<string, string>)
 const compactingAtom = atom({ plugin: 'hivemind', key: 'compacting' } as const, false)
-const pinnedAtom = atom({ plugin: 'hivemind', key: 'pinned' } as const, false)
 const settleAtom = atom({ plugin: 'hivemind', key: 'settle' } as const, 0)
 // Whether each tool row is open, as the person left it; `auto` opens a failed call.
 const disclosureAtom = atom({ plugin: 'hivemind', key: 'disclosure' } as const, 'auto' as Disclosure)
@@ -150,34 +143,6 @@ async function chosenSkin($: EngineInterface, surface?: RenderSurface): Promise<
 // Nothing is drawn while Hivemind is off: the app's own look shows.
 async function activeSkin($: EngineInterface, surface?: RenderSurface): Promise<Active | null> {
   return (await isOff($)) ? null : chosenSkin($, surface)
-}
-
-// Whether the skin-code mod draws this reply's code in a VS Code theme. False when it is not
-// installed, is off, or fails to answer. The loader takes `$.skinCode` only as a call, never
-// read on its own, so a missing mod shows as the call itself throwing, before any answer is
-// pending: that is the normal case without skin-code and says nothing. A failure inside
-// skin-code's draws, TypeError or not, comes back as a rejected answer and is logged, so a reply
-// skins draws in place of skin-code says why.
-async function drawnBySkinCode($: EngineInterface, text: unknown): Promise<boolean> {
-  if (typeof text !== 'string') {
-    return false
-  }
-
-  let answer: Promise<boolean>
-
-  try {
-    answer = $.skinCode!.draws({ text })
-  } catch {
-    return false
-  }
-
-  try {
-    return (await answer) === true
-  } catch (error) {
-    $.ui.log(`skin-code did not answer, so skins draws the reply: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
-
-    return false
-  }
 }
 
 // Read once a session or a turn and kept here: each read through `$` is a dispatch, and
@@ -442,7 +407,6 @@ async function load($: EngineInterface): Promise<void> {
 
   await update($, customAtom, () => custom)
   await update($, prefsAtom, () => prefs)
-  await update($, pinnedAtom, () => Object.hasOwn(folders, folder))
   // Links stay text if the environment cannot be read; the look loads either way.
   await readHyperlinks($).catch((error: unknown) => {
     $.ui.log(`hyperlink check: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
@@ -516,25 +480,50 @@ async function reloadIfNewSession($: EngineInterface, known?: string): Promise<v
   await retryTheme($)
 }
 
-// A pinned folder keeps its prefs to itself; every other folder shares the default.
-async function savePrefs($: EngineInterface, prefs: Prefs): Promise<void> {
-  if (!(await read($, pinnedAtom))) {
-    await $.store.set('prefs', prefs)
+// A pinned folder keeps its prefs to itself; every other folder shares the default. Chats share what is saved, so only
+// what changed here is written, over what the store holds now: a setting another chat changed stays. `named` are the
+// settings asked for by name: they are written even where this chat had them already, since the store may not.
+async function savePrefs($: EngineInterface, before: Prefs, prefs: Prefs, named: readonly (keyof Prefs)[] = []): Promise<void> {
+  const changed = Object.fromEntries(
+    Object.entries(prefs).filter(
+      ([key, value]) => named.includes(key as keyof Prefs) || JSON.stringify(value) !== JSON.stringify(before[key as keyof Prefs]),
+    ),
+  ) as Partial<Prefs>
 
+  if (Object.keys(changed).length === 0) {
     return
   }
 
-  const names = skinNames(await read($, customAtom))
-  const folders = parseFolders(await $.store.get('folders'), names)
-  await $.store.set('folders', withFolder(folders, loadedFolder ?? (await $.session.cwd()), prefs))
+  // Calm is one setting made of four, so it is turned on or off over what is saved, never copied from this chat.
+  const edit = (raw: unknown): Stored => {
+    const next = { ...storedOf(raw), ...changed }
+
+    if (!Object.hasOwn(changed, 'calm')) {
+      return next
+    }
+
+    const { calm, shimmer, rail, quiet } = withCalm(parsePrefs(raw, []), prefs.calm !== null)
+
+    return { ...next, calm, shimmer, rail, quiet }
+  }
+  const folder = loadedFolder ?? (await $.session.cwd())
+  const isPinned = (folders: Stored) => Object.hasOwn(folders, folder)
+
+  // Asked of the store, since another chat may have pinned or unpinned this folder; it may be unpinned even just before the write.
+  if (isPinned(storedOf(await $.store.get('folders')))) {
+    const folders = await changeSaved($, 'folders', storedOf, held => (isPinned(held) ? { ...held, [folder]: edit(held[folder]) } : held))
+
+    if (isPinned(folders)) {
+      return
+    }
+  }
+
+  await changeSaved($, 'prefs', storedOf, edit)
 }
 
 // /skin pin, unpin and share: this folder's own look, or the default.
 async function runFolderCommand($: EngineInterface, word: string): Promise<string> {
   const folder = loadedFolder ?? (await $.session.cwd())
-  const custom = await read($, customAtom)
-  const names = skinNames(custom)
-  const folders = parseFolders(await $.store.get('folders'), names)
   const prefs = await read($, prefsAtom)
 
   switch (word) {
@@ -542,15 +531,17 @@ async function runFolderCommand($: EngineInterface, word: string): Promise<strin
       // The folder the session is in now; later saves and an unpin use it too.
       const here = await $.session.cwd()
       loadedFolder = here
-      await $.store.set('folders', withFolder(folders, here, prefs))
-      await update($, pinnedAtom, () => true)
+      await changeSaved($, 'folders', storedOf, folders => ({ ...folders, [here]: prefs }))
 
       return 'this folder keeps its own look'
     }
     case 'unpin': {
+      // The default may be a skin another chat made, which this one has to know to draw it.
+      const custom = parseCustom(await $.store.get('custom'))
+      const names = skinNames(custom)
       const fallback = parsePrefs(await $.store.get('prefs'), names)
-      await $.store.set('folders', withoutFolder(folders, folder))
-      await update($, pinnedAtom, () => false)
+      await changeSaved($, 'folders', storedOf, folders => withoutFolder(folders, folder))
+      await update($, customAtom, () => custom)
       await update($, prefsAtom, () => fallback)
       await refreshUsage($)
 
@@ -623,62 +614,53 @@ async function tickCountdowns($: EngineInterface): Promise<void> {
   await update($, countdownsAtom, () => next)
 }
 
+// The setting a word of /skin or of the design tool stands for; any other word is a skin's name.
+const fieldOf = (word: string): keyof Prefs =>
+  Object.hasOwn(TOGGLES, word) ? TOGGLES[word as ToggleWord] : Object.hasOwn(DEFAULT_PREFS, word) ? (word as keyof Prefs) : 'skin'
+
 // The made skins are one map for every session, so a write applies only the skins this action
 // changed to the store's map as it is now: another session's skins stay.
-async function commit($: EngineInterface, state: DesignState, before: Record<string, CustomSkin> = state.custom): Promise<void> {
+async function commit(
+  $: EngineInterface,
+  state: DesignState,
+  before: Record<string, CustomSkin> = state.custom,
+  named: readonly (keyof Prefs)[] = [],
+): Promise<void> {
   const names = [...new Set([...Object.keys(before), ...Object.keys(state.custom)])].filter(name => before[name] !== state.custom[name])
 
   if (names.length > 0) {
-    const merged = parseCustom(await $.store.get('custom'))
+    const merged = await changeSaved($, 'custom', parseCustom, saved => {
+      const copy = { ...saved }
 
-    for (const name of names) {
-      if (state.custom[name] === undefined) {
-        delete merged[name]
-      } else {
-        merged[name] = state.custom[name]
+      for (const name of names) {
+        if (state.custom[name] === undefined) {
+          delete copy[name]
+        } else {
+          copy[name] = state.custom[name]
+        }
       }
-    }
 
-    await $.store.set('custom', merged)
+      return copy
+    })
     await update($, customAtom, () => merged)
   }
 
-  const wasBand = (await read($, prefsAtom)).band
+  const was = await read($, prefsAtom)
+  // Shown first, so that a quick second change starts from it; a look that could not be saved is taken back.
   await update($, prefsAtom, () => state.prefs)
-  await savePrefs($, state.prefs)
+  await savePrefs($, was, state.prefs, named).catch(async (error: unknown) => {
+    await update($, prefsAtom, () => was)
+    throw error
+  })
 
   // The band fills at once when it is turned on, since nothing was measured while it was off.
-  if (state.prefs.band && !wasBand) {
+  if (state.prefs.band && !was.band) {
     await refreshUsage($)
   }
 }
 
 async function designState($: EngineInterface): Promise<DesignState> {
   return { prefs: await read($, prefsAtom), custom: await read($, customAtom) }
-}
-
-const SURFACES: readonly RenderSurface[] = ['terminal', 'desktop', 'vscode', 'mobile']
-
-// `$.skins.markdown`: markdown drawn the way the skin draws a reply, for another mod's
-// drawing. Undefined when the skin is off or the text holds nothing it draws. No copy or
-// fold controls: a press cannot cross from one mod's tree to another's.
-async function drawMarkdown($: EngineInterface, args: SkinsMarkdownArgs): Promise<RenderElement | undefined> {
-  if (!SURFACES.includes(args.surface) || typeof args.text !== 'string' || !Number.isFinite(args.columns)) {
-    throw new Error('skins.markdown takes { surface, text, columns }: a surface name, a string and a number')
-  }
-
-  const active = await activeSkin($, args.surface)
-  const segments = active === null || args.text.length > MAX_MARKDOWN * 4 ? null : replySegments(args.text, active.prefs, args.surface)
-
-  if (active === null || segments === null) {
-    return undefined
-  }
-
-  const ui = $.ui.resolve({ surface: args.surface, component: 'AssistantMessage' })
-  const svg = svgOf(args.surface, ui)
-  const links = active.prefs.links && (args.surface !== 'terminal' || hyperlinks)
-
-  return replyRows({ ...lookOf(ui, active, args.surface), links, isFirstDraw: () => false }, segments, Math.max(20, Math.floor(args.columns)), svg)
 }
 
 // Runs work of the skin's own that must not stop what else hears the event.
@@ -691,19 +673,11 @@ async function calmly($: EngineInterface, work: () => Promise<unknown>): Promise
 }
 
 export const register: Register = on => {
-  // Adds `$.skins` for other mods. A call is the `skins.markdown` event, which the hook
-  // below answers with this session's `$`; the method itself is the chain's floor.
-  on('engine.create', async (_$, e, next) => {
-    const built = await next(e)
-
-    return { ...built, skins: { markdown: async () => undefined } }
-  })
-
-  on('skins.markdown', async ($, e) => ({ value: await drawMarkdown($, e) }))
-
   // What the turn on the main loop has done so far, for its footer.
   let stats: TurnStats = NO_STATS
   let isWorking = false
+  // Whether a spinner has drawn the present frame. Only the terminal's shimmer reads it; with none drawn there is nothing to move on.
+  let isFrameDrawn = false
   let ticker: Timer | undefined
   let countdownTicker: Timer | undefined
   // The width the last reply was drawn at, shown by /skin list to tune table sizing.
@@ -736,7 +710,6 @@ export const register: Register = on => {
       })
       loadedFor = await sessionId($)
       await load($)
-      await refreshUsage($)
       themeTries = 0
       themePending = true
       await retryTheme($)
@@ -744,8 +717,12 @@ export const register: Register = on => {
       // Only the spinner reads the frame, so a tick redraws the spinner and nothing else.
       ticker?.cancel()
       ticker = $.clock.every(FRAME_MS, () => {
-        if (isWorking) {
-          void update($, frameAtom, frame => frame + 1)
+        if (isWorking && isFrameDrawn) {
+          isFrameDrawn = false
+          // A refused write redraws nothing, so the next tick tries again.
+          void update($, frameAtom, frame => frame + 1).catch(() => {
+            isFrameDrawn = true
+          })
         }
 
         if (settling.size > 0) {
@@ -758,6 +735,8 @@ export const register: Register = on => {
           $.ui.log(`countdown tick: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
         })
       })
+      // Last: when the usage cannot be read, the timers run all the same.
+      await refreshUsage($)
     })
 
     return next(e)
@@ -829,7 +808,6 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     await calmly($, async () => {
       if (e.agentId === undefined) {
-        await refreshUsage($)
         isWorking = false
         const finished = stats
         await update($, turnsAtom, turns =>
@@ -839,6 +817,9 @@ export const register: Register = on => {
         if (e.answer.trim() !== '') {
           await update($, lastReplyAtom, () => e.answer)
         }
+
+        // Last: when the usage cannot be read, the turn has ended all the same.
+        await refreshUsage($)
       }
     })
 
@@ -898,9 +879,18 @@ export const register: Register = on => {
       return { deny: outcome.text }
     }
 
-    // Only a change is saved: a read (`show`) must not write this session's prefs over another's.
-    if (JSON.stringify(outcome.state) !== JSON.stringify(before)) {
-      await commit($, outcome.state, before.custom)
+    // The settings and the skin it was asked for are saved even where this chat has them already: the store may not.
+    // A read (`show`) saves nothing.
+    const { action, apply, settings } = e as { action?: unknown; apply?: unknown; settings?: unknown }
+    const named: (keyof Prefs)[] =
+      action === 'settings'
+        ? Object.keys((settings ?? {}) as object).map(fieldOf)
+        : action === 'apply' || (action === 'save' && apply !== false)
+          ? ['skin']
+          : []
+
+    if (action !== 'show') {
+      await commit($, outcome.state, before.custom, named)
     }
 
     return { result: (await isOff($)) ? `${outcome.text}\n${OFF_NOTE}` : outcome.text }
@@ -949,7 +939,8 @@ export const register: Register = on => {
     const names = skinNames(custom)
 
     if (word === 'list') {
-      const folder = (await read($, pinnedAtom)) ? 'pinned' : 'follows the default'
+      const isPinned = Object.hasOwn(storedOf(await $.store.get('folders').catch(() => undefined)), loadedFolder ?? (await $.session.cwd()))
+      const folder = isPinned ? 'pinned' : 'follows the default'
 
       return {
         text: listing(current, names, [
@@ -961,8 +952,10 @@ export const register: Register = on => {
 
     const outcome = runSkinCommand(e.args, current, names)
 
-    if (outcome.prefs !== current) {
-      await commit($, { prefs: outcome.prefs, custom })
+    if (outcome.channel === 'toast') {
+      // Saved even where this chat shows it already: the store may not hold it.
+      const [head = ''] = word.split(/\s+/)
+      await commit($, { prefs: outcome.prefs, custom }, custom, [fieldOf(head)])
     }
 
     if (outcome.channel === 'row') {
@@ -990,7 +983,7 @@ export const register: Register = on => {
 
     // The stored colours are what the person edits, so the swatches and the hex label show them, not the light variant.
     return settingsPane(look, ui, { names: skinNames(custom), editing, width: e.props.bodyColumns, stored: skin.palette }, {
-      pick: name => void commit($, { ...state, prefs: { ...prefs, skin: name } }),
+      pick: name => void commit($, { ...state, prefs: { ...prefs, skin: name } }, custom, ['skin']),
       toggle: word => void commit($, { ...state, prefs: { ...prefs, [TOGGLES[word]]: !prefs[TOGGLES[word]] } }),
       calm: () => void commit($, { ...state, prefs: withCalm(prefs, prefs.calm === null) }),
       tables: () => void commit($, { ...state, prefs: { ...prefs, tables: nextTables(prefs.tables) } }),
@@ -1251,10 +1244,7 @@ export const register: Register = on => {
     const { prefs } = active
     const segments = replySegments(text, prefs, e.surface)
 
-    // A reply skin-code draws is its: Claude Code may run either mod's hook first, and this
-    // keeps the code in the person's VS Code theme whichever it is. skin-code draws the
-    // prose around it through `$.skins.markdown`.
-    if (segments === null || (await drawnBySkinCode($, text))) {
+    if (segments === null) {
       return next(e)
     }
 
@@ -1324,6 +1314,8 @@ export const register: Register = on => {
     }
 
     const frame = await read($, frameAtom)
+    // Set straight after the read: a tick between the two would otherwise be lost.
+    isFrameDrawn = true
     const startedAt = await read($, startedAtom)
     const elapsed = startedAt === 0 ? 0 : (await $.clock.now()) - startedAt
 

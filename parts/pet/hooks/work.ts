@@ -1,5 +1,6 @@
 // What a tool call is about, so that the pet can act it out.
 import type { Win, Work } from '../../../types'
+import { SHELLS } from '../../skins/hooks/shell'
 
 // What may stand in front of the command itself, and says nothing about it.
 // A bare `--` ends the options, and is skipped too.
@@ -390,7 +391,7 @@ const ends = (text: string) => (text.length <= LONG ? text : `${text.slice(0, LO
 
 /** A shell call's command, without the texts fed to it, which may name any command. */
 export function commandOf(tool: string, call: object): string {
-  if (tool !== 'Bash') {
+  if (!SHELLS.has(tool)) {
     return ''
   }
 
@@ -425,7 +426,8 @@ export function workOf(tool: string, call: object, isBroken = false): Work {
   const file = textOf(call, 'file_path') || textOf(call, 'notebook_path')
 
   switch (tool) {
-    case 'Bash': {
+    case 'Bash':
+    case 'PowerShell': {
       const commands = commandsIn(commandOf(tool, call))
       // Asking for a version says nothing of the work, unless it is all there is.
       const telling = commands.filter(text => !VERSION.test(text))
@@ -456,7 +458,7 @@ export function workOf(tool: string, call: object, isBroken = false): Work {
   }
 }
 
-// What a Bash call's sentence says it is for, which it acts out. The command still says what the run is.
+// What a shell call's sentence says it is for, which it acts out. The command still says what the run is.
 const LOOKS = /^(?:re-?read|read|see|show|view|list|inspect|display|print|look(?! for\b))\b/i
 const SEEKS = /^(?:find|search|look for|locate|trace|check(?! (?:out|types?|typing|syntax)\b))\b/i
 const TESTS_SAID = /(?:^|[,;]\s*|\b(?:and|then)\s+)(?:re-?)?(?:run|execute)\s+(?:(?!(?:without|on|that|which|lint|format)\b)[^\s,;]+\s+){0,6}?(?:tests?|specs?|suite)\b(?!\s+(?:data|results?|output|fixtures?|names?|inputs?|setup|server)\b)/i
@@ -474,7 +476,7 @@ export function actedOut(tool: string, call: object, isBroken = false): Work {
   const work = workOf(tool, call, isBroken)
   const sentence = textOf(call, 'description').trim()
 
-  if (tool !== 'Bash' || sentence === '') {
+  if (!SHELLS.has(tool) || sentence === '') {
     return work
   }
 
@@ -505,6 +507,36 @@ export function actedOut(tool: string, call: object, isBroken = false): Work {
   return work
 }
 
+// Whether a background task is work the pet acts out: a task of some kind, but not a subagent.
+const isCounted = (task: unknown): task is { type: string } =>
+  typeof task === 'object' && task !== null && 'type' in task && typeof task.type === 'string' && task.type !== 'subagent'
+
+// The work still in the background after the reply has ended: the newest task that counts. A subagent has little ones of its own.
+export function backgroundWork(tasks: unknown): Work | null {
+  if (!Array.isArray(tasks)) {
+    return null
+  }
+
+  const task = tasks.filter(isCounted).at(-1)
+
+  if (task === undefined) {
+    return null
+  }
+
+  if (task.type !== 'shell') {
+    return 'running'
+  }
+
+  const call = task as { command?: unknown; description?: unknown }
+  const work = actedOut('Bash', {
+    command: typeof call.command === 'string' ? call.command : '',
+    description: typeof call.description === 'string' ? call.description : '',
+  })
+
+  // A wait is still a running command.
+  return work === 'thinking' ? 'running' : work
+}
+
 const DRAFT_ENOUGH = 40 // characters of a command, before it says much
 
 /** What is known of a call while Claude still writes it, from the start of its arguments: undefined if too little. */
@@ -529,7 +561,7 @@ export function draftOf(tool: string, json: string, isBroken = false): Work | un
     }
   }
 
-  if (tool !== 'Bash') {
+  if (!SHELLS.has(tool)) {
     return workOf(tool, call, isBroken)
   }
 

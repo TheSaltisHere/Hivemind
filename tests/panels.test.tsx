@@ -240,7 +240,9 @@ test('the spent box shows the cost the host gives, and an old stored spend is ne
 })
 
 test('the spent box follows the cost as a measure reports it', { options: { panels: ALL } }, async ($, on) => {
-  await started($, on, {}, FIVE, { usd: 4.8 })
+  const cost = { usd: 4.8 as number | null }
+  await started($, on, {}, FIVE, cost)
+  cost.usd = 6.25
   await $.session.measure({ context: { window: 200000, tokens: 1000 }, rateLimits: [], cost: { usd: 6.25 }, changed: ['cost'] } as never)
   expect(await drawn($, 66, 'desktop')).toContain('$6.25')
 })

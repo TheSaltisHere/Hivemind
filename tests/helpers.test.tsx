@@ -241,3 +241,34 @@ test('a cleared or resumed session drops its agents, so the pet stops directing 
     await ui.unmount()
   }
 })
+
+// A merge that clashes leaves the pet untangling until the clash is settled; a cleared session must not keep that.
+test('a merge conflict is forgotten when the session is cleared', async ($, on) => {
+  const CLASH = 'CONFLICT (content): Merge conflict in a.ts\nAutomatic merge failed; fix conflicts and then commit the result.'
+  const works: string[] = []
+  on('turn.start', () => ({ turnId: 't' }) as never)
+  on('session.end', () => ({ sessionId: 's' }) as never)
+  on('tool.call', (_$, e) => ({ result: { stdout: e.tool === 'Bash' ? CLASH : 'ok', stderr: '' } }) as never)
+  on('state.set', (_$, e, next) => {
+    if (e.key === 'doing') {
+      works.push((e.value as { work: string }).work)
+    }
+
+    return next(e)
+  })
+  await $.turn.start({ text: 'a', turnId: 't-clash' } as never)
+
+  const merge = async () => $.tool.call({ tool: 'Bash', command: 'git merge other' } as never)
+  const read = async () => {
+    const before = works.length
+    await $.tool.call({ tool: 'Read', file_path: '/a/model.py' } as never)
+    return works.slice(before).includes('untangling')
+  }
+
+  await merge()
+  expect(['kept', await read()]).toEqual(['kept', true])
+
+  await merge()
+  await $.session.end({ reason: 'clear' } as never)
+  expect(['cleared', await read()]).toEqual(['cleared', false])
+})

@@ -9,25 +9,27 @@ type Ui = {
   unmount: () => Promise<void>
 }
 
-test('closed, the dashboard leaves a button in the bottom bar; a click opens it and the button goes', async ($, on) => {
+test('the bottom bar has a button that opens the dashboard, whether it was closed, never shown or is open', async ($, on) => {
   mock.clock(on, { now: 10_000 })
   const opened: string[] = []
-  on('ui.open', (_$, e) => (opened.push(e.id), { value: { isPlaced: true as const } }))
+  // The app takes the pane but does not show it, as when its side panel is hidden.
+  on('ui.open', (_$, e) => (opened.push(e.id), { value: { isPlaced: false as const, reason: 'hidden' } }))
   on('ui.close', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['focus'] }))
   const ui = (await $.ui.mount(BAR)) as unknown as Ui
-  const button = () => ui.find({ key: 'reopen' })
+  const button = async () => JSON.stringify(await ui.find({ key: 'reopen' }))
 
-  expect(await button()).toBeUndefined()
-  await $.command.run({ command: 'hivemind', args: 'close' } as never)
-  expect(JSON.stringify(await button())).toContain('Hivemind ▸')
+  expect(await button()).toContain('Hivemind ▸')
   // The app's own mode labels stay beside it.
   expect(JSON.stringify(await ui.findAll({ type: 'Text' }))).toContain('focus')
 
   await ui.press({ key: 'reopen' })
   expect(opened).toEqual(['flightdeck'])
-  expect(await button()).toBeUndefined()
+  expect(await button()).toContain('Hivemind ▸')
+
+  await $.command.run({ command: 'hivemind', args: 'close' } as never)
+  expect(await button()).toContain('Hivemind ▸')
   await ui.unmount()
 })
 

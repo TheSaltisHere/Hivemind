@@ -473,7 +473,7 @@ function wayOf(going: Going, { pose, props, isStill }: Now): Way | undefined {
   }
 
   if (!props.isWorking) {
-    return going.x < going.end && (pose === 'idle' || going.way === 'home') ? 'home' : undefined
+    return going.x < going.end && (pose === 'idle' || pose === props.background || going.way === 'home') ? 'home' : undefined
   }
 
   if (pose === 'thinking' && going.worked > TIRED_AFTER) {

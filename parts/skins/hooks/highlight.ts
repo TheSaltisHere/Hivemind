@@ -677,16 +677,17 @@ const CSS_FAMILY = base({ line: [], strings: QUOTES, capitalTypes: false, dashWo
 function cssLine(line: string, carry: Carry): { tokens: Token[]; carry: Carry } {
   const scanned = scanLine(CSS_FAMILY, line, carry)
   const tokens: Token[] = []
+  const opensBlock = /\{\s*$/.test(line)
+  let at = 0
 
   // A word before `:` inside a rule is a property; one before `{`, a selector; `@` a rule.
   for (const [n, token] of scanned.tokens.entries()) {
-    const after = scanned.tokens
-      .slice(n + 1)
-      .map(next => next.text)
-      .join('')
+    // The tokens are the line cut in pieces, so what follows one is the rest of the line.
+    at += token.text.length
+    const after = line.slice(at)
     const isWord = token.role === 'plain' || token.role === 'func' || token.role === 'type'
 
-    if (isWord && /^[\w-]+$/.test(token.text) && /^\s*:(?!:)/.test(after) && !/\{\s*$/.test(after)) {
+    if (isWord && /^[\w-]+$/.test(token.text) && /^\s*:(?!:)/.test(after) && !opensBlock) {
       push(tokens, token.text, 'property')
     } else if (isWord && /^[\w-]+$/.test(token.text) && /^[^:;]*\{/.test(after)) {
       push(tokens, token.text, 'tag')
