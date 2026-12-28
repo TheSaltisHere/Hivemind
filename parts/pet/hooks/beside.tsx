@@ -4,7 +4,7 @@ import type { Beneath, ClientSurface } from 'claude-code'
 import type { ThemeName } from '../../../types'
 import { put } from './figure'
 import { STAGE_H, STAGE_ROWS } from './moves'
-import { PIXEL_H, PIXEL_W } from './pixels'
+import { PIXEL_H, PIXEL_W, placeOf } from './pixels'
 import { BESIDES } from './outfits'
 
 const FROM_HOME = 72 // pixels from the stage's right end: behind the first seats of the little ones
@@ -40,10 +40,7 @@ export default function Beside({ theme, columns }: { theme: ThemeName; columns: 
       {(isShown ? put(inks, part, left, STAGE_H) : []).map(pixel => (
         <Box
           position="absolute"
-          left={pixel.x * PIXEL_W}
-          top={pixel.y * PIXEL_H}
-          width={pixel.w * PIXEL_W}
-          height={pixel.h * PIXEL_H}
+          {...placeOf(pixel)}
           backgroundColor={pixel.color}
         />
       ))}

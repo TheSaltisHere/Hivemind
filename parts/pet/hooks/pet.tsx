@@ -8,7 +8,7 @@ import { ELBOW } from './figure'
 import { OUTFITS } from './outfits'
 import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from './moves'
 import type { Going } from './moves'
-import { PIXEL_H, PIXEL_W, TICK_MS } from './pixels'
+import { PIXEL_H, PIXEL_W, TICK_MS, placeOf } from './pixels'
 import type { Pose, Rest, Trick } from './pixels'
 
 const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
@@ -428,10 +428,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       {pixels.map(pixel => (
         <Box
           position="absolute"
-          left={pixel.x * PIXEL_W}
-          top={pixel.y * PIXEL_H}
-          width={pixel.w * PIXEL_W}
-          height={pixel.h * PIXEL_H}
+          {...placeOf(pixel)}
           backgroundColor={pixel.color}
         />
       ))}

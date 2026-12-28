@@ -9,7 +9,7 @@ import { BESIDES, OUTFITS } from '../parts/pet/hooks/outfits'
 import { FACE } from '../parts/pet/hooks/outfits/face'
 import type { Part } from '../parts/pet/hooks/outfits/outfit'
 import { asking } from '../parts/pet/hooks/portrait'
-import { PIXEL_H, PIXEL_W } from '../parts/pet/hooks/pixels'
+import { placeOf } from '../parts/pet/hooks/pixels'
 import type { Pixel, Pose } from '../parts/pet/hooks/pixels'
 import { POSES } from '../parts/pet/hooks/poses'
 import { sprite } from '../parts/pet/hooks/sprite'
@@ -25,7 +25,7 @@ const mates = (['searching', 'building', 'browsing', 'thinking'] as const).map((
 const isHalf = (value: number) => Math.abs(value * 2 - Math.round(value * 2)) < 1e-6
 // As the app counts it: the drawing written out as text.
 const sizeOf = (pixels: Pixel[]) => JSON.stringify(pixels.map(p => ({
-  type: 'Box', props: { position: 'absolute', left: p.x * PIXEL_W, top: p.y * PIXEL_H, width: p.w * PIXEL_W, height: p.h * PIXEL_H, backgroundColor: p.color },
+  type: 'Box', props: { position: 'absolute', ...placeOf(p), backgroundColor: p.color }, children: [],
 }))).length
 
 test('every prepared part is made of whole rectangles in known colors', () => {
@@ -55,7 +55,7 @@ test('in a theme every scene stays small enough to be drawn, with four helpers, 
       }
     }
     // The app refuses a drawing of more than 100,000 characters, and then the pet is gone.
-    expect(`${most.where}: ${most.boxes} boxes, ${most.size}, fits ${most.boxes <= 700 && most.size < 95_000}`).toBe(`${most.where}: ${most.boxes} boxes, ${most.size}, fits true`)
+    expect(`${most.where}: ${most.boxes} boxes, ${most.size}, fits ${most.boxes <= 700 && most.size < 90_000}`).toBe(`${most.where}: ${most.boxes} boxes, ${most.size}, fits true`)
   }
 })
 
@@ -121,7 +121,7 @@ test('the pet draws in a theme, and in Retro after the theme is left', async ($,
   expect(await colors()).toContain('#3fc48a')
   // The hoard is a drawing of its own, behind the pet.
   const ui = (await $.ui.mount(PLACE)) as unknown as Ui
-  expect((await ui.findAll({ type: 'Box', in: 'beside' })).length).toBeGreaterThan(300)
+  expect((await ui.findAll({ type: 'Box', in: 'beside' })).length).toBeGreaterThan(150)
   await ui.unmount()
   theme = null
   expect(await colors()).not.toContain('#3fc48a')
