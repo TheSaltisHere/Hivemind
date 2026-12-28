@@ -119,6 +119,14 @@ export async function unpaint($: EngineInterface): Promise<void> {
   $.ui.status(undefined)
 }
 
+/** Says once how to get the first look back, to a person who never chose one. Saving `auto` is what remembers it. */
+async function tellWayBack($: EngineInterface): Promise<void> {
+  // Saved only while nothing is, so one chat alone says it, and a choice made in another chat meanwhile stays.
+  if ((await $.store.get('theme')) === undefined && (await $.store.set('theme', 'auto', { ifVersion: 0 })).isSet) {
+    $.ui.toast('New look. For the old one: /hivemind theme retro', { timeoutMs: 12_000 })
+  }
+}
+
 async function dress($: EngineInterface, look: Look): Promise<void> {
   // Off: no colors at all, and the window is left as the app has it.
   if (await isOff($)) {
@@ -157,6 +165,12 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
     const refusal = set.isDrawn || set.requestId !== undefined ? undefined : set.reason
     isPainted = refusal === undefined
     $.ui.status(refusal)
+
+    if (name !== null && set.isDrawn) {
+      await tellWayBack($).catch((error: unknown) => {
+        $.ui.log(`theme: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
+      })
+    }
   } catch (error) {
     $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
   }

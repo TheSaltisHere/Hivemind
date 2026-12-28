@@ -69,7 +69,7 @@ const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
 function computer(on: On, { isLight, skin }: { isLight: boolean; skin: string }) {
   const clock = mock.clock(on, { now: 10_000 })
   // Tables as text grids: the header band is the paper's, where the svg table would draw its own.
-  const store = new Map<string, unknown>([['prefs', { ...DEFAULT_PREFS, skin, tables: 'text' }]])
+  const store = new Map<string, unknown>([['theme', 'retro'], ['prefs', { ...DEFAULT_PREFS, skin, tables: 'text' }]])
   on('session.cwd', () => ({ value: '/work' }))
   on('session.start', () => ({ cwd: '/work' }))
   on('env.get', () => ({ value: undefined }))

@@ -25,7 +25,7 @@ type Setup = { isLight: boolean; isPainted: boolean; setting?: string; saved?: s
 // The same computer as in light.test.tsx: a session that starts, with the window painted or not.
 function computer(on: On, { isLight, isPainted, setting, saved }: Setup) {
   const clock = mock.clock(on, { now: 10_000 })
-  const store = new Map<string, unknown>(saved === undefined ? [] : [['look', saved]])
+  const store = new Map<string, unknown>([['theme', 'retro'], ...(saved === undefined ? [] : [['look', saved] as const])])
   const system = { isLight }
   on('session.cwd', () => ({ value: '/work' }))
   on('session.start', () => ({ cwd: '/work' }))

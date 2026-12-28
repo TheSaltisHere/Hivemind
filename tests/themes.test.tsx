@@ -6,11 +6,13 @@ import { GROUND } from '../parts/themes/theme'
 
 // The themes: which one is chosen, saved and painted, and that every one of them can be read.
 const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
+const WAY_BACK = 'New look. For the old one: /hivemind theme retro'
 type Set = { backdrop?: unknown; style?: unknown; overrideColorScheme?: string; colors?: unknown }
 
-function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, isDark = true } = {}) {
+function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, isDark = true, isDrawn = true } = {}) {
   const clock = mock.clock(on, { now: 10_000 })
   const sets: Set[] = []
+  const toasts: string[] = []
   const flags = { readsFail: false }
   on('session.id', () => ({ value: 'one' }) as never)
   on('session.cwd', () => ({ value: '/work' }))
@@ -22,9 +24,14 @@ function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, i
     if (flags.readsFail) throw new Error('disk full')
     return { value: saved.get(e.key) } as never
   })
-  on('store.set', (_$, e) => (saved.set(e.key, e.value), { value: { isSet: true, version: 1 } }) as never)
+  on('store.set', (_$, e) => {
+    // A save that asks for a key nobody saved yet misses one that is there.
+    if ((e as { ifVersion?: number }).ifVersion === 0 && saved.has(e.key)) return { value: { isSet: false, version: 1 } } as never
+    saved.set(e.key, e.value)
+    return { value: { isSet: true, version: 1 } } as never
+  })
   on('ui.log', () => ({ value: undefined }))
-  on('ui.toast', () => ({ value: undefined }))
+  on('ui.toast', (_$, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
   on('ui.status', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true as const } }))
   on('ui.close', () => ({ value: undefined }))
@@ -38,9 +45,9 @@ function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, i
     const set = e as Set
     if (refusesStyle && set.style !== undefined) throw new Error('style: out of range')
     sets.push(set)
-    return { value: { isDrawn: true, requestId: 'theme' } } as never
+    return { value: isDrawn ? { isDrawn, requestId: 'theme' } : { isDrawn, requestId: 'theme', reason: 'nothing draws it yet' } } as never
   })
-  return { clock, sets, flags }
+  return { clock, sets, flags, toasts }
 }
 
 const textOf = (result: unknown): string => (result as { text?: string } | undefined)?.text ?? ''
@@ -55,8 +62,40 @@ test('a saved choice that is damaged or no longer there counts as none', () => {
 })
 
 test('auto goes by the window, a theme stays itself, and Retro is none', () => {
-  expect([inForce('auto', true), inForce('dragon', true), inForce('dragon', false), inForce('retro', true), inForce('retro', false)])
-    .toEqual(['dragon', 'dragon', 'dragon', null, null])
+  expect([inForce('auto', true), inForce('auto', false), inForce('dragon', true), inForce('dragon', false), inForce('retro', true), inForce('retro', false)])
+    .toEqual(['dragon', 'woodblock', 'dragon', 'dragon', null, null])
+})
+
+for (const [mode, name] of [['dark', 'dragon'], ['light', 'woodblock']] as const) {
+  test(`with nothing chosen a ${mode} window is ${name}, and the way back is said once`, async ($, on) => {
+    const saved = new Map<string, unknown>()
+    const { clock, sets, toasts } = computer(on, saved, { isDark: mode === 'dark' })
+    await $.session.start(start)
+    expect(last(sets)?.style).toEqual(THEMES[name](mode).style)
+    expect(toasts).toEqual([WAY_BACK])
+
+    await clock.advance(12_000)
+    await $.session.start(start)
+    saved.set('look', mode === 'dark' ? 'light' : 'dark')
+    await clock.advance(6000)
+    expect(toasts).toEqual([WAY_BACK])
+  })
+}
+
+for (const choice of ['retro', 'dragon', 'auto']) {
+  test(`a person who chose ${choice} is told nothing, and their choice stays`, async ($, on) => {
+    const saved = new Map<string, unknown>([['theme', choice]])
+    const { toasts } = computer(on, saved)
+    await $.session.start(start)
+    expect([toasts, saved.get('theme')]).toEqual([[], choice])
+  })
+}
+
+test('where no window draws the new look nothing is said, so that it is said when one does', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { toasts } = computer(on, saved, { isDrawn: false })
+  await $.session.start(start)
+  expect([toasts, saved.has('theme')]).toEqual([[], false])
 })
 
 test('/hivemind theme saves a theme and paints it, and retro brings the old window back', async ($, on) => {

@@ -18,7 +18,7 @@ import { tapeDeck } from './tape-deck'
 import type { Mode, Theme } from './theme'
 import { woodblock } from './woodblock'
 
-/** What a person can choose: a theme, today's look as Retro, or the first theme that goes with the window. */
+/** What a person can choose: a theme, the first look as Retro, or the theme that goes with the window. */
 export type Choice = ThemeName | 'auto' | 'retro'
 
 // In the order they are offered.
@@ -50,7 +50,7 @@ const once = (look: Look): ((mode: Mode) => Theme) => {
 export const THEMES = Object.fromEntries(Object.entries(LOOKS).map(([name, look]) => [name, once(look)])) as Record<ThemeName, (mode: Mode) => Theme>
 export const THEME_NAMES = Object.keys(LOOKS) as ThemeName[]
 
-const DEFAULT: Choice = 'retro'
+const DEFAULT: Choice = 'auto'
 
 /** Everything to choose from, in the order it is offered. */
 export const CHOICES: readonly Choice[] = ['auto', 'retro', ...THEME_NAMES]
@@ -63,4 +63,4 @@ export const choiceOf = (saved: unknown): Choice => (isChoice(saved) ? saved : D
 
 /** The theme a choice stands for on a window of this kind; null for Retro. */
 export const inForce = (choice: Choice, isDark: boolean): ThemeName | null =>
-  choice === 'retro' ? null : choice === 'auto' ? (isDark ? 'dragon' : null) : choice
+  choice === 'retro' ? null : choice === 'auto' ? (isDark ? 'dragon' : 'woodblock') : choice
