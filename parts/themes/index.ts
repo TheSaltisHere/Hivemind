@@ -19,8 +19,8 @@ import { tapeDeck } from './tape-deck'
 import type { Mode, Theme } from './theme'
 import { woodblock } from './woodblock'
 
-/** What a person can choose: a theme, the first look as Classic, or the theme that goes with the window. */
-export type Choice = ThemeName | 'auto' | 'classic'
+/** What a person can choose: a theme, or the first look as Classic. */
+export type Choice = ThemeName | 'classic'
 
 // In the order they are offered.
 const LOOKS: Record<ThemeName, Look> = {
@@ -52,17 +52,17 @@ const once = (look: Look): ((mode: Mode) => Theme) => {
 export const THEMES = Object.fromEntries(Object.entries(LOOKS).map(([name, look]) => [name, once(look)])) as Record<ThemeName, (mode: Mode) => Theme>
 export const THEME_NAMES = Object.keys(LOOKS) as ThemeName[]
 
-const DEFAULT: Choice = 'auto'
+/** What a person has who never chose. */
+export const DEFAULT: Choice = 'retro'
 
 /** Everything to choose from, in the order it is offered. */
-export const CHOICES: readonly Choice[] = ['auto', ...THEME_NAMES, 'classic']
+export const CHOICES: readonly Choice[] = [...THEME_NAMES, 'classic']
 
 export const isChoice = (value: unknown): value is Choice => CHOICES.includes(value as Choice)
-export const labelOf = (choice: Choice): string => (choice === 'auto' ? 'Auto' : choice === 'classic' ? 'Classic' : LOOKS[choice].label)
+export const labelOf = (choice: Choice): string => (choice === 'classic' ? 'Classic' : LOOKS[choice].label)
 
 /** The saved choice; one that is damaged or no longer there counts as none. */
 export const choiceOf = (saved: unknown): Choice => (isChoice(saved) ? saved : DEFAULT)
 
-/** The theme a choice stands for on a window of this kind; null for Classic. */
-export const inForce = (choice: Choice, isDark: boolean): ThemeName | null =>
-  choice === 'classic' ? null : choice === 'auto' ? (isDark ? 'dragon' : 'woodblock') : choice
+/** The theme a choice stands for; null for Classic. */
+export const inForce = (choice: Choice): ThemeName | null => (choice === 'classic' ? null : choice)

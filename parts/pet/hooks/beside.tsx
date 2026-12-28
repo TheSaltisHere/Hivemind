@@ -8,7 +8,7 @@ import { PIXEL_H, PIXEL_W, placeOf } from './pixels'
 import { BESIDES } from './outfits'
 
 const FROM_HOME = 72 // pixels from the stage's right end: behind the first seats of the little ones
-const BACK_AFTER = 3 // seconds with nothing in the way
+const BACK_AFTER = 10 // seconds of rest with nothing in the way, so that it does not come and go with every short reply
 
 /** `clear` is for how many seconds nothing has been there. */
 type Shown = { clear: number }
@@ -20,7 +20,7 @@ export const isOnText = (beneath: readonly Beneath[], left: number, wide: number
 type Props = { theme: ThemeName; columns: number; isAside: boolean }
 let latest: Props | undefined
 
-/** `isAside` while helpers are at work: their seats are there. */
+/** `isAside` while there is work: then the pet is what counts, and its helpers sit there. */
 export default function Beside(props: Props, surface: ClientSurface<Shown>) {
   latest = props
   const { theme, columns } = props

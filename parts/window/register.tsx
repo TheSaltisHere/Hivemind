@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { makeColors } from './make-colors.js'
 import { isOff } from '../switch/state'
 import { systemDark } from './system'
-import { THEMES, choiceOf, inForce } from '../themes'
+import { DEFAULT, THEMES, choiceOf, inForce } from '../themes'
 import type { Choice } from '../themes'
 import { GROUND } from '../themes/theme'
 
@@ -119,10 +119,10 @@ export async function unpaint($: EngineInterface): Promise<void> {
   $.ui.status(undefined)
 }
 
-/** Says once how to get the first look back, to a person who never chose one. Saving `auto` is what remembers it. */
+/** Says once how to get the first look back, to a person who never chose one. Saving the default is what remembers it. */
 async function tellWayBack($: EngineInterface): Promise<void> {
   // Saved only while nothing is, so one chat alone says it, and a choice made in another chat meanwhile stays.
-  if ((await $.store.get('theme')) === undefined && (await $.store.set('theme', 'auto', { ifVersion: 0 })).isSet) {
+  if ((await $.store.get('theme')) === undefined && (await $.store.set('theme', DEFAULT, { ifVersion: 0 })).isSet) {
     $.ui.toast('New look. For the old one: /hivemind theme classic', { timeoutMs: 12_000 })
   }
 }
@@ -135,7 +135,7 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
 
   const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
   choice = await $.store.get('theme').then(choiceOf, () => choice)
-  const name = inForce(choice, mode === 'dark')
+  const name = inForce(choice)
   const paint = `${name ?? 'classic'} ${mode}`
 
   if ((await read($, lookAtom)) !== look) {

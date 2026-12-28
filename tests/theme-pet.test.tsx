@@ -129,6 +129,20 @@ test('the question picture wears the outfit, and is another picture than in Clas
   for (const theme of THEME_NAMES) expect(`${theme} ${asking(false, OUTFITS[theme]).length < 131_072}`).toBe(`${theme} true`)
 })
 
+test('what a theme puts beside the pet is there while it rests, and out of the way while there is work', async ($, on) => {
+  on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: 'dragon', version: 1 } } as never) : next(e)))
+  const things = async (isWorking: boolean) => {
+    const place = PLACE as { props: object }
+    const ui = (await $.ui.mount({ ...place, props: { ...place.props, isWorking } } as never)) as unknown as Ui
+    const { length } = await ui.findAll({ type: 'Box', in: 'beside' })
+    await ui.unmount()
+
+    return length
+  }
+  expect(await things(false)).toBeGreaterThan(150)
+  expect(await things(true)).toBeLessThan(5)
+})
+
 test('the pet draws in a theme, and in Classic after the theme is left', async ($, on) => {
   let theme: string | null = 'dragon'
   on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: theme, version: 1 } } as never) : next(e)))
@@ -140,10 +154,6 @@ test('the pet draws in a theme, and in Classic after the theme is left', async (
     return drawn
   }
   expect(await colors()).toContain('#3fc48a')
-  // The hoard is a drawing of its own, behind the pet.
-  const ui = (await $.ui.mount(PLACE)) as unknown as Ui
-  expect((await ui.findAll({ type: 'Box', in: 'beside' })).length).toBeGreaterThan(150)
-  await ui.unmount()
   theme = null
   expect(await colors()).not.toContain('#3fc48a')
 })

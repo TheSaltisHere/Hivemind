@@ -58,24 +58,19 @@ test('a saved choice that is damaged or no longer there counts as none', () => {
   const none = choiceOf(undefined)
 
   expect([choiceOf('dragn'), choiceOf(7), choiceOf(null), choiceOf({ name: 'dragon' }), choiceOf('toString')]).toEqual([none, none, none, none, none])
-  expect([choiceOf('dragon'), choiceOf('classic'), choiceOf('auto')]).toEqual(['dragon', 'classic', 'auto'])
+  expect([none, choiceOf('dragon'), choiceOf('classic')]).toEqual(['retro', 'dragon', 'classic'])
 })
 
-test('Retro is a theme of its own, and Classic the look from before', () => {
-  expect([choiceOf('retro'), inForce('retro', true), inForce('retro', false)]).toEqual(['retro', 'retro', 'retro'])
+test('Retro is a theme of its own, and Classic, the look from before, is none', () => {
+  expect([inForce('retro'), inForce('dragon'), inForce('classic')]).toEqual(['retro', 'dragon', null])
 })
 
-test('auto goes by the window, a theme stays itself, and Classic is none', () => {
-  expect([inForce('auto', true), inForce('auto', false), inForce('dragon', true), inForce('dragon', false), inForce('classic', true), inForce('classic', false)])
-    .toEqual(['dragon', 'woodblock', 'dragon', 'dragon', null, null])
-})
-
-for (const [mode, name] of [['dark', 'dragon'], ['light', 'woodblock']] as const) {
-  test(`with nothing chosen a ${mode} window is ${name}, and the way back is said once`, async ($, on) => {
+for (const mode of ['dark', 'light'] as const) {
+  test(`with nothing chosen a ${mode} window is Retro, and the way back is said once`, async ($, on) => {
     const saved = new Map<string, unknown>()
     const { clock, sets, toasts } = computer(on, saved, { isDark: mode === 'dark' })
     await $.session.start(start)
-    expect(last(sets)?.style).toEqual(THEMES[name](mode).style)
+    expect(last(sets)?.style).toEqual(THEMES.retro(mode).style)
     expect(toasts).toEqual([WAY_BACK])
 
     await clock.advance(12_000)
@@ -86,7 +81,7 @@ for (const [mode, name] of [['dark', 'dragon'], ['light', 'woodblock']] as const
   })
 }
 
-for (const choice of ['classic', 'dragon', 'auto']) {
+for (const choice of ['classic', 'dragon', 'retro']) {
   test(`a person who chose ${choice} is told nothing, and their choice stays`, async ($, on) => {
     const saved = new Map<string, unknown>([['theme', choice]])
     const { toasts } = computer(on, saved)
@@ -131,7 +126,7 @@ test('/hivemind theme alone, or with a name there is not, changes nothing and li
   for (const args of ['', 'dragn']) {
     const said = await theme($, args)
 
-    for (const name of ['auto', 'classic', ...THEME_NAMES]) {
+    for (const name of ['classic', ...THEME_NAMES]) {
       expect([name, said.includes(name)]).toEqual([name, true])
     }
 

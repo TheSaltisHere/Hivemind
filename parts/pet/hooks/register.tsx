@@ -571,7 +571,7 @@ export const register: Register = on => {
       <Box width={0}>
         {name === null ? null : (
           <Box position="absolute" anchor="above" right={1}>
-            <Client key="beside" module="./beside.tsx" props={{ theme: name, columns, isAside: props.helpers.some(helper => helper.end === undefined) }} width={columns} height={STAGE_ROWS} />
+            <Client key="beside" module="./beside.tsx" props={{ theme: name, columns, isAside: props.isWorking || inBackground !== null || props.helpers.some(helper => helper.end === undefined) }} width={columns} height={STAGE_ROWS} />
           </Box>
         )}
         <Box position="absolute" anchor="above" right={1}>
