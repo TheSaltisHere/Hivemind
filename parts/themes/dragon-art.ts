@@ -145,7 +145,7 @@ export const dragonArt: Art = {
     const wide = Math.min(11, column * 0.84)
     const greens = [GREEN, '#4fc9b4', '#8fe88f']
 
-    // The crystals of one color are one path a side: a drawing's length is limited.
+    // The crystals of one color are one path a side, for a short drawing: it is sent again at every redraw.
     const sides = new Map<string, [string, string, string]>()
     const empty: string[] = []
 
@@ -230,11 +230,12 @@ export const dragonArt: Art = {
           .join(''),
     )
   },
-
-  icon: (hue, isMoving) =>
-    svg(
-      16,
-      ROW,
-      `<style>${isMoving ? '.egg{transform-origin:8px 19px;animation:egg 1s ease-in-out infinite}@keyframes egg{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}' : ''}</style><defs>${egg('e', hue)}</defs><g class="egg">${at(8, MID, 1, '<use href="#e"/>')}</g>`,
-    ),
 }
+
+/** A tool's row: an egg, that rocks while the tool runs. */
+export const eggIcon = (hue: string, isMoving: boolean): string =>
+  svg(
+    16,
+    ROW,
+    `${isMoving ? '<style>.egg{transform-origin:8px 19px;animation:egg 1s ease-in-out infinite}@keyframes egg{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}</style>' : ''}<defs>${egg('e', hue)}</defs><g class="egg">${at(8, MID, 1, '<use href="#e"/>')}</g>`,
+  )

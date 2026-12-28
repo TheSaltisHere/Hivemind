@@ -97,16 +97,6 @@ async function started($: Engine, on: On, atoms: Record<string, unknown>, five: 
   return { clock, store, state, writes }
 }
 
-const light = (hex: string) => {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => {
-    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
-
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
 const count = (text: string, part: string) => text.split(part).length - 1
 
 // The pulse's drawing on desktop: its blocks, as the svg source gives them.
@@ -620,7 +610,7 @@ for (const columns of [24, 34, 46, 66, 120])
     expect(wordsOf(themed)).toBe(wordsOf(retro))
     const buttons = (tree: unknown) => nodesIn(tree).filter(n => n.type === 'Button' || n.type === 'Select').map(n => n.props?.key)
     expect(buttons(themed)).toEqual(buttons(retro))
-    // A drawing may hold 100,000 characters.
+    // All of it is sent again at every redraw.
     expect(JSON.stringify(themed).length).toBeLessThan(97_000)
 
     for (const { props } of nodesIn(themed).filter(n => n.type === 'Svg')) {
@@ -660,9 +650,9 @@ test('the theme menu saves a theme, and light and dark are offered only where th
   expect((await keys()).filter(key => looks.includes(String(key)))).toEqual([])
 })
 
-test('every theme draws any share, and its words can be read', () => {
+test('every theme draws any share', () => {
   for (const name of THEME_NAMES) {
-    const { art, ink } = THEMES[name]()
+    const { art } = THEMES[name]()
 
     for (const share of [-1, 0, 0.5, 1, 3, NaN]) {
       const drawings = [40, 300].flatMap(width => [
@@ -670,10 +660,6 @@ test('every theme draws any share, and its words can be read', () => {
         ...['running', 'done', 'failed', 'stopped'].map(state => art.helper(width, share, share, state)),
       ])
       for (const source of drawings) expect(source).not.toMatch(/NaN|undefined|Infinity|(?:width|height|r)="-/)
-    }
-
-    for (const [part, color] of Object.entries(ink)) {
-      if (part !== 'line' && part !== 'fill') expect([name, part, contrast(color, ink.fill) >= 4.5]).toEqual([name, part, true])
     }
   }
 })

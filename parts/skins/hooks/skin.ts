@@ -29,6 +29,8 @@ export type Skin = {
   // Its own palette for a light background; without one, light.ts derives it.
   readonly light?: Palette
   readonly ansi?: Palette
+  // A theme's own picture for a tool's row, in place of the icons, and its color while nothing went wrong.
+  readonly mark?: { readonly hue: string; readonly draw: (hue: string, isMoving: boolean) => string }
 }
 
 export type IconSet = 'unicode' | 'ascii'

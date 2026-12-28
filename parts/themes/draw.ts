@@ -31,8 +31,6 @@ export type Art = {
   speed: (width: number, ttftMs: number) => string
   /** Small marks before a word, `MARK` apart. */
   marks: (list: readonly Mark[]) => string
-  /** Before a chat row. */
-  icon: (hue: string, isMoving: boolean) => string
 }
 
 export const FILL_HEIGHT = 1200

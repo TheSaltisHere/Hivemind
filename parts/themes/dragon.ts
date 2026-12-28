@@ -1,5 +1,5 @@
 import { makeColors } from '../window/make-colors.js'
-import { FILL, dragonArt } from './dragon-art'
+import { FILL, dragonArt, eggIcon } from './dragon-art'
 import type { Theme } from './theme'
 
 // A dragon and its hoard: fire, gold, green scales and purple wings on a night-dark cave.
@@ -61,6 +61,31 @@ export function dragon(): Theme {
         },
       },
       ToolUse: { backgroundColor: FILL, borderColor: '#3a3428', borderWidth: 1, radius: 7, paddingX: 10, paddingY: 4 },
+    },
+    skin: {
+      name: 'dragon',
+      label: 'Dragon',
+      palette: {
+        read: '#ffd968',
+        write: '#f7c795',
+        run: '#6fe0a8',
+        search: '#ff9d45',
+        web: '#c39bff',
+        mcp: '#74c7f5',
+        other: '#d5ccbd',
+        user: '#ffd968',
+        fg: '#f7f0e4',
+        muted: '#b9b0a3',
+        border: '#6d5a34',
+        surface: FILL,
+        zebra: '#1c1a15',
+        ok: '#6fe0a8',
+        err: '#ff6257',
+        warn: '#ffd968',
+      },
+      spinner: ['Breathing fire', 'Hatching', 'Circling', 'Counting gold', 'Taking wing', 'Guarding'],
+      done: ['Hoarded', 'Hatched', 'Landed', 'Forged'],
+      mark: { hue: '#ff9d45', draw: eggIcon },
     },
     ink: {
       main: '#ff9d45',

@@ -164,7 +164,7 @@ for (const name of THEME_NAMES) {
     expect(light(ground) < 0.2).toBe(mode === 'dark')
 
     for (const paper of [ground, ink.fill]) {
-      for (const key of ['text', 'dim', 'main', 'agent', 'gate', 'cleared', 'arch', 'amber', 'warn'] as const) {
+      for (const key of ['text', 'dim', 'faint', 'main', 'agent', 'gate', 'cleared', 'arch', 'amber', 'warn'] as const) {
         expect([key, paper, contrast(ink[key], paper) >= 4.5]).toEqual([key, paper, true])
       }
     }
@@ -176,3 +176,53 @@ for (const name of THEME_NAMES) {
     expect(r > 1.6 * g && r > 1.6 * b).toBe(true)
   })
 }
+
+// The chat's own rows. A person who picked a chat style in /skin keeps it, whatever the theme.
+const CALL = { tool_use_id: 'c1', tool: 'Bash', input: { command: 'npm test' }, output: 'ok', isRunning: false, isErrored: false, isInterrupted: false }
+const row = async ($: { ui: { render: (e: never) => Promise<unknown> } }, props: object = {}, surface = 'desktop') =>
+  JSON.stringify(await $.ui.render({ plugin: 'hivemind', surface, component: 'ToolUse', requestId: 'c1', viewport: { columns: 100, rows: 30 }, props: { ...CALL, ...props } } as never))
+
+test('a tool row wears the theme, and a failed one is red', async ($, on) => {
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock'] }) as never)
+  computer(on, new Map<string, unknown>([['theme', 'dragon']]))
+  await $.session.start(start)
+  const { mark, palette } = THEMES.dragon().skin
+
+  const done = await row($)
+  expect(done).toContain(JSON.stringify(mark!.draw(mark!.hue, false)))
+  expect(done).toContain('npm test')
+  expect(await row($, { isRunning: true })).toContain(JSON.stringify(mark!.draw(mark!.hue, true)))
+
+  const failed = await row($, { isErrored: true })
+  expect(failed).toContain(JSON.stringify(mark!.draw(palette.err, false)))
+  expect(failed).not.toContain(mark!.hue)
+})
+
+test('a chat style the person chose stays theirs in a theme', async ($, on) => {
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock'] }) as never)
+  const saved = new Map<string, unknown>([['theme', 'retro'], ['prefs', { skin: 'dracula' }]])
+  computer(on, saved)
+  await $.session.start(start)
+  const before = await row($)
+  await theme($, 'dragon')
+  expect(await row($)).toBe(before)
+})
+
+test('a terminal keeps its rows in every theme', async ($, on) => {
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock'] }) as never)
+  computer(on, new Map<string, unknown>([['theme', 'retro']]))
+  await $.session.start(start)
+  const before = await row($, {}, 'terminal')
+  await theme($, 'dragon')
+  expect(await row($, {}, 'terminal')).toBe(before)
+})
+
+test("every theme's chat colors can be read, on the window and on a code card", () => {
+  for (const name of THEME_NAMES) {
+    const { skin, ink, ground } = THEMES[name]()
+    const { surface, zebra, border: _border, ...text } = skin.palette
+    for (const [slot, color] of [...Object.entries(text), ['mark', skin.mark?.hue ?? text.fg]] as [string, string][]) {
+      for (const behind of [String(ground), ink.fill, surface, zebra]) expect([name, slot, behind, contrast(color, behind) >= 4.5]).toEqual([name, slot, behind, true])
+    }
+  }
+})
