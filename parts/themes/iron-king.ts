@@ -37,7 +37,7 @@ export const ironKing: Look = {
       },
     },
   },
-  spinner: ['Forging a plan', 'Winding the gears', 'Holding court', 'Raising the bridge', 'Sealing a letter', 'Polishing the crown'],
+  spinner: ['Forging a plan', 'Winding the gears', 'Holding court', 'Raising the bridge', 'Sealing a letter', 'Polishing the mask'],
   done: ['By decree', 'Forged', 'Sealed', 'Long live the king'],
   icon: gearIcon,
   art: mode => ironKingArt(paints(mode)),

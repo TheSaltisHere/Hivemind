@@ -14,7 +14,13 @@ const LIGHT: typeof DARK = {
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 
-const CROWN = 'M-8 6V-4L-3.800 0.500L0 -7.500L3.800 0.500L8 -4V6Z'
+/** The iron mask around 0, 0, and what is open in it: two eyes under a frown, a slit above them and the bars of its mouth. */
+const FACE = 'M-6-8H6L8-6V5L6 8H-6L-8 5V-6Z'
+const EYES = 'M-6-4V1h4V-2ZM2-2V1h4V-4Z'
+const HOLES = `${EYES}M-6-6v1H6V-6Z${[-4.5, -2.5, -0.5, 1.5, 3.5].map(x => `M${x} 3.500v3h1v-3Z`).join('')}`
+const MASK = FACE + HOLES
+/** With fewer openings, for where there is little room and there may be many. */
+const SMALL = `${FACE}${EYES}M-4 4v2H4V4Z`
 /** A gear around 0, 0, with a hole in its middle. */
 const gear = (hue: string, hole: string): string =>
   path(`M${range(32).map(i => { const [angle, r] = [((Math.floor(i / 4) + [-0.31, -0.2, 0.2, 0.31][i % 4]!) * Math.PI) / 4, i % 4 === 1 || i % 4 === 2 ? 8.6 : 6.4]; return `${n(Math.cos(angle) * r)} ${n(Math.sin(angle) * r)}` }).join('L')}Z`, hue) + circle(0, 0, 3.6, dark(hue, 0.3)) + circle(0, 0, 1.8, hole)
@@ -59,10 +65,10 @@ export const ironKingArt = (ink: typeof DARK): Art => ({
     return helperOf(width, from, to, state, {
       hue,
       paper: ink.fill,
-      // It rolls along a chain, to the crown.
+      // It rolls along a chain, to the mask.
       way: (start, stop, end) => stroke(`M${n(start - 16)} ${MID}H${n(end - 12)}`, ink.rim, 1.4, ' stroke-dasharray="4 5"') + stroke(`M${n(start - 16)} ${MID}H${n(Math.max(start - 16, stop - 11))}`, hue, 2.6, ' stroke-dasharray="4 5"'),
       one: isRunning ? `${TURN}<g class="g">${gear(hue, ink.fill)}</g>` : gear(hue, ink.fill),
-      goal: isDone => path(CROWN, isDone ? hue : 'none', isDone ? '' : ` stroke="${ink.still}" stroke-width="1.4" stroke-linejoin="round"`) + (isDone ? circle(0, 2, 1.8, ink.fill) : ''),
+      goal: isDone => (isDone ? path(MASK, hue) : path(FACE, 'none', ` stroke="${ink.still}" stroke-width="1.4" stroke-linejoin="round"`) + path(HOLES, ink.still)),
     })
   },
 
@@ -99,7 +105,7 @@ export const ironKingArt = (ink: typeof DARK): Art => ({
       width,
       ROW,
       `<defs><clipPath id="u">${rect(0, 0, held(share) * long, ROW, '#fff')}</clipPath></defs>` + rect(0, 8, long + 4, 4, dark(ink.gold, 0.2), ' rx="2"') + row('o', mix(ink.plate, ink.still, 0.25)) + `<g clip-path="url(#u)">${row('p', ink.purple)}</g>` +
-        at(width - 10, MID, 1, path(CROWN, ink.gold) + circle(0, 2.4, 1.9, ink.main)),
+        at(width - 10, MID, 1, path(MASK, ink.iron)),
     )
   },
 
@@ -114,13 +120,13 @@ export const ironKingArt = (ink: typeof DARK): Art => ({
       width,
       ROW,
       breathe(isMoving) + path(links, 'none', ` stroke="${mix(ink.purple, ink.fill, 0.15)}" stroke-width="1.8"`) + dots(thinking.map(x => [x + 9, MID]), ink.gold, 3.4) +
-        again('q', circle(0, 0, 8.2, ink.gold) + circle(0, 0, 6, dark(ink.gold, 0.22)) + at(0, 0.6, 0.6, path(CROWN, ink.eye)), asked.map(x => [x + 9, MID])),
+        again('q', circle(0, 0, 8.2, ink.gold) + circle(0, 0, 6, dark(ink.gold, 0.22)) + at(0, 0, 0.6, path(MASK, ink.eye)), asked.map(x => [x + 9, MID])),
     )
   },
 
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.rim),
 
-  marks: list => marksOf(list, (hue, isHollow) => at(0, 0.6, isHollow ? 0.54 : 0.62, path(CROWN, isHollow ? 'none' : hue, isHollow ? ` stroke="${hue}" stroke-width="1.8" stroke-linejoin="round"` : ''))),
+  marks: list => marksOf(list, (hue, isHollow) => at(0, 0.6, isHollow ? 0.54 : 0.62, path(isHollow ? FACE : SMALL, isHollow ? 'none' : hue, isHollow ? ` stroke="${hue}" stroke-width="1.8" stroke-linejoin="round"` : ''))),
 })
 
 /** A tool's row: a gear, that turns while the tool runs. */
