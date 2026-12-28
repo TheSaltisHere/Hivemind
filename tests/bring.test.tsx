@@ -236,7 +236,7 @@ test('with less motion they are simply there after the wait, and gone at once', 
   expect([at.down().length, at.leaving().length]).toEqual([0, 0])
 })
 
-test('asleep for a used up limit, and in Classic, it brings nothing', () => {
+test('asleep for a used up limit, and without a theme, it brings nothing', () => {
   for (const change of [{ isSpent: true }, { theme: undefined }] as Partial<PetProps>[]) {
     const at = open(change)
     at.run(40)
@@ -304,7 +304,7 @@ test('each theme has 10 to 15 things of whole rectangles in known colors, and th
   }
 })
 
-test('at work in its corner the pet is drawn as often in a theme as in Classic', () => {
+test('at work in its corner the pet is drawn as often in a theme as without one', () => {
   const drawnIn = (theme: ThemeName | undefined) => {
     let count = 0
     const it = open({ isWorking: true, theme }, { isWindowFocused: true, columns: 24 })

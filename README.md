@@ -3,7 +3,7 @@
 **Makes Claude Code nicer to look at and easier to follow.**
 
 - **See what Claude is doing.** A side panel shows what's running, what it costs and how full the chat's memory is.
-- **Pick your look.** 16 themes, each light and dark, from Retro and Dragon to Noodle bar and Night race.
+- **Pick your look.** 17 themes, each light and dark, from Classic and Dragon to Noodle bar and Night race.
 - **Meet the pet.** It acts out what Claude is doing, like jumping hurdles while your tests run. You can throw it, too.
 
 Free, for the Claude desktop app. Tested on Mac.
@@ -27,7 +27,8 @@ Free, for the Claude desktop app. Tested on Mac.
     Code's own counter. On a monthly plan it is only an estimate.
 - **The themes** change the dashboard, the pet, and the bubbles and step icons in the chat. In Dragon a limit is a
   flame, in Tape deck a slider, in Noodle bar a tray of noodles. Pick one in the menu at the top of the dashboard, or
-  type `/hivemind theme dragon`. Retro is the default, and Classic is the look from before themes.
+  type `/hivemind theme dragon`. Classic is the default, and
+  leaves the chat as your chat style has it.
 - **The colors** of the window are GitHub's in every theme: light, dark, or the same as your computer. Switch them with
   the buttons beside the theme menu.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
@@ -79,13 +80,13 @@ Free, for the Claude desktop app. Tested on Mac.
 
 ## The themes
 
-![The top of the dashboard and the resting pet in all 16 themes, some dark and some light](docs/themes.webp)
+![The top of the dashboard and the resting pet in 16 themes, some dark and some light](docs/themes.webp)
 
-*Every theme has a light and a dark side. The numbers are examples.*
+*The 16 themes besides Classic. Every theme has a light and a dark side. The numbers are examples.*
 
-![The dashboard in Retro, dark on the left and light on the right, with example data](docs/dashboard.webp)
+![The dashboard in Classic, dark on the left and light on the right, with example data](docs/dashboard.webp)
 
-*The whole dashboard in Retro, the default, with example data.*
+*The whole dashboard in Classic, the default, with example data.*
 
 **The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made for
 the desktop app on macOS and tested there with Claude Code 2.1.358. The other parts are not tested in a terminal. On
@@ -144,7 +145,7 @@ Type these to Claude in a session:
 | `/hivemind close` | close the dashboard only |
 | `/hivemind reset` | clear what it has counted: requests, compactions, pulse, agents, loops, architect, log, gate, turn and receipt, and the layout choice |
 | `/hivemind theme` | list the themes |
-| `/hivemind theme <name>` | switch theme, for example `/hivemind theme star map`; `classic` is the look from before themes |
+| `/hivemind theme <name>` | switch theme, for example `/hivemind theme star map`; `classic` is the default |
 | `/hivemind layout auto`, `compact`, `wide` or `mini` | set the dashboard's layout |
 | `/skin` | open the chat style settings |
 | `/skin <name>` | switch style; the built-in names are listed below the table |
@@ -208,7 +209,7 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 ## If something is wrong
 
-- **You want the old look back:** type `/hivemind theme classic`.
+- **You want the first look back:** type `/hivemind theme classic`.
 - **The look did not change:** quit Claude Code and open it again.
 - **The dashboard is gone:** type `/hivemind`, or click its button in the bottom bar.
 - **The chat looks odd:** `/skin off` turns off the chat style only, and the window keeps its colors. `/hivemind off`

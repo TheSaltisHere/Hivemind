@@ -1,13 +1,14 @@
 import type { ThemeName } from '../../types'
 import { blueprint } from './blueprint'
 import { campfire } from './campfire'
+import { classic } from './classic'
 import { comic } from './comic'
 import { crossStitch } from './cross-stitch'
 import { departures } from './departures'
 import { dragon } from './dragon'
 import { honeycomb } from './honeycomb'
 import { makeTheme } from './make'
-import type { Look } from './make'
+import type { Look, PlainLook } from './make'
 import { nightRace } from './night-race'
 import { ninja } from './ninja'
 import { noodleBar } from './noodle-bar'
@@ -19,11 +20,9 @@ import { tapeDeck } from './tape-deck'
 import type { Mode, Theme } from './theme'
 import { woodblock } from './woodblock'
 
-/** What a person can choose: a theme, or the first look as Classic. */
-export type Choice = ThemeName | 'classic'
-
 // In the order they are offered.
-const LOOKS: Record<ThemeName, Look> = {
+const LOOKS: Record<ThemeName, PlainLook | Look> = {
+  classic,
   retro,
   dragon,
   ninja,
@@ -43,7 +42,7 @@ const LOOKS: Record<ThemeName, Look> = {
 }
 
 // A theme's hundred colors are worked out once, when it is first shown.
-const once = (look: Look): ((mode: Mode) => Theme) => {
+const once = (look: PlainLook | Look): ((mode: Mode) => Theme) => {
   const made: Partial<Record<Mode, Theme>> = {}
 
   return mode => (made[mode] ??= makeTheme(look, mode))
@@ -53,16 +52,10 @@ export const THEMES = Object.fromEntries(Object.entries(LOOKS).map(([name, look]
 export const THEME_NAMES = Object.keys(LOOKS) as ThemeName[]
 
 /** What a person has who never chose. */
-export const DEFAULT: Choice = 'retro'
+export const DEFAULT: ThemeName = 'classic'
 
-/** Everything to choose from, in the order it is offered. */
-export const CHOICES: readonly Choice[] = [...THEME_NAMES, 'classic']
-
-export const isChoice = (value: unknown): value is Choice => CHOICES.includes(value as Choice)
-export const labelOf = (choice: Choice): string => (choice === 'classic' ? 'Classic' : LOOKS[choice].label)
+export const isTheme = (value: unknown): value is ThemeName => THEME_NAMES.includes(value as ThemeName)
+export const labelOf = (name: ThemeName): string => LOOKS[name].label
 
 /** The saved choice; one that is damaged or no longer there counts as none. */
-export const choiceOf = (saved: unknown): Choice => (isChoice(saved) ? saved : DEFAULT)
-
-/** The theme a choice stands for; null for Classic. */
-export const inForce = (choice: Choice): ThemeName | null => (choice === 'classic' ? null : choice)
+export const choiceOf = (saved: unknown): ThemeName => (isTheme(saved) ? saved : DEFAULT)

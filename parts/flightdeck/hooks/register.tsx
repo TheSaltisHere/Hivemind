@@ -91,7 +91,7 @@ import {
   WINDOW_COLORS,
 } from './core'
 import type { Panel } from './core'
-import { CHOICES, THEMES, isChoice, labelOf } from '../../themes'
+import { THEMES, THEME_NAMES, isTheme, labelOf } from '../../themes'
 import { CELL, CHECK, EDGE, EFFORT, FILL_HEIGHT, MARK, OUT, PULSE, ROW, mix } from '../../themes/draw'
 import type { Mark } from '../../themes/draw'
 import { LOOKS, chooseLook, chooseTheme, chosenTheme } from '../../window/register'
@@ -1083,7 +1083,7 @@ export const register: Register = (on, options) => {
               w - 4,
             )
           : null}
-        {m.speed && art && w >= 40 ? (
+        {m.speed && art?.speed && w >= 40 ? (
           <Box justifyContent="space-between">
             <Text color={C.dim}>{`last req  ${fmtSpeed(m.speed)}`}</Text>
             {pictured(art.speed((w - 28) * CELL, quickness(m.speed)), 'the sooner it began, the more there is', w - 28)}
@@ -1938,8 +1938,8 @@ export const register: Register = (on, options) => {
               key="theme"
               label="theme"
               value={chosenTheme()}
-              options={CHOICES.map(value => ({ value, label: labelOf(value) }))}
-              onSelect={value => (isChoice(value) ? chooseTheme($, value) : undefined)}
+              options={THEME_NAMES.map(value => ({ value, label: labelOf(value) }))}
+              onSelect={value => (isTheme(value) ? chooseTheme($, value) : undefined)}
             />
             {LOOKS.map(name => (
               <Button key={`look-${name}`} variant={name === look ? 'primary' : 'secondary'} onPress={() => chooseLook($, name)}>

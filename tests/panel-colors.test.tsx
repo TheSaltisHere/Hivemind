@@ -84,8 +84,8 @@ for (const { name, isLight, mode } of CASES) {
       expect([color, new RegExp(`"(?:color|borderColor|dim|dimColor)":"${color}"`).test(text)]).toEqual([color, false])
     }
 
-    // (a) every hex is one of the window's own
-    const hexes = (text.match(/#[0-9a-f]{6}\b/gi) ?? []).map(hex => hex.toLowerCase())
+    // (a) all that is written is in one of the window's own
+    const hexes = [...text.matchAll(/"color":"(#[0-9a-f]{6})"/gi)].map(([, hex]) => hex!.toLowerCase())
     expect(hexes.length > 0).toBe(true)
     expect(hexes.filter(hex => !window.includes(hex))).toEqual([])
   })

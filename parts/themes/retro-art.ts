@@ -1,5 +1,5 @@
 // Retro's dashboard: slanted lights for what is used up, a little one running to its flag for helpers, square lamps for the pulse and the permissions.
-import { EDGE, MID, OUT, PULSE, ROW, again, at, blend, block, breathe, checksOf, circle, corners, dark, dots, effortOf, held, helperOf, hueOf, inside, levelOf, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, round, sheet, stroke, svg, wash, weave } from './draw'
+import { EDGE, MID, OUT, ROW, again, blend, block, breathe, checksOf, corners, dark, dots, effortOf, gridOf, held, helperOf, hueOf, inside, lit, marksOf, mix, n, path, placed, pointer, range, rect, round, sheet, stroke, svg, wash, weave } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
 import type { Mode } from './theme'
@@ -79,24 +79,7 @@ export const retroArt = (ink: typeof DARK): Art => ({
       over: check => (check.isDenied ? stroke('M-3 -3L3 3M3 -3L-3 3', ink.eye, 2.2) : ''),
     }),
 
-  pulse: (width, list) => {
-    const [column, each] = [width / Math.max(1, list.length), PULSE / 8]
-    const cell = (x: number, wide: number, k: number, more = 0) => block(x - wide / 2 - more, PULSE - (k + 1) * each + 2 - more, wide + more * 2, each - 2 + more * 2)
-
-    return pulseOf(width, list, {
-      most: 16,
-      empty: ink.empty,
-      // Every lamp there is, most of them out.
-      under: path(list.map((_, i) => range(8).map(k => cell(column * (i + 0.5), Math.min(16, column * 0.84), k)).join('')).join(''), ink.cell),
-      whole: (add, x, wide, tall, _i, isRed) => range(levelOf(tall)).forEach(k => add(isRed ? ink.red : mix(ink.lamps[0]!, ink.lamps[1]!, k / 7), cell(x, wide, k))),
-      // A little larger than the lamps below, whose color would show around it.
-      failed: (add, x, wide, _tall, red) =>
-        range(red / each + 1).forEach(k => {
-          const top = Math.min(red, (k + 1) * each - 2)
-          if (top > k * each) add(ink.red, block(x - wide / 2 - 0.4, PULSE - top - 0.4, wide + 0.8, top - k * each + 0.4))
-        }),
-    })
-  },
+  pulse: (width, list) => gridOf(width, list, ink),
 
   level: (width, share) => svg(width, ROW, lights(width, held(share), ink.xp, false, ink)),
 

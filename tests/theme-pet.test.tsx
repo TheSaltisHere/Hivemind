@@ -123,7 +123,7 @@ test('the hoard makes way for the text of the chat, and only for that', () => {
   expect(isOnText([{ ...text, kind: 'interface' }], 20, 14, 4)).toBe(false)
 })
 
-test('the question picture wears the outfit, and is another picture than in Classic', () => {
+test('the question picture wears the outfit, and is another picture than without a theme', () => {
   expect(asking(false, OUTFITS.dragon)).toContain('#3fc48a')
   expect(asking(false)).not.toContain('#3fc48a')
   for (const theme of THEME_NAMES) expect(`${theme} ${asking(false, OUTFITS[theme]).length < 131_072}`).toBe(`${theme} true`)
@@ -142,7 +142,7 @@ test('what the pet has brought reaches the drawing beside it', async ($, on) => 
   await ui.unmount()
 })
 
-test('the pet draws in a theme, and in Classic after the theme is left', async ($, on) => {
+test('the pet draws in a theme, and as it was after the theme is left', async ($, on) => {
   let theme: string | null = 'dragon'
   on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: theme, version: 1 } } as never) : next(e)))
   const colors = async () => {

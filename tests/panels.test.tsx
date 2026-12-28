@@ -611,16 +611,16 @@ test('the picture behind a panel keeps its height, however low the panel is', { 
 })
 
 for (const [theme, columns] of THEME_NAMES.flatMap(name => [24, 34, 46, 66, 120].map(size => [name, size] as const)))
-  test(`${theme} says what Classic says at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
+  test(`${theme} says what the dashboard says without a theme at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
     const { state } = await started($, on, BUSY)
-    const classic = await $.ui.render(PANE(columns, 'desktop'))
+    const plain = await $.ui.render(PANE(columns, 'desktop'))
     state.set('theme', theme)
     state.set('windowMode', 'dark')
     const themed = await $.ui.render(PANE(columns, 'desktop'))
 
-    expect(wordsOf(themed)).toBe(wordsOf(classic))
+    expect(wordsOf(themed)).toBe(wordsOf(plain))
     const buttons = (tree: unknown) => nodesIn(tree).filter(n => n.type === 'Button' || n.type === 'Select').map(n => n.props?.key)
-    expect(buttons(themed)).toEqual(buttons(classic))
+    expect(buttons(themed)).toEqual(buttons(plain))
     // All of it is sent again at every redraw.
     expect(JSON.stringify(themed).length).toBeLessThan(97_000)
 
@@ -629,18 +629,18 @@ for (const [theme, columns] of THEME_NAMES.flatMap(name => [24, 34, 46, 66, 120]
     }
   })
 
-test('a theme says what Classic says with its helpers on cards, and in the small summary', { options: { panels: ALL } }, async ($, on) => {
+test('a theme says what the dashboard says without one, with its helpers on cards, and in the small summary', { options: { panels: ALL } }, async ($, on) => {
   const { state } = await started($, on, { ...BUSY, agents: BUSY.agents.slice(2, 5) })
 
   for (const view of [{}, { layout: 'mini' }]) {
     state.set('view', view)
     state.set('theme', null)
-    const classic = wordsOf(await $.ui.render(PANE(66, 'desktop')))
+    const plain = wordsOf(await $.ui.render(PANE(66, 'desktop')))
     state.set('windowMode', 'dark')
 
     for (const theme of THEME_NAMES) {
       state.set('theme', theme)
-      expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(classic)
+      expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(plain)
     }
   }
 })
@@ -688,7 +688,7 @@ test('every theme draws any share', () => {
 
     for (const share of [-1, 0, 0.5, 1, 3, NaN]) {
       const drawings = [40, 300].flatMap(width => [
-        art.bar(width, share, { isHot: false, isMoving: true, pace: share }), art.level(width, share), art.speed(width, share),
+        art.bar(width, share, { isHot: false, isMoving: true, pace: share }), art.level(width, share), art.speed?.(width, share) ?? '',
         ...['running', 'done', 'failed', 'stopped'].map(state => art.helper(width, share, share, state)),
       ])
       for (const source of drawings) expect(source).not.toMatch(/NaN|undefined|Infinity|(?:width|height|r)="-/)

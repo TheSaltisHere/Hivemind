@@ -20,8 +20,9 @@ export type SkinSlot =
   | 'err'
   | 'warn'
 
-// The themes there are, besides Classic, the look Hivemind began with.
+// The themes there are. Classic is the look Hivemind began with.
 export type ThemeName =
+  | 'classic'
   | 'retro'
   | 'dragon'
   | 'ninja'
@@ -288,7 +289,7 @@ export type PetProps = {
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
-  theme?: ThemeName | undefined // whose outfit it wears; none in Classic
+  theme?: ThemeName | undefined // whose outfit it wears; none while the app has its own colors
 }
 
 /** One of the things the pet brings in a theme, and where it goes: `right` is how far its right end is from the stage's, `head` how high
@@ -329,7 +330,7 @@ declare module 'claude-code' {
       // The person's choice for the window, and what the window part painted: null while the app has its own colors.
       look: 'auto' | 'light' | 'dark'
       windowMode: 'light' | 'dark' | null
-      // The theme painted on the window: null for Classic, and while the app has its own colors.
+      // The theme painted on the window: null while the app has its own colors.
       theme: ThemeName | null
       // Whether Hivemind is off, as the saved switch says: null until it is read.
       isOff: boolean | null

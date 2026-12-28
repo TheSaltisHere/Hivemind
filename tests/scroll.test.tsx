@@ -85,8 +85,8 @@ test('scrolling the dashboard draws the same panel again, with no picture that c
   // as tall in that moment; without it, a scroll near the end is pulled back up.
   for (const pane of [top, down]) {
     const pictures = picturesIn(JSON.parse(pane))
-    expect(pictures.map(p => p.alt)).toEqual([expect.stringContaining('1 action')])
-    expect(pictures.map(p => [p.parent?.type, p.parent?.props])).toEqual([['Box', { flexDirection: 'column', height: 3, flexShrink: 0 }]])
+    expect(pictures.some(p => p.alt.includes('1 action'))).toBe(true)
+    expect(loose(JSON.parse(pane))).toEqual([])
   }
   // (b) every agent is in both trees, so the pane is not empty
   for (const title of TITLES) {

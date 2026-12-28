@@ -4,8 +4,8 @@ import type { EngineInterface, Register } from 'claude-code'
 import { makeColors } from './make-colors.js'
 import { isOff } from '../switch/state'
 import { systemDark } from './system'
-import { DEFAULT, THEMES, choiceOf, inForce } from '../themes'
-import type { Choice } from '../themes'
+import { THEMES, choiceOf } from '../themes'
+import type { ThemeName } from '../../types'
 import { GROUND } from '../themes/theme'
 
 // GitHub Light on warm paper, since pure white glares, and GitHub Dark with a slightly darker ground. One solid color sits behind the whole window so the
@@ -94,7 +94,7 @@ let painted: string | undefined
 // What is being painted right now: two checks may come at the same moment, and one paints for both.
 let painting: string | undefined
 // The theme choice read last: a save that cannot be read changes nothing.
-let choice: Choice = choiceOf(undefined)
+let choice: ThemeName = choiceOf(undefined)
 
 /** Clears the colors this load painted. Nothing is cleared when it painted nothing, so another mod's theme stays. */
 export async function unpaint($: EngineInterface): Promise<void> {
@@ -119,17 +119,6 @@ export async function unpaint($: EngineInterface): Promise<void> {
   $.ui.status(undefined)
 }
 
-/** Says once how to get the first look back, to a person who had it and never chose one. Saving the default is what remembers it. */
-async function tellWayBack($: EngineInterface): Promise<void> {
-  const saved = await $.store.keys()
-
-  // Saved only while nothing is, so one chat alone says it, and a choice made in another chat meanwhile stays.
-  // With nothing saved at all the person is new here, and has seen no other look.
-  if (!saved.includes('theme') && (await $.store.set('theme', DEFAULT, { ifVersion: 0 })).isSet && saved.length > 0) {
-    $.ui.toast('New look. For the old one: /hivemind theme classic', { timeoutMs: 12_000 })
-  }
-}
-
 async function dress($: EngineInterface, look: Look): Promise<void> {
   // Off: no colors at all, and the window is left as the app has it.
   if (await isOff($)) {
@@ -138,8 +127,8 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
 
   const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
   choice = await $.store.get('theme').then(choiceOf, () => choice)
-  const name = inForce(choice)
-  const paint = `${name ?? 'classic'} ${mode}`
+  const name = choice
+  const paint = `${name} ${mode}`
 
   if ((await read($, lookAtom)) !== look) {
     await update($, lookAtom, () => look)
@@ -162,18 +151,13 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
   try {
     // The same colors in every theme, so that the chat and the sidebar stay plain: a theme adds the style of a few rows.
     const plain = { colors: theme, backdrop: { color: GROUND[mode] }, overrideColorScheme: mode }
+    const { style } = THEMES[name](mode)
     // A style the app refuses is left out: the colors stand without it.
-    const set = await (name === null ? $.theme.set(plain) : $.theme.set({ ...plain, style: THEMES[name](mode).style }).catch(() => $.theme.set(plain)))
+    const set = await (style === undefined ? $.theme.set(plain) : $.theme.set({ ...plain, style }).catch(() => $.theme.set(plain)))
     // One that no window draws yet still stands for the window that comes.
     const refusal = set.isDrawn || set.requestId !== undefined ? undefined : set.reason
     isPainted = refusal === undefined
     $.ui.status(refusal)
-
-    if (name !== null && set.isDrawn) {
-      await tellWayBack($).catch((error: unknown) => {
-        $.ui.log(`theme: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
-      })
-    }
   } catch (error) {
     $.ui.log(`colors: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
   }
@@ -243,14 +227,14 @@ export async function followSaved($: EngineInterface): Promise<void> {
   await dress($, await savedLook($))
 }
 
-/** The person's own theme, or Classic. Rejects when it cannot be saved. */
-export async function chooseTheme($: EngineInterface, name: Choice): Promise<void> {
+/** The person's own theme. Rejects when it cannot be saved. */
+export async function chooseTheme($: EngineInterface, name: ThemeName): Promise<void> {
   await $.store.set('theme', name)
   await repaint($)
 }
 
 /** What is chosen, as last read. */
-export const chosenTheme = (): Choice => choice
+export const chosenTheme = (): ThemeName => choice
 
 /** The person's own choice, from the dashboard. */
 export async function chooseLook($: EngineInterface, look: Look): Promise<void> {

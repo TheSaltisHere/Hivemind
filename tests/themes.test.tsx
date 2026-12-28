@@ -1,12 +1,11 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { THEMES, THEME_NAMES, choiceOf, inForce } from '../parts/themes'
+import { THEMES, THEME_NAMES, choiceOf } from '../parts/themes'
 import { GROUND } from '../parts/themes/theme'
 
 // The themes: which one is chosen, saved and painted, and that every one of them can be read.
 const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
-const WAY_BACK = 'New look. For the old one: /hivemind theme classic'
 type Set = { backdrop?: unknown; style?: unknown; overrideColorScheme?: string; colors?: unknown }
 
 function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, isDark = true, isDrawn = true } = {}) {
@@ -59,54 +58,17 @@ test('a saved choice that is damaged or no longer there counts as none', () => {
   const none = choiceOf(undefined)
 
   expect([choiceOf('dragn'), choiceOf(7), choiceOf(null), choiceOf({ name: 'dragon' }), choiceOf('toString')]).toEqual([none, none, none, none, none])
-  expect([none, choiceOf('dragon'), choiceOf('classic')]).toEqual(['retro', 'dragon', 'classic'])
+  expect([none, choiceOf('dragon'), choiceOf('classic')]).toEqual(['classic', 'dragon', 'classic'])
 })
 
-test('Retro is a theme of its own, and Classic, the look from before, is none', () => {
-  expect([inForce('retro'), inForce('dragon'), inForce('classic')]).toEqual(['retro', 'dragon', null])
-})
-
-for (const mode of ['dark', 'light'] as const) {
-  test(`with nothing chosen a ${mode} window is Retro, and the way back is said once to a person who had Hivemind before`, async ($, on) => {
-    const saved = new Map<string, unknown>([['score', { xp: 10 }]])
-    const { clock, sets, toasts } = computer(on, saved, { isDark: mode === 'dark' })
-    await $.session.start(start)
-    expect(last(sets)?.style).toEqual(THEMES.retro(mode).style)
-    expect(toasts).toEqual([WAY_BACK])
-
-    await clock.advance(12_000)
-    await $.session.start(start)
-    saved.set('look', mode === 'dark' ? 'light' : 'dark')
-    await clock.advance(6000)
-    expect(toasts).toEqual([WAY_BACK])
-  })
-}
-
-test('a person who is new to Hivemind is told nothing of an old look, then or later', async ($, on) => {
-  const saved = new Map<string, unknown>()
-  const { clock, sets, toasts } = computer(on, saved)
+test('Classic is offered first, and is what a person has who never chose', async ($, on) => {
+  const saved = new Map<string, unknown>([['score', { xp: 10 }]])
+  const { sets, toasts } = computer(on, saved)
   await $.session.start(start)
-  saved.set('score', { xp: 10 })
-  await clock.advance(12_000)
-  await $.session.start(start)
-  expect(last(sets)?.style).toEqual(THEMES.retro('dark').style)
-  expect([toasts, saved.get('theme')]).toEqual([[], 'retro'])
-})
-
-for (const choice of ['classic', 'dragon', 'retro']) {
-  test(`a person who chose ${choice} is told nothing, and their choice stays`, async ($, on) => {
-    const saved = new Map<string, unknown>([['theme', choice]])
-    const { toasts } = computer(on, saved)
-    await $.session.start(start)
-    expect([toasts, saved.get('theme')]).toEqual([[], choice])
-  })
-}
-
-test('where no window draws the new look nothing is said, so that it is said when one does', async ($, on) => {
-  const saved = new Map<string, unknown>()
-  const { toasts } = computer(on, saved, { isDrawn: false })
-  await $.session.start(start)
-  expect([toasts, saved.has('theme')]).toEqual([[], false])
+  expect(THEME_NAMES[0]).toBe('classic')
+  expect(await theme($, '')).toContain('classic (now)')
+  // It leaves the chat's own rows as they are, says nothing, and saves no choice nobody made.
+  expect([last(sets)?.backdrop, last(sets)?.style, toasts, saved.has('theme')]).toEqual([{ color: GROUND.dark }, undefined, [], false])
 })
 
 test('/hivemind theme saves a theme and paints it, and classic brings the old window back', async ($, on) => {
@@ -138,7 +100,7 @@ test('/hivemind theme alone, or with a name there is not, changes nothing and li
   for (const args of ['', 'dragn']) {
     const said = await theme($, args)
 
-    for (const name of ['classic', ...THEME_NAMES]) {
+    for (const name of THEME_NAMES) {
       expect([name, said.includes(name)]).toEqual([name, true])
     }
 
@@ -218,7 +180,7 @@ const BOTH = THEME_NAMES.flatMap(name => (['dark', 'light'] as const).map(mode =
 for (const [name, mode] of BOTH) {
   test(`${name}, ${mode}: everything written in it can be read`, () => {
     const { ink, style } = THEMES[name](mode)
-    const bubble = style.UserMessage as { color: string; backgroundColor: string }
+    const bubble = style?.UserMessage as { color: string; backgroundColor: string } | undefined
 
     for (const paper of [GROUND[mode], ink.fill]) {
       for (const key of ['text', 'dim', 'faint', 'main', 'agent', 'gate', 'cleared', 'arch', 'amber', 'warn'] as const) {
@@ -226,7 +188,7 @@ for (const [name, mode] of BOTH) {
       }
     }
 
-    expect(contrast(bubble.color, bubble.backgroundColor) >= 4.5).toBe(true)
+    if (bubble) expect(contrast(bubble.color, bubble.backgroundColor) >= 4.5).toBe(true)
 
     // Red means failed, and nothing else is red.
     const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => Number.parseInt(ink.warn.slice(i, i + 2), 16))
@@ -243,7 +205,7 @@ test('a tool row wears the theme, and a failed one is red', async ($, on) => {
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock'] }) as never)
   computer(on, new Map<string, unknown>([['theme', 'dragon']]))
   await $.session.start(start)
-  const { mark, palette } = THEMES.dragon('dark').skin
+  const { mark, palette } = THEMES.dragon('dark').skin!
 
   const done = await row($)
   expect(done).toContain(JSON.stringify(mark!.draw(mark!.hue, false)))
@@ -282,13 +244,14 @@ test('behind the chat and the sidebar every theme has the same plain colors as C
 
   for (const name of THEME_NAMES) {
     await theme($, name)
-    expect([name, painted(), last(sets)?.style === undefined]).toEqual([name, plain, false])
+    expect([name, painted(), last(sets)?.style === undefined]).toEqual([name, plain, name === 'classic'])
   }
 })
 
 test("every theme's chat colors can be read, on the window and on a code card", () => {
   for (const [name, mode] of BOTH) {
     const { skin, ink } = THEMES[name](mode)
+    if (!skin) continue
     const { surface, zebra, border: _border, ...text } = skin.palette
     for (const [slot, color] of [...Object.entries(text), ['mark', skin.mark?.hue ?? text.fg]] as [string, string][]) {
       for (const behind of [GROUND[mode], ink.fill, surface, zebra]) expect([name, mode, slot, behind, contrast(color, behind) >= 4.5]).toEqual([name, mode, slot, behind, true])

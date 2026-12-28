@@ -28,8 +28,8 @@ export type Art = {
   /** The architect's line: `◆` where it was asked, `━` while it was thinking. */
   consults: (width: number, line: string, isMoving: boolean) => string
   effort: (steps: number, of: number) => string
-  /** How soon the last answer began, from 0 to 1: the sooner, the more flies there. */
-  speed: (width: number, share: number) => string
+  /** How soon the last answer began, from 0 to 1: the sooner, the more flies there. A look may leave it to the words. */
+  speed?: (width: number, share: number) => string
   /** Small marks before a word, `MARK` apart. */
   marks: (list: readonly Mark[]) => string
 }
@@ -294,5 +294,24 @@ export function stackOf(
     whole: (add, x, wide, tall, i, isRed) => pieces(x, wide, tall).forEach((piece, k) => add(isRed ? o.red : o.hue(k, i), shape(piece))),
     // A little larger than what is below, whose color would show around it.
     failed: (add, x, wide, tall, red) => add(o.red, pieces(x, wide, tall, 0.4).map(piece => shape(below(piece, PULSE - red))).join('')),
+  })
+}
+
+/** The pulse as a grid of eight lamps to a stretch, most of them out. What failed is red from the lowest one up. */
+export function gridOf(width: number, list: readonly Bar[], ink: { empty: string; cell: string; red: string; lamps: readonly string[] }): string {
+  const [column, each] = [width / Math.max(1, list.length), PULSE / 8]
+  const cell = (x: number, wide: number, k: number) => block(x - wide / 2, PULSE - (k + 1) * each + 2, wide, each - 2)
+
+  return pulseOf(width, list, {
+    most: 16,
+    empty: ink.empty,
+    under: path(list.map((_, i) => range(8).map(k => cell(column * (i + 0.5), Math.min(16, column * 0.84), k)).join('')).join(''), ink.cell),
+    whole: (add, x, wide, tall, _i, isRed) => range(levelOf(tall)).forEach(k => add(isRed ? ink.red : mix(ink.lamps[0]!, ink.lamps[1]!, k / 7), cell(x, wide, k))),
+    // A little larger than the lamps below, whose color would show around it.
+    failed: (add, x, wide, _tall, red) =>
+      range(red / each + 1).forEach(k => {
+        const top = Math.min(red, (k + 1) * each - 2)
+        if (top > k * each) add(ink.red, block(x - wide / 2 - 0.4, PULSE - top - 0.4, wide + 0.8, top - k * each + 0.4))
+      }),
   })
 }

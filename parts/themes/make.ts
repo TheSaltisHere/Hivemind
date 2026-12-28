@@ -6,11 +6,16 @@ import type { Art } from './draw'
 import { mix } from './draw'
 import type { Ink, Mode, Theme } from './theme'
 
-export type Look = {
+/** A look for the dashboard alone, which leaves the chat as it is. */
+export type PlainLook = {
   name: ThemeName
   label: string
   /** What the dashboard and the chat's own rows are written in. */
   inks: Record<Mode, Ink & { fill: ThemeColor }>
+  art: (mode: Mode) => Art
+}
+
+export type Look = PlainLook & {
   /** The chat's bubble, and the headings' letters. */
   style: Pick<ThemeStyle, 'UserMessage' | 'Heading'>
   radius: number
@@ -18,11 +23,11 @@ export type Look = {
   done: string[]
   /** What begins a tool's row. */
   icon: (hue: string, isMoving: boolean) => string
-  art: (mode: Mode) => Art
 }
 
-export function makeTheme(look: Look, mode: Mode): Theme {
+export function makeTheme(look: PlainLook | Look, mode: Mode): Theme {
   const ink = look.inks[mode]
+  if (!('style' in look)) return { ink, art: look.art(mode) }
 
   return {
     style: { ...look.style, Heading: { color: ink.amber as ThemeColor, ...look.style.Heading }, ToolUse: { backgroundColor: ink.fill, borderColor: mix(ink.line, ink.fill, 0.5), borderWidth: 1, radius: look.radius, paddingX: 10, paddingY: 4 } },

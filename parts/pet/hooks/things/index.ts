@@ -19,6 +19,7 @@ import { woodblockThings } from './woodblock'
 
 /** What the pet brings when it has rested for a while. */
 export const THINGS: Record<ThemeName, Things> = {
+  classic: retroThings,
   blueprint: blueprintThings,
   campfire: campfireThings,
   comic: comicThings,

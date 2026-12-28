@@ -18,6 +18,7 @@ import { woodblock } from './woodblock'
 import type { Outfit } from './outfit'
 
 export const OUTFITS: Record<ThemeName, Outfit> = {
+  classic: retro,
   retro,
   dragon,
   ninja,
