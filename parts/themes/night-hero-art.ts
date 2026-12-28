@@ -5,12 +5,12 @@ import { GROUND } from './theme'
 import type { Mode } from './theme'
 
 const DARK = {
-  main: '#ffc24a', gold: '#ffe08a', red: '#ff5f63', blue: '#6fd0ff', green: '#7fdca4', purple: '#a98cf5', tower: '#6f7ecb', lamp: '#ffe08a',
-  strap: '#262c4c', rim: '#4a5284', sky: '#1f2547', still: '#8c92b0', eye: '#0d0f1a', pointer: '#f1f3ff', fill: '#11131f' as `#${string}`, ground: GROUND.dark as string,
+  main: '#ffc24a', gold: '#ffe08a', red: '#ff5f63', blue: '#6fd0ff', green: '#7fdca4', steel: '#9aa3b8', tower: '#6a7182', lamp: '#ffe08a',
+  strap: '#22252d', rim: '#4b505e', sky: '#1b1d24', still: '#8d93a2', eye: '#0b0c10', pointer: '#f3f4f7', fill: '#101116' as `#${string}`, ground: GROUND.dark as string,
 }
 const LIGHT: typeof DARK = {
-  main: '#e0941a', gold: '#f2bc3a', red: '#d23a40', blue: '#2f86c9', green: '#2f9a5e', purple: '#7a58d0', tower: '#5b69b5', lamp: '#ffe9a8',
-  strap: '#dde1f1', rim: '#a5adcf', sky: '#d3d8ee', still: '#8a90a8', eye: '#1b1f36', pointer: '#2a3050', fill: '#f7f8fd', ground: GROUND.light,
+  main: '#e0941a', gold: '#f2bc3a', red: '#d23a40', blue: '#2f86c9', green: '#2f9a5e', steel: '#6c7488', tower: '#3f4451', lamp: '#ffe9a8',
+  strap: '#dfe1e7', rim: '#a9aeba', sky: '#d6d9e1', still: '#8a8f9c', eye: '#17181d', pointer: '#23252d', fill: '#f8f8fa', ground: GROUND.light,
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 
@@ -94,7 +94,7 @@ export const nightHeroArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      `<defs>${blend('l', [mix(ink.purple, ink.sky, 0.55), ink.purple])}</defs>` + rect(0.5, 3.5, width - 1, 13, ink.sky, ` rx="6.5" stroke="${ink.rim}" stroke-width="1"`) + rect(0.5, 3.5, x, 13, 'url(#l)', ' rx="6.5"') +
+      `<defs>${blend('l', [mix(ink.steel, ink.sky, 0.55), ink.steel])}</defs>` + rect(0.5, 3.5, width - 1, 13, ink.sky, ` rx="6.5" stroke="${ink.rim}" stroke-width="1"`) + rect(0.5, 3.5, x, 13, 'url(#l)', ' rx="6.5"') +
         stroke(stars, ink.gold, 1.4, ' opacity=".8"') + circle(x, MID, 8.4, ink.gold) + [[-2.6, -2.4, 1.8], [2.6, 1.6, 2.2], [-1.6, 3.8, 1.2]].map(([dx, dy, r]) => circle(x + dx!, MID + dy!, r!, dark(ink.gold, 0.16))).join(''),
     )
   },
@@ -108,7 +108,7 @@ export const nightHeroArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      breathe(isMoving) + stroke(`M2 5${`q${n(each / 2)} 17 ${n(each)} 0`.repeat(count)}`, ink.purple, 1.8) + stroke(range(count + 1).map(i => `M${n(2 + i * each)} 5V18.500`).join(''), mix(ink.purple, ink.fill, 0.45), 2.6) +
+      breathe(isMoving) + stroke(`M2 5${`q${n(each / 2)} 17 ${n(each)} 0`.repeat(count)}`, ink.steel, 1.8) + stroke(range(count + 1).map(i => `M${n(2 + i * each)} 5V18.500`).join(''), mix(ink.steel, ink.fill, 0.45), 2.6) +
         dots(thinking.map(x => [x + 9, MID]), ink.gold, 3.4) + again('q', circle(0, 0, 8.4, ink.gold) + path(moon(5.2), ink.eye), asked.map(x => [x + 9, MID])),
     )
   },
