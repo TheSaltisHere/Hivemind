@@ -1633,13 +1633,17 @@ export const register: Register = (on, options) => {
     // ---- other loops (workflow agents, forks): ids that match no card
     const loopsPanel = (w: number) => {
       const active = lp.filter(l => isLoopActive(l, now)).length
-      const dots = lp.slice(-Math.max(4, marksIn(w - 38 - (art ? 4 : 0), isTerminal)))
       const isNarrow = w < 40
+      const title = isNarrow ? 'LOOPS' : 'OTHER LOOPS'
+      const said = isNarrow ? `${lp.length} · ${active} active` : `${lp.length} seen · ${active} active`
+      // The dots get what the words leave, and none where that is nothing.
+      const free = Math.max(0, w - (art ? 4 : 0) - title.length - said.length - 3)
+      const dots = lp.slice(Math.max(0, lp.length - (art ? Math.floor((free * CELL) / MARK) : marksIn(free, isTerminal))))
       const row = (
         <Box width={art ? w - 4 : w} columnGap={1}>
-          <Text color={C.agent} bold>{isNarrow ? 'LOOPS' : 'OTHER LOOPS'}</Text>
-          <Text color={C.dim}>{isNarrow ? `${lp.length} · ${active} active` : `${lp.length} seen · ${active} active`}</Text>
-          {art
+          <Text color={C.agent} bold>{title}</Text>
+          <Text color={C.dim} wrap="truncate">{said}</Text>
+          {dots.length === 0 ? null : art
             ? pictured(
                 art.marks(dots.map(l => (isLoopActive(l, now) ? { hue: C.agent, kind: 'lit' } : l.isDone ? { hue: C.dim, kind: 'full' } : { hue: C.faint, kind: 'hollow' }))),
                 `${active} of the last ${dots.length} active`,
@@ -1807,7 +1811,7 @@ export const register: Register = (on, options) => {
       const live = [...cards.filter(c => c.status === 'running'), ...cards.filter(c => c.status !== 'running').reverse()].slice(0, 3)
       const counts = `${s.rule} allowed · ${s.cleared} ${decider}${s.ask > 0 ? ` · ${s.ask} pending` : ''} · ${s.deny} denied`
       const free = W - 'gate'.length - 2 - counts.length
-      const strip = g.recent.slice(-Math.max(4, art ? checksIn(free) : marksIn(free, isTerminal)))
+      const strip = g.recent.slice(-(art ? Math.max(1, checksIn(free)) : Math.max(4, marksIn(free, isTerminal))))
       return (
         <Box flexDirection="column" width={W}>
           {waitingRow(W, false)}
@@ -1845,7 +1849,10 @@ export const register: Register = (on, options) => {
           ) : null}
           {live.map(c => (
             <Box columnGap={1}>
-              <Text color={statusColor(c)}>{glyph(c)}</Text>
+              {/* As wide for every mark, so that the names line up. */}
+              <Box width={isTerminal ? 1 : 2} flexShrink={0}>
+                <Text color={statusColor(c)}>{glyph(c)}</Text>
+              </Box>
               <Box width={Math.max(6, W - 30)} flexShrink={0}>
                 <Text wrap="truncate">{cardTitle(c)}</Text>
               </Box>

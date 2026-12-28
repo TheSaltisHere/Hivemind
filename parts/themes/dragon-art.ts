@@ -108,7 +108,7 @@ export const dragonArt = (ink: typeof DARK): Art => ({
         rect(start, MID - 1.5, width - start, 3, ink.empty, ' rx="1.5"') +
         stroke(`M${start + 9} ${MID}H${width - 6}`, ink.studs, 3.6, ' stroke-dasharray="0 18"') +
         `<g class="f">${fire}${sparks}</g>` +
-        at(0, MID, 0.92, path('M-2 7Q-3 -3 2 -6L-1 -10L6 -7.400Q10 -7 13 -4.400L19 -3.400Q21 -1.6 19 -.600L12 .200L19 2.400Q18 4.6 15 4.400L9 4Q6 7 5 8Z', head) + circle(8, -3, 1.4, EYE)) +
+        at(2.4, MID, 0.92, path('M-2 7Q-3 -3 2 -6L-1 -10L6 -7.400Q10 -7 13 -4.400L19 -3.400Q21 -1.6 19 -.600L12 .200L19 2.400Q18 4.6 15 4.400L9 4Q6 7 5 8Z', head) + circle(8, -3, 1.4, EYE)) +
         (pace === undefined ? '' : poly([[xOf(pace) - 3.5, 0], [xOf(pace) + 3.5, 0], [xOf(pace), 4]], ink.pointer)),
     )
   },
@@ -116,16 +116,16 @@ export const dragonArt = (ink: typeof DARK): Art => ({
   helper: (width, from, to, state) => {
     const hue = state === 'failed' ? ink.red : state === 'done' ? ink.green : ink.blue
     const isShort = width < 72
-    const first = isShort ? 20 : 4
-    const last = isShort ? width - 20 : width - 40
+    const first = 21
+    const last = isShort ? width - 21 : width - 40
     const xOf = (share: number) => first + held(share) * Math.max(0, last - first)
     const isFlying = state === 'running'
     const stop = xOf(to)
     const way = Math.max(0, stop - (isFlying ? 22 : 4) - xOf(from))
     const trail = isShort || way < 2 ? '' : stroke(`M${Math.round(xOf(from))} 13h${Math.round(way)}`, hue, 2, ` stroke-dasharray="0 6" opacity="${isFlying ? 0.45 : 0.8}"`)
     const flying =
-      '<style>.fly{animation:fly 2s ease-in-out infinite}.wing{animation:wing 1s ease-in-out infinite}@keyframes fly{50%{transform:translateY(-1.5px)}}@keyframes wing{50%{transform:scaleY(.7)}}</style>' +
-      `<g class="fly">${at(stop, 12, 0.62, drake(hue))}</g>`
+      '<style>.fly{animation:fly 2s ease-in-out infinite}.wing{animation:wing 1s ease-in-out infinite}@keyframes fly{50%{transform:translateY(-.5px)}}@keyframes wing{50%{transform:scaleY(.7)}}</style>' +
+      `<g class="fly">${at(stop, 13.6, 0.6, drake(hue))}</g>`
     const gold = state === 'done' && !isShort ? at(width - 29, 15, 0.66, coin(0, 0) + coin(10.6, 0) + coin(5.3, -8.3)) : ''
 
     return svg(
@@ -222,7 +222,7 @@ export const dragonArt = (ink: typeof DARK): Art => ({
   speed: (width, ttftMs) => {
     const count = Math.round(held(500 / Math.max(1, ttftMs)) * (width / 5))
 
-    return svg(width, ROW, range(count).map(i => circle(4 + (i / count) * (width - 8), MID + Math.sin(i * 1.7) * (2 + (i / count) * 3), 0.9 + (i / count) * 1.4, i % 3 ? ink.orange : ink.gold, ` opacity="${(0.35 + (i / count) * 0.65).toFixed(2)}"`)).join(''))
+    return svg(width, ROW, range(count).map(i => circle(4 + (i / count) * (width - 8), MID + Math.sin(i * 1.7) * (2 + (i / count) * 3), 1.4 + (i / count) * 0.9, i % 3 ? ink.orange : ink.gold, ` opacity="${(0.5 + (i / count) * 0.5).toFixed(2)}"`)).join(''))
   },
 
   marks: list => {
