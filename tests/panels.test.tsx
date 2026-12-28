@@ -600,6 +600,16 @@ const BUSY = {
 // The words alone: a theme draws the marks and the bars.
 const wordsOf = (tree: unknown) => textOf(tree as Drawn).replace(/[\s▰▱▮▯■●○◐◆◇━─·✗✓]/g, '')
 
+test('the picture behind a panel keeps its height, however low the panel is', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, BUSY)
+  state.set('theme', 'blueprint')
+  state.set('windowMode', 'dark')
+  const holding = nodesIn(await $.ui.render(PANE(46, 'desktop'))).filter(n => [n.children].flat(9).some(c => (c as { props?: { height?: number } } | undefined)?.props?.height === 1200))
+  expect(holding.length > 5).toBe(true)
+  // Without this the app presses it flat, and its pattern with it.
+  expect(holding.every(n => n.props?.flexShrink === 0)).toBe(true)
+})
+
 for (const [theme, columns] of THEME_NAMES.flatMap(name => [24, 34, 46, 66, 120].map(size => [name, size] as const)))
   test(`${theme} says what Retro says at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
     const { state } = await started($, on, BUSY)

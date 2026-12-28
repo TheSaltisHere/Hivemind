@@ -5,6 +5,7 @@ import type { Bar } from '../flightdeck/hooks/stats'
 /** A column and a row of the dashboard. */
 export const CELL = 8
 export const ROW = 20
+export const MID = ROW / 2
 
 export type Mark = { hue: string; kind: 'full' | 'hollow' | 'lit' }
 export type Checked = { hue: string; isDim: boolean; isDenied: boolean }
@@ -65,8 +66,19 @@ export const stroke = (d: string, color: string, width: number, more = ''): stri
 export const circle = (x: number, y: number, r: number, fill: string, more = ''): string => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${fill}"${more}/>`
 export const rect = (x: number, y: number, w: number, h: number, fill: string, more = ''): string =>
   `<rect x="${n(x)}" y="${n(y)}" width="${n(Math.max(0, w))}" height="${n(Math.max(0, h))}" fill="${fill}"${more}/>`
-export const poly = (points: readonly (readonly [number, number])[], fill: string): string => path(`M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z`, fill)
+export type Points = readonly (readonly [number, number])[]
+/** A shape as part of a path. Each point is told from the one before it, which is shorter. */
+export const shape = (points: Points): string => {
+  const at = points.map(([x, y]) => [Math.round(x * 10), Math.round(y * 10)] as const)
+  const step = (i: number, side: 0 | 1) => String((at[i]![side] - at[i - 1]![side]) / 10)
+
+  return at.length ? `M${n(points[0]![0])} ${n(points[0]![1])}l${range(at.length - 1).map(i => `${step(i + 1, 0)} ${step(i + 1, 1)}`).join(' ')}Z` : ''
+}
+export const poly = (points: Points, fill: string): string => path(shape(points), fill)
 export const at = (x: number, y: number, scale: number, body: string, more = ''): string => `<g transform="translate(${n(x)} ${n(y)}) scale(${scale})"${more}>${body}</g>`
+/** One drawing around 0, 0, shown again in every place: far shorter than drawing it each time. */
+export const again = (id: string, one: string, places: Points): string =>
+  places.length ? `<defs><g id="${id}">${one}</g></defs>${places.map(([x, y]) => `<use href="#${id}" x="${n(x)}" y="${n(y)}"/>`).join('')}` : ''
 /** Colors from left to right, or from top to bottom. */
 export const blend = (id: string, colors: readonly string[], isDown = false): string =>
   `<linearGradient id="${id}"${isDown ? ' x2="0" y2="1"' : ''}>${colors.map((color, i) => `<stop offset="${n(i / (colors.length - 1))}" stop-color="${color}"/>`).join('')}</linearGradient>`
@@ -82,6 +94,50 @@ export const range = (count: number): number[] => Array.from({ length: Math.max(
 
 /** A rectangle as part of a path. */
 export const block = (x: number, y: number, w: number, h: number): string => `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}Z`
+
+/** A rectangle with round corners as part of a path. */
+export const round = (x: number, y: number, w: number, h: number, r: number): string => {
+  const turn = (dx: number, dy: number) => `a${n(r)} ${n(r)} 0 0 1 ${n(dx)} ${n(dy)}`
+
+  return `M${n(x + r)} ${n(y)}h${n(w - r * 2)}${turn(r, r)}v${n(h - r * 2)}${turn(-r, r)}h${n(r * 2 - w)}${turn(-r, -r)}v${n(r * 2 - h)}${turn(r, -r)}Z`
+}
+
+/** What of a shape lies below a line across. */
+export const below = (points: Points, y: number): Points =>
+  points.flatMap((a, i) => {
+    const b = points[(i + 1) % points.length]!
+    const crossing = (a[1] - y) * (b[1] - y) < 0 ? [[a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]), y] as const] : []
+
+    return a[1] >= y ? [a, ...crossing] : crossing
+  })
+
+/** Signs around 0, 0, to be drawn as a line. */
+export const TICK = 'M-3.5 0.3L-1 2.9L3.700 -2.7'
+export const CROSS = 'M-2.8 -2.8L2.800 2.8M2.800 -2.8L-2.8 2.8'
+export const DASH = 'M-2.8 0H2.800'
+
+/** While something runs, what has the class `b` comes and goes. */
+export const breathe = (isMoving: boolean, low = 0.5): string => (isMoving ? `<style>.b{animation:b 2s ease-in-out infinite}@keyframes b{50%{opacity:${low}}}</style>` : '')
+
+/** Dots that come and go so: where the architect was thinking. */
+export const dots = (places: Points, color: string, wide: number): string =>
+  places.length ? `<g class="b">${stroke(places.map(([x, y]) => `M${n(x)} ${n(y)}h0`).join(''), color, wide)}</g>` : ''
+
+/** `x`, moved so far that a mark reaching `half` to each side is whole. */
+export const inside = (x: number, width: number, half: number): number => Math.max(half, Math.min(width - half, x))
+
+/** A panel's ground with `body` on it, cut off at its round corners. */
+export const sheet = (width: number, ground: string, body: string, r = 12): string =>
+  svg(width, FILL_HEIGHT, `<defs><clipPath id="c">${rect(0, 0, width, FILL_HEIGHT, '#fff', ` rx="${r}"`)}</clipPath></defs><g clip-path="url(#c)">${rect(0, 0, width, FILL_HEIGHT, ground)}${body}</g>`)
+/** A panel's color, coming down from its upper edge, or as a light from its upper left corner. Words stand on it, so it stays faint. */
+export const wash = (width: number, height: number, hue: string, strength: number, isLight = false): string => {
+  const [name, where] = isLight ? ['radialGradient', 'cx="0" cy="0" r="1"'] : ['linearGradient', 'x2="0" y2="1"']
+
+  return `<${name} id="t" ${where}><stop stop-color="${hue}"/><stop offset="1" stop-color="${hue}" stop-opacity="0"/></${name}>${rect(0, 0, width, height, 'url(#t)', ` opacity="${strength}"`)}`
+}
+/** One small drawing, `w` by `h`, all over a panel. */
+export const weave = (width: number, w: number, h: number, one: string, strength: number): string =>
+  `<pattern id="k" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${one}</pattern>${rect(0, 0, width, FILL_HEIGHT, 'url(#k)', ` opacity="${strength}"`)}`
 
 /** A star around 0, 0 as a path: its points `r` away, and `inner` of that between them. */
 export const star = (r: number, inner = 0.34, points = 4): string =>
@@ -113,6 +169,26 @@ export function lane(width: number, from: number, to: number) {
   return { isShort, start: xOf(from), stop: xOf(to), end: width - 13 }
 }
 
+/**
+ * A helper in its lane: its `way`, its `goal`, and `one`, the helper itself, around 0, 0. It moves while it runs, and wears a sign
+ * where it failed or was stopped. One that is done has reached its goal. A short lane has room for one of the two.
+ */
+export function helperOf(
+  width: number,
+  from: number,
+  to: number,
+  state: AgentCard['status'],
+  o: { hue: string; paper: string; way: (start: number, stop: number, end: number) => string; one: string; goal: (isReached: boolean) => string },
+): string {
+  const { isShort, start, stop, end } = lane(width, from, to)
+  const isDone = state === 'done'
+  const lies = (isShort ? '' : o.way(start, isDone ? end - 10 : stop, end)) + (isShort && !isDone ? '' : at(end, MID, 1, o.goal(isDone)))
+  if (isDone) return svg(width, ROW, lies)
+  if (state === 'running') return svg(width, ROW, `<style>.a{animation:a 2s ease-in-out infinite}@keyframes a{50%{transform:translateY(-1px)}}</style>${lies}<g class="a">${at(stop, MID, 1, o.one)}</g>`)
+
+  return svg(width, ROW, lies + at(stop, MID, 1, o.one) + at(stop + 9, 5.4, 1, circle(0, 0, 4.6, o.hue, ` stroke="${o.paper}" stroke-width="1"`) + at(0, 0, 0.75, stroke(state === 'failed' ? CROSS : DASH, o.paper, 2.2))))
+}
+
 /** Where along `width` the architect was asked, and where it was thinking. */
 export function placed(line: string, width: number) {
   const cells = [...line].map((cell, i, all) => ({ cell, x: (i / Math.max(1, all.length - 1)) * width }))
@@ -130,20 +206,21 @@ export const marksOf = (list: readonly Mark[], one: (hue: string, isHollow: bool
   )
 
 /**
- * The permissions, each drawn by `one` around 0, 0 and `over` on it: one drawing per color, used again for all of it.
+ * The permissions, each drawn by `one` around 0, 0 and `over` on it: one drawing per kind, used again for all of it.
  * `x`, `y` and `size` place the first; `under` lies below them all.
  */
 export function checksOf(
   list: readonly Checked[],
   o: { x: number; y: number; size: number; one: (hue: string) => string; over: (check: Checked) => string; under?: string },
 ): string {
-  const hues = [...new Set(list.map(check => check.hue))]
+  const kindOf = (check: Checked) => `${check.hue}${check.isDenied}`
+  const kinds = [...new Map(list.map(check => [kindOf(check), check]))]
 
   return svg(
     Math.max(1, list.length) * CHECK,
     ROW,
-    `<defs>${hues.map((hue, i) => `<g id="c${i}">${o.one(hue)}</g>`).join('')}</defs>${o.under ?? ''}` +
-      list.map((check, i) => at(o.x + i * CHECK, o.y, o.size, `<use href="#c${hues.indexOf(check.hue)}"/>${o.over(check)}`, check.isDim ? ' opacity=".5"' : '')).join(''),
+    `<defs>${kinds.map(([, check], i) => `<g id="c${i}">${o.one(check.hue)}${o.over(check)}</g>`).join('')}</defs>${o.under ?? ''}` +
+      at(o.x, o.y, o.size, list.map((check, i) => `<use href="#c${kinds.findIndex(([kind]) => kind === kindOf(check))}" x="${n((i * CHECK) / o.size)}"${check.isDim ? ' opacity=".5"' : ''}/>`).join('')),
   )
 }
 
@@ -188,4 +265,30 @@ export function pulseOf(
   })
 
   return svg(width, PULSE, stroke(empty, o.empty, 2) + layers.flatMap(map => [...map]).map(([color, d]) => path(d, color)).join(''))
+}
+
+/**
+ * The pulse as things on top of each other, one for each level or as many as `count` says. What failed is red from the lowest one up.
+ * A `piece` is given its middle, its width, its top and its height; each reaches `over` of its height into the next.
+ */
+export function stackOf(
+  width: number,
+  list: readonly Bar[],
+  o: { most: number; empty: string; red: string; piece: (x: number, wide: number, top: number, tall: number) => Points; hue: (k: number, i: number) => string; count?: (level: number) => number; over?: number },
+): string {
+  const { over = 0, count = level => level } = o
+  const pieces = (x: number, wide: number, tall: number, more = 0) => {
+    const all = count(Math.round((tall - 6) / 8.6))
+    const each = tall / (all + over)
+
+    return range(all).map(k => o.piece(x, wide + more * 2, PULSE - (k + 1 + over) * each - more, each * (1 + over) + more))
+  }
+
+  return pulseOf(width, list, {
+    most: o.most,
+    empty: o.empty,
+    whole: (add, x, wide, tall, i, isRed) => pieces(x, wide, tall).forEach((piece, k) => add(isRed ? o.red : o.hue(k, i), shape(piece))),
+    // A little larger than what is below, whose color would show around it.
+    failed: (add, x, wide, tall, red) => add(o.red, pieces(x, wide, tall, 0.4).map(piece => shape(below(piece, PULSE - red))).join('')),
+  })
 }

@@ -1,5 +1,5 @@
 // Ninja's dashboard: a sword drawn from its sheath for what is used up, throwing stars for helpers, bamboo for the pulse, a scroll for the level.
-import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, block, chance, checksOf, circle, corners, dark, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, pointer, poly, pulseOf, range, rect, star, stroke, svg } from './draw'
+import { EDGE, MID, OUT, PULSE, ROW, again, at, blend, block, breathe, chance, checksOf, circle, corners, dark, dots, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, pointer, poly, pulseOf, range, rect, sheet, star, stroke, svg, wash } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
 import type { Mode } from './theme'
@@ -15,8 +15,6 @@ const LIGHT: typeof DARK = {
   still: '#8f8875', face: '#fbe6cd', eye: '#26221b', pointer: '#3b352a', fill: '#fbf6ea', ground: GROUND.light,
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
-
-const MID = ROW / 2
 
 // A stroke of ink from left to right: it swells at its start and runs dry at its end.
 function brush(x0: number, x1: number, y: number, thick: number, hue: string, seed: number): string {
@@ -35,13 +33,7 @@ const shuriken = (r: number, hue: string, hole: string): string => path(star(r),
 const target = (r: number, hue: string, paper: string): string => circle(0, 0, r, paper) + circle(0, 0, r * 0.72, hue) + circle(0, 0, r * 0.46, paper) + circle(0, 0, r * 0.2, hue)
 
 export const ninjaArt = (ink: typeof DARK): Art => ({
-  fill: (width, hue) =>
-    svg(
-      width,
-      FILL_HEIGHT,
-      `<defs><linearGradient id="t" x2="0" y2="1"><stop stop-color="${hue}" stop-opacity=".15"/><stop offset="1" stop-color="${hue}" stop-opacity="0"/></linearGradient></defs>` +
-        rect(0, 0, width, FILL_HEIGHT, ink.fill, ' rx="12"') + rect(0, 0, width, 40, 'url(#t)', ' rx="12"'),
-    ),
+  fill: (width, hue) => sheet(width, ink.fill, wash(width, 40, hue, 0.15)),
 
   edge: (width, hue, isTop) =>
     svg(width + OUT * 2, EDGE, corners(width, ink.ground, isTop) + (isTop ? brush(OUT + 5, width + OUT - 3, OUT + 0.5, 4.4, hue, 3) : brush(OUT + 6, width + OUT - 8, EDGE - OUT, 3, mix(hue, ink.fill, 0.3), 9))),
@@ -59,9 +51,9 @@ export const ninjaArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      `${isMoving ? '<style>.g{animation:g 2s ease-in-out infinite}@keyframes g{50%{opacity:.75}}</style>' : ''}<defs>${blend('b', ink.blade, true)}</defs>` +
+      `${breathe(isMoving, 0.75)}<defs>${blend('b', ink.blade, true)}</defs>` +
         rect(start - 1, MID - 4.6, width - start + 1, 9.2, ink.sheath, ` rx="4.6" stroke="${ink.edging}" stroke-width=".8"`) +
-        `<g class="g">${blade}</g>` +
+        `<g class="b">${blade}</g>` +
         rect(0, MID - 4.6, grip, 9.2, dark(hue, 0.55), ' rx="3"') +
         path(wraps.map(i => { const x = 0.6 + i * 5.5; return `M${n(x)} ${MID}l2.6 -3.6l2.6 3.6l-2.6 3.6Z` }).join(''), hue) +
         rect(grip - 0.4, MID - 7, 3.8, 14, ink.gold, ' rx="1.5"') +
@@ -91,7 +83,7 @@ export const ninjaArt = (ink: typeof DARK): Art => ({
       y: MID,
       size: 0.95,
       one: hue => path('M5 -1L10 -5L9 1Z', dark(hue, 0.25)) + circle(0, 0, 8, hue) + rect(-6, -3.2, 12, 5.4, ink.face, ' rx="2.7"'),
-      over: check => (check.isDenied ? stroke('M-4.400 -2l3 3m0 -3l-3 3M1.400 -2l3 3m0 -3l-3 3', ink.eye, 1.3) : path('M-3.600 -2.200h1.800v3.200h-1.800ZM1.800 -2.200h1.800v3.200h-1.800Z', ink.eye)),
+      over: check => (check.isDenied ? stroke('M-4.4 -2l3 3m0 -3l-3 3M1.400 -2l3 3m0 -3l-3 3', ink.eye, 1.3) : path('M-3.6 -2.2h1.800v3.200h-1.800ZM1.800 -2.2h1.800v3.200h-1.800Z', ink.eye)),
     }),
 
   pulse: (width, list) =>
@@ -116,7 +108,7 @@ export const ninjaArt = (ink: typeof DARK): Art => ({
   level: (width, share) => {
     const x = 9 + held(share) * (width - 18)
     const roller = (middle: number) => rect(middle - 1.6, 0, 3.2, ROW, ink.gold, ' rx="1.4"') + rect(middle - 4, 2, 8, 16, 'url(#r)', ' rx="3"')
-    const letters = range((x - 20) / 14).map(i => `M${17 + i * 14} 7h7m-3.5 0v6m-3.500 ${i % 2 ? 0 : -1}h${5 + (i % 3)}`).join('')
+    const letters = range((x - 20) / 14).map(i => `M${17 + i * 14} 7h7m-3.5 0v6m-3.5 ${i % 2 ? 0 : -1}h${5 + (i % 3)}`).join('')
 
     return svg(
       width,
@@ -140,10 +132,10 @@ export const ninjaArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      `${isMoving ? '<style>.w{animation:w 2s ease-in-out infinite}@keyframes w{50%{opacity:.5}}</style>' : ''}${roofs}` +
-        stroke(`M1 18.500H${n(width - 1)}`, mix(ink.purple, ink.fill, 0.35), 1.2) + `<g class="w">${stroke(thinking.map(x => `M${n(x + 5.5)} 18.500h0`).join(''), ink.gold, 2.6)}</g>` +
+      `${breathe(isMoving)}${roofs}` +
+        stroke(`M1 18.500H${n(width - 1)}`, mix(ink.purple, ink.fill, 0.35), 1.2) + dots(thinking.map(x => [x + 5.5, 18.5]), ink.gold, 2.6) +
         // A paper lantern hangs where it was asked.
-        asked.map(x => at(x + 5.5, 6, 1, circle(0, 0, 4.6, ink.gold) + rect(-2.4, -5.4, 4.8, 1.6, ink.eye) + rect(-2.4, 3.8, 4.8, 1.6, ink.eye))).join(''),
+        again('q', circle(0, 0, 4.6, ink.gold) + rect(-2.4, -5.4, 4.8, 1.6, ink.eye) + rect(-2.4, 3.8, 4.8, 1.6, ink.eye), asked.map(x => [x + 5.5, 6])),
     )
   },
 

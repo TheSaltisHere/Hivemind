@@ -968,7 +968,10 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" width={w} flexShrink={0} marginTop={top}>
           {/* A column, as the app centers a picture in a row. */}
           <Box position="absolute" flexDirection="column" top={0} left={0} right={0} bottom={0} overflow="hidden">
-            <els.Svg source={art.fill(w * CELL, hue)} alt="" height={FILL_HEIGHT} />
+            {/* On its own the picture would be pressed flat, down to the height of the panel. */}
+            <Box flexDirection="column" flexShrink={0}>
+              <els.Svg source={art.fill(w * CELL, hue)} alt="" height={FILL_HEIGHT} />
+            </Box>
           </Box>
           {/* The edges are in here with the panel: only a box that holds a floating one is painted over the one behind it.
               A row, so that a card is as tall as the tallest beside it. */}

@@ -1,5 +1,5 @@
 // Tape deck's dashboard: sliders for what is used up, tape between two reels for helpers, piano keys for permissions, a level meter for the pulse.
-import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, block, checksOf, circle, corners, dark, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, stroke, svg } from './draw'
+import { EDGE, FILL_HEIGHT, MID, OUT, PULSE, ROW, again, at, blend, block, breathe, checksOf, circle, corners, dark, dots, effortOf, held, hueOf, inside, lane, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, sheet, stroke, svg } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
 import type { Mode } from './theme'
@@ -16,25 +16,17 @@ const LIGHT: typeof DARK = {
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 
-const MID = ROW / 2
-
 // A reel around 0, 0, wound to `r`.
 const reel = (r: number, hue: string, ink: typeof DARK): string =>
-  circle(0, 0, r, mix(ink.fill, hue, 0.4), ` stroke="${hue}" stroke-width="1.3"`) + path(range(3).map(i => { const a = (i * 2 * Math.PI) / 3; return `M${n(Math.cos(a) * r * 0.55 - 1.2)} ${n(Math.sin(a) * r * 0.55)}a1.200 1.200 0 1 0 2.400 0a1.200 1.200 0 1 0 -2.400 0Z` }).join(''), ink.hole)
+  circle(0, 0, r, mix(ink.fill, hue, 0.4), ` stroke="${hue}" stroke-width="1.3"`) + path(range(3).map(i => { const a = (i * 2 * Math.PI) / 3; return `M${n(Math.cos(a) * r * 0.55 - 1.2)} ${n(Math.sin(a) * r * 0.55)}a1.200 1.2 0 1 0 2.4 0a1.200 1.2 0 1 0 -2.4 0Z` }).join(''), ink.hole)
 
 export const tapeDeckArt = (ink: typeof DARK): Art => ({
-  fill: (width, hue) =>
-    svg(
-      width,
-      FILL_HEIGHT,
-      `<defs><linearGradient id="w" x2="0" y2=".15"><stop stop-color="${ink.wood[0]}"/><stop offset="1" stop-color="${ink.wood[1]}"/></linearGradient><clipPath id="c">${rect(0, 0, width, FILL_HEIGHT, '#fff', ' rx="12"')}</clipPath></defs>` +
-        `<g clip-path="url(#c)">${rect(0, 0, width, FILL_HEIGHT, 'url(#w)')}${rect(0, 0, 4.5, FILL_HEIGHT, hue)}</g>`,
-    ),
+  fill: (width, hue) => sheet(width, ink.wood[1]!, `<defs>${blend('w', ink.wood, true)}</defs>${rect(0, 0, width, 180, 'url(#w)')}${rect(0, 0, 4.5, FILL_HEIGHT, hue)}`),
 
   edge: (width, _hue, isTop) => {
     const [x, y] = [width + OUT - 9, isTop ? OUT + 9 : EDGE - OUT - 9]
 
-    return svg(width + OUT * 2, EDGE, corners(width, ink.ground, isTop) + circle(x, y, 2.2, ink.screw) + stroke(`M${n(x - 1.3)} ${n(y - 0.9)}l2.600 1.800`, ink.fill, 0.8))
+    return svg(width + OUT * 2, EDGE, corners(width, ink.ground, isTop) + circle(x, y, 2.2, ink.screw) + stroke(`M${n(x - 1.3)} ${n(y - 0.9)}l2.600 1.8`, ink.fill, 0.8))
   },
 
   bar: (width, share, { isHot, isMoving, pace }) => {
@@ -46,11 +38,11 @@ export const tapeDeckArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      `${isMoving ? '<style>.l{animation:l 2s ease-in-out infinite}@keyframes l{50%{opacity:.7}}</style>' : ''}<defs>${blend('s', [mix(hue, dark(hue, 0.5), 0.6), hue])}${blend('k', ink.knob)}</defs>` +
-        rect(0, MID - 2.5, width, 5, ink.groove, ' rx="2.5"') + (x > 7 ? `<g class="l">${rect(0, MID - 2.5, x, 5, 'url(#s)', ' rx="2.5"')}</g>` : '') +
+      `${breathe(isMoving, 0.7)}<defs>${blend('s', [mix(hue, dark(hue, 0.5), 0.6), hue])}${blend('k', ink.knob)}</defs>` +
+        rect(0, MID - 2.5, width, 5, ink.groove, ' rx="2.5"') + (x > 7 ? `<g class="b">${rect(0, MID - 2.5, x, 5, 'url(#s)', ' rx="2.5"')}</g>` : '') +
         stroke(range(ticks + 1).map(i => `M${n(6 + (i * (width - 12)) / ticks)} 16v${i % 2 ? 1.6 : 3}`).join(''), ink.tick, 1) +
         rect(x - 5.5, 3, 11, 13.6, 'url(#k)', ' rx="2.4"') + stroke(`M${n(x)} 5V14.500`, hue, 1.8) +
-        (pace === undefined ? '' : pointer(Math.max(3.5, Math.min(width - 3.5, xOf(pace))), ink.pointer)),
+        (pace === undefined ? '' : pointer(inside(xOf(pace), width, 3.5), ink.pointer)),
     )
   },
 
@@ -76,7 +68,7 @@ export const tapeDeckArt = (ink: typeof DARK): Art => ({
         stroke(sound(bars.filter(x => x > stop)), ink.empty, 2.2) + stroke(sound(bars.filter(x => x <= stop)), hue, 2.2) +
         turn(left, 9 - share * 3) + turn(right, 6 + share * 3) +
         // The tape of one that failed is torn, and one that was stopped is paused.
-        (isShort ? '' : state === 'failed' ? at(stop, MID, 1, stroke('M-3 -6L1 -1L-2 1L3 6', ink.fill, 5) + stroke('M-3 -6L1 -1L-2 1L3 6', hue, 1.8)) : state === 'stopped' ? at(stop, MID, 1, rect(-5, -6, 10, 12, ink.fill) + path('M-3.200 -5h2.200v10h-2.200ZM1 -5h2.200v10h-2.200Z', hue)) : ''),
+        (isShort ? '' : state === 'failed' ? at(stop, MID, 1, stroke('M-3 -6L1 -1L-2 1L3 6', ink.fill, 5) + stroke('M-3 -6L1 -1L-2 1L3 6', hue, 1.8)) : state === 'stopped' ? at(stop, MID, 1, rect(-5, -6, 10, 12, ink.fill) + path('M-3.2 -5h2.200v10h-2.200ZM1 -5h2.200v10h-2.200Z', hue)) : ''),
     )
   },
 
@@ -87,7 +79,7 @@ export const tapeDeckArt = (ink: typeof DARK): Art => ({
       size: 1,
       one: hue =>
         rect(-7.6, -8, 15.2, 17, ink.groove, ' rx="2.4"') + rect(-7.6, -9, 15.2, 16, 'url(#y)', ' rx="2.4"') + circle(0, -3, 3.8, hue) + circle(-1.2, -4.2, 1.1, lit(hue, 0.65)) + rect(-4.6, 3, 9.2, 1.8, hue, ' rx=".9"'),
-      over: check => (check.isDenied ? stroke('M-4 -6.500L4 2M4 -6.500L-4 2', dark(check.hue, 0.45), 1.8) : ''),
+      over: check => (check.isDenied ? stroke('M-4 -6.5L4 2M4 -6.5L-4 2', dark(check.hue, 0.45), 1.8) : ''),
       under: `<defs>${blend('y', ink.key, true)}</defs>`,
     }),
 
@@ -134,10 +126,10 @@ export const tapeDeckArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      (isMoving ? '<style>.h{animation:h 1.6s ease-in-out infinite}@keyframes h{50%{opacity:.4}}</style>' : '') +
+      breathe(isMoving, 0.4) +
         stroke(cable, mix(ink.purple, ink.fill, 0.15), 2) + plug(1.5, 1) + plug(width - 1.5, -1) +
-        `<g class="h">${stroke(thinking.map(x => `M${n(x + 6)} ${n(yOf(x + 6))}h0`).join(''), ink.pointer, 3)}</g>` +
-        asked.map(x => at(x + 6, yOf(x + 6), 1, circle(0, 0, 5.4, ink.gold) + circle(0, 0, 2.2, dark(ink.gold, 0.5)))).join(''),
+        dots(thinking.map(x => [x + 6, yOf(x + 6)]), ink.pointer, 3) +
+        again('q', circle(0, 0, 5.4, ink.gold) + circle(0, 0, 2.2, dark(ink.gold, 0.5)), asked.map(x => [x + 6, yOf(x + 6)])),
     )
   },
 
@@ -155,4 +147,4 @@ export const tapeDeckArt = (ink: typeof DARK): Art => ({
 
 /** A tool's row: the play key, whose light comes and goes while the tool runs. */
 export const playIcon = (hue: string, isMoving: boolean): string =>
-  svg(16, ROW, `${isMoving ? '<style>.b{animation:b 1.2s ease-in-out infinite}@keyframes b{50%{opacity:.4}}</style>' : ''}${rect(0.6, 2.6, 14.8, 14.8, 'none', ` rx="3.4" stroke="${mix(hue, '#8a7763', 0.45)}" stroke-width="1.2"`)}<g class="b">${path('M5.400 5.800L12 10L5.400 14.200Z', hue)}</g>`)
+  svg(16, ROW, `${breathe(isMoving, 0.4)}${rect(0.6, 2.6, 14.8, 14.8, 'none', ` rx="3.4" stroke="${mix(hue, '#8a7763', 0.45)}" stroke-width="1.2"`)}<g class="b">${path('M5.400 5.8L12 10L5.400 14.200Z', hue)}</g>`)

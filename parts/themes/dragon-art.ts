@@ -1,5 +1,5 @@
 // Dragon's dashboard: fire for what is used up, eggs for permissions, crystals for the pulse, gold for the level.
-import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, block, chance, checksOf, circle, dark, effortOf, held, lane, lit, marksOf, mix, n, path, placed, pointer, poly, pulseOf, range, rect, stroke, svg } from './draw'
+import { EDGE, MID, OUT, PULSE, ROW, at, blend, block, chance, checksOf, circle, dark, effortOf, held, lane, lit, marksOf, mix, n, path, placed, pointer, poly, pulseOf, range, rect, sheet, stroke, svg, wash, weave } from './draw'
 import type { Add, Art } from './draw'
 import type { Mode } from './theme'
 
@@ -15,8 +15,6 @@ const LIGHT: typeof DARK = {
   stone: '#b3a489', empty: '#e2d5bb', studs: '#cdbc98', edging: '#c2a566', claw: '#8a6212', pointer: '#4a4033', fill: '#fbf5e8', greens: ['#1f9d68', '#15897c', '#4d9c3a'],
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
-
-const MID = ROW / 2
 
 const EGG = 'M0 -9C5 -9 7.6 -1 7.6 2.6C7.6 7 4.4 9 0 9C-4.4 9 -7.6 7 -7.6 2.6C-7.6 -1 -5 -9 0 -9Z'
 const EGG_SCALES = [[-3, 3], [0, 3], [3, 3], [-1.5, 0.2], [1.5, 0.2], [0, -2.8], [-1.5, 5.8], [1.5, 5.8]].map(([x, y]) => `M${x! - 1.7} ${y! - 0.8}q1.7 2.6 3.4 0`).join('')
@@ -36,14 +34,14 @@ const coin = (x: number, y: number): string => `<use href="#c" x="${n(x)}" y="${
 const drake = (hue: string): string =>
   `<g class="wing">${path('M8 0L9 -22Q2 -21 -5 -17Q-1 -14 -1 -9Q3 -10 3 -4Z', dark(hue, 0.45))}</g>` +
   path('M-25 4L-32 1L-28 9Z', dark(hue, 0.45)) +
-  path('M-27 4Q-20 8 -12 5Q-8 -1 0 -2Q7 -2 9 -7Q10 -14 17 -15L24 -12Q25.5 -10 23 -8.600L17 -8Q16 -2 12 4Q7 10 -2 10Q-9 10 -13 9Q-21 12 -27 4Z', hue) +
-  path('M15.6 -7.400Q14 -1 10 4Q5 9 -3 9.400Q4 7 7 2Q11 -3 12.4 -8Z', lit(hue, 0.5)) +
-  `<g class="wing">${path('M2 1L-3 -20Q-13 -19 -21 -12Q-16 -11 -15 -5Q-10 -8 -7 -1.600Q-3 -4 2 1Z', dark(hue, 0.22))}${stroke('M-3 -20L-15 -5M-3 -20L-7 -1.6', dark(hue, 0.45), 1.1)}</g>` +
+  path('M-27 4Q-20 8 -12 5Q-8 -1 0 -2Q7 -2 9 -7Q10 -14 17 -15L24 -12Q25.5 -10 23 -8.6L17 -8Q16 -2 12 4Q7 10 -2 10Q-9 10 -13 9Q-21 12 -27 4Z', hue) +
+  path('M15.6 -7.4Q14 -1 10 4Q5 9 -3 9.4Q4 7 7 2Q11 -3 12.4 -8Z', lit(hue, 0.5)) +
+  `<g class="wing">${path('M2 1L-3 -20Q-13 -19 -21 -12Q-16 -11 -15 -5Q-10 -8 -7 -1.6Q-3 -4 2 1Z', dark(hue, 0.22))}${stroke('M-3 -20L-15 -5M-3 -20L-7 -1.6', dark(hue, 0.45), 1.1)}</g>` +
   path('M14.6 -14L8 -19L17.4 -15.400Z', '#ffe9b0') +
   circle(18.4, -11.8, 1.5, EYE)
 
 const tower = (x: number, hue: string, door: string): string =>
-  rect(x, 5, 13, 14, hue) + [0, 5, 10].map(i => rect(x - 1 + i, 1.5, 4, 4.5, hue)).join('') + path(`M${x + 4} 19v-4.500a2.5 2.5 0 0 1 5 0v4.500Z`, door)
+  rect(x, 5, 13, 14, hue) + [0, 5, 10].map(i => rect(x - 1 + i, 1.5, 4, 4.5, hue)).join('') + path(`M${x + 4} 19v-4.5a2.5 2.5 0 0 1 5 0v4.500Z`, door)
 
 // Fire from `x0` to `x1`: its edge is uneven, and it is thickest after a third of its way.
 function flame(x0: number, x1: number, thick: number, seed: number): string {
@@ -68,14 +66,7 @@ function crystal(add: Add, x: number, wide: number, tall: number, hue: string): 
 const CLAW = '<path d="M-3 14Q-4 -4 14 -3Q5 1 3 4Q1 8 -3 14Z"/>'
 
 export const dragonArt = (ink: typeof DARK): Art => ({
-  fill: (width, hue) =>
-    svg(
-      width,
-      FILL_HEIGHT,
-      `<defs><pattern id="s" width="18" height="16.2" patternUnits="userSpaceOnUse">${stroke('M0 0a9 9 0 0 0 18 0M-9 8.100a9 9 0 0 0 18 0a9 9 0 0 0 18 0', hue, 1, ' opacity=".09"')}</pattern>` +
-        `<linearGradient id="t" x2="0" y2="1"><stop stop-color="${hue}" stop-opacity=".17"/><stop offset="1" stop-color="${hue}" stop-opacity="0"/></linearGradient></defs>` +
-        rect(0, 0, width, FILL_HEIGHT, ink.fill, ' rx="7"') + rect(0, 0, width, FILL_HEIGHT, 'url(#s)', ' rx="7"') + rect(0, 0, width, 46, 'url(#t)', ' rx="7"'),
-    ),
+  fill: (width, hue) => sheet(width, ink.fill, weave(width, 18, 16.2, stroke('M0 0a9 9 0 0 0 18 0M-9 8.1a9 9 0 0 0 18 0a9 9 0 0 0 18 0', hue, 1), 0.09) + wash(width, 46, hue, 0.12), 7),
 
   edge: (width, hue, isTop) => {
     const down = isTop ? 1 : -1
@@ -101,7 +92,7 @@ export const dragonArt = (ink: typeof DARK): Art => ({
         rect(start, MID - 1.5, width - start, 3, ink.empty, ' rx="1.5"') +
         stroke(`M${start + 9} ${MID}H${width - 6}`, ink.studs, 3.6, ' stroke-dasharray="0 18"') +
         `<g class="f">${fire}${sparks}</g>` +
-        at(2.4, MID, 0.92, path('M-2 7Q-3 -3 2 -6L-1 -10L6 -7.400Q10 -7 13 -4.400L19 -3.400Q21 -1.6 19 -.600L12 .200L19 2.400Q18 4.6 15 4.400L9 4Q6 7 5 8Z', head) + circle(8, -3, 1.4, EYE)) +
+        at(2.4, MID, 0.92, path('M-2 7Q-3 -3 2 -6L-1 -10L6 -7.4Q10 -7 13 -4.4L19 -3.4Q21 -1.6 19 -.6L12 .2L19 2.4Q18 4.6 15 4.4L9 4Q6 7 5 8Z', head) + circle(8, -3, 1.4, EYE)) +
         (pace === undefined ? '' : pointer(xOf(pace), ink.pointer)),
     )
   },
@@ -125,7 +116,7 @@ export const dragonArt = (ink: typeof DARK): Art => ({
   },
 
   checks: list =>
-    checksOf(list, { x: 8, y: MID, size: 0.92, one: egg, over: check => (check.isDenied ? stroke('M-7 0L-3 -2.500L0 1.500L3 -2.500L7 0', ink.fill, 2) : '') }),
+    checksOf(list, { x: 8, y: MID, size: 0.92, one: egg, over: check => (check.isDenied ? stroke('M-7 0L-3 -2.5L0 1.5L3 -2.5L7 0', ink.fill, 2) : '') }),
 
   pulse: (width, list) =>
     pulseOf(width, list, {

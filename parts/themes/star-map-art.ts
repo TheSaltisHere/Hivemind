@@ -1,5 +1,5 @@
 // Star map's dashboard: moons fill up as things are used, helpers go round a planet, the pulse is a constellation and the level a flight.
-import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, chance, checksOf, circle, corners, dark, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, poly, pulseOf, range, rect, star, stroke, svg } from './draw'
+import { EDGE, FILL_HEIGHT, MID, OUT, PULSE, ROW, again, at, blend, breathe, chance, checksOf, circle, corners, dark, dots, effortOf, held, hueOf, inside, lane, lit, marksOf, mix, n, path, placed, poly, pulseOf, range, rect, sheet, star, stroke, svg } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
 import type { Mode } from './theme'
@@ -14,7 +14,6 @@ const LIGHT: typeof DARK = {
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 
-const MID = ROW / 2
 const SPARK = 0.28
 
 const ring = (r: number, hue: string, isFront: boolean): string =>
@@ -22,7 +21,7 @@ const ring = (r: number, hue: string, isFront: boolean): string =>
 const planet = (r: number, hue: string, shade: string, isRinged = false): string =>
   (isRinged ? ring(r, hue, false) : '') + circle(0, 0, r, hue) + path(`M${n(r * 0.5)} ${n(-r * 0.87)}A${n(r)} ${n(r)} 0 1 1 ${n(-r * 0.87)} ${n(r * 0.5)}A${n(r * 1.25)} ${n(r * 1.25)} 0 0 0 ${n(r * 0.5)} ${n(-r * 0.87)}Z`, mix(hue, shade, 0.4)) + circle(-r * 0.35, -r * 0.4, r * 0.22, lit(hue, 0.6)) + (isRinged ? ring(r, lit(hue, 0.3), true) : '')
 const rocket = (body: string): string =>
-  path('M-7 -2.400L-13 0L-7 2.400Z', '#ffb27a') + path('M-5 -4L-9.500 -7L-1 -4.200ZM-5 4L-9.500 7L-1 4.200Z', '#a583ee') + path('M9 0Q4 -4.600 -6 -4L-6 4Q4 4.600 9 0Z', body) + circle(1.6, 0, 1.8, '#5b78d8')
+  path('M-7 -2.4L-13 0L-7 2.400Z', '#ffb27a') + path('M-5 -4L-9.5 -7L-1 -4.200ZM-5 4L-9.5 7L-1 4.200Z', '#a583ee') + path('M9 0Q4 -4.6 -6 -4L-6 4Q4 4.6 9 0Z', body) + circle(1.6, 0, 1.8, '#5b78d8')
 
 // A moon of which `share` is lit, from its left side.
 function phase(r: number, share: number, hue: string): string {
@@ -34,13 +33,8 @@ function phase(r: number, share: number, hue: string): string {
 }
 
 export const starMapArt = (ink: typeof DARK): Art => ({
-  fill: (width, hue) =>
-    svg(
-      width,
-      FILL_HEIGHT,
-      `<defs><linearGradient id="t" x2="1"><stop stop-color="${hue}" stop-opacity=".12"/><stop offset="1" stop-color="${hue}" stop-opacity=".02"/></linearGradient></defs>` +
-        rect(0, 0, width, FILL_HEIGHT, ink.fill, ' rx="12"') + rect(0, 0, width, FILL_HEIGHT, 'url(#t)', ' rx="12"'),
-    ),
+  // The light of the panel's color comes from its left.
+  fill: (width, hue) => sheet(width, ink.fill, `<defs>${blend('t', [hue, ink.fill])}</defs>${rect(0, 0, width, FILL_HEIGHT, 'url(#t)', ' opacity=".12"')}`),
 
   edge: (width, hue, isTop) =>
     svg(
@@ -63,10 +57,10 @@ export const starMapArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      (isMoving ? '<style>.m{animation:m 2s ease-in-out infinite}@keyframes m{50%{opacity:.7}}</style>' : '') +
+      breathe(isMoving, 0.7) +
         `<defs>${blend('l', [lit(hue, 0.45), hue])}</defs>` +
-        range(count).map(i => at((i + 0.5) * each, MID + 1.5, 1, circle(0, 0, r, ink.moon, ` stroke="${ink.ring}" stroke-width=".8"`) + phase(r, value - i, 'url(#l)'), i === Math.floor(value) ? ' class="m"' : '')).join('') +
-        (pace === undefined ? '' : at(Math.max(3, Math.min(width - 3, held(pace) * width)), 3, 1, path(star(3.4, 0.36), ink.white))),
+        range(count).map(i => at((i + 0.5) * each, MID + 1.5, 1, circle(0, 0, r, ink.moon, ` stroke="${ink.ring}" stroke-width=".8"`) + phase(r, value - i, 'url(#l)'), i === Math.floor(value) ? ' class="b"' : '')).join('') +
+        (pace === undefined ? '' : at(inside(held(pace) * width, width, 3), 3, 1, path(star(3.4, 0.36), ink.white))),
     )
   },
 
@@ -76,9 +70,9 @@ export const starMapArt = (ink: typeof DARK): Art => ({
 
     if (state !== 'running') {
       const way = isShort ? 0 : Math.min(stop, end - 16) - start
-      const flag = state === 'done' ? stroke('M0 -4V-9', ink.white, 1.2) + path('M0.500 -9.500L7 -7.200L0.500 -5Z', hue) : ''
+      const flag = state === 'done' ? stroke('M0 -4V-9', ink.white, 1.2) + path('M0.500 -9.5L7 -7.2L0.500 -5Z', hue) : ''
 
-      return svg(width, ROW, (way < 2 ? '' : stroke(`M${n(start)} 12h${n(way)}`, hue, 1.6, ' stroke-dasharray="0 5"')) + at(end - 2, 12.5, 1, planet(6.6, hue, ink.shade) + flag + (state === 'failed' ? stroke('M-2.500 -2.500L2.500 2.500M2.500 -2.500L-2.500 2.500', ink.fill, 1.6) : '')))
+      return svg(width, ROW, (way < 2 ? '' : stroke(`M${n(start)} 12h${n(way)}`, hue, 1.6, ' stroke-dasharray="0 5"')) + at(end - 2, 12.5, 1, planet(6.6, hue, ink.shade) + flag + (state === 'failed' ? stroke('M-2.5 -2.5L2.500 2.5M2.500 -2.5L-2.5 2.5', ink.fill, 1.6) : '')))
     }
 
     const traveler = (x: number, y: number) => at(x, y, 1, circle(0, 0, 4, hue, ' class="o" opacity=".6"') + path(star(6, SPARK), ink.white))
@@ -92,7 +86,7 @@ export const starMapArt = (ink: typeof DARK): Art => ({
     const share = held(to)
     const x = left + share * (right - left)
     const y = MID + Math.sqrt(Math.max(0, 1 - ((x - middle) / half) ** 2)) * 6.5
-    const path0 = (sweep: number) => `M${left} ${MID}A${n(half)} 6.500 0 0 ${sweep} ${n(right)} ${MID}`
+    const path0 = (sweep: number) => `M${left} ${MID}A${n(half)} 6.5 0 0 ${sweep} ${n(right)} ${MID}`
 
     return svg(
       width,
@@ -103,7 +97,7 @@ export const starMapArt = (ink: typeof DARK): Art => ({
   },
 
   checks: list =>
-    checksOf(list, { x: 9, y: MID, size: 1, one: hue => planet(6.4, hue, ink.shade), over: check => (check.isDenied ? stroke('M-2.500 -2.500L2.500 2.500M2.500 -2.500L-2.500 2.500', ink.fill, 1.8) : '') }),
+    checksOf(list, { x: 9, y: MID, size: 1, one: hue => planet(6.4, hue, ink.shade), over: check => (check.isDenied ? stroke('M-2.5 -2.5L2.500 2.5M2.500 -2.5L-2.5 2.5', ink.fill, 1.8) : '') }),
 
   pulse: (width, list) => {
     const column = width / Math.max(1, list.length)
@@ -152,10 +146,10 @@ export const starMapArt = (ink: typeof DARK): Art => ({
     return svg(
       width,
       ROW,
-      `${isMoving ? '<style>.k{animation:k 2s ease-in-out infinite}@keyframes k{50%{opacity:.5}}</style>' : ''}${stroke(`M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}`, mix(ink.purple, ink.fill, 0.4), 1.2)}` +
+      `${breathe(isMoving)}${stroke(`M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}`, mix(ink.purple, ink.fill, 0.4), 1.2)}` +
         points.map(([x, y]) => circle(x, y, 1.9, lit(ink.purple, 0.25))).join('') +
-        `<g class="k">${stroke(thinking.map(x => `M${n(x + 6)} ${n(yAt(x + 6))}h0`).join(''), ink.white, 2.6)}</g>` +
-        asked.map(x => at(x + 6, Math.max(7, Math.min(13, yAt(x + 6))), 1, circle(0, 0, 5, ink.gold, ' opacity=".35"') + path(star(6.6, SPARK), ink.gold))).join(''),
+        dots(thinking.map(x => [x + 6, yAt(x + 6)]), ink.white, 2.6) +
+        again('q', circle(0, 0, 5, ink.gold, ' opacity=".35"') + path(star(6.6, SPARK), ink.gold), asked.map(x => [x + 6, Math.max(7, Math.min(13, yAt(x + 6)))])),
     )
   },
 
@@ -173,4 +167,4 @@ export const starMapArt = (ink: typeof DARK): Art => ({
 
 /** A tool's row: a ringed planet, whose light comes and goes while the tool runs. */
 export const planetIcon = (hue: string, isMoving: boolean): string =>
-  svg(16, ROW, `${isMoving ? '<style>.p{animation:p 1.4s ease-in-out infinite}@keyframes p{50%{opacity:.45}}</style>' : ''}<g class="p">${at(8, MID, 1, planet(4.6, hue, dark(hue, 0.7), true))}</g>`)
+  svg(16, ROW, `${breathe(isMoving, 0.45)}<g class="b">${at(8, MID, 1, planet(4.6, hue, dark(hue, 0.7), true))}</g>`)

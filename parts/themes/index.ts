@@ -1,18 +1,44 @@
 import type { ThemeName } from '../../types'
+import { blueprint } from './blueprint'
+import { campfire } from './campfire'
+import { comic } from './comic'
+import { crossStitch } from './cross-stitch'
 import { departures } from './departures'
 import { dragon } from './dragon'
+import { honeycomb } from './honeycomb'
 import { makeTheme } from './make'
 import type { Look } from './make'
+import { nightRace } from './night-race'
 import { ninja } from './ninja'
+import { noodleBar } from './noodle-bar'
+import { potionLab } from './potion-lab'
 import { starMap } from './star-map'
+import { streetArt } from './street-art'
 import { tapeDeck } from './tape-deck'
 import type { Mode, Theme } from './theme'
+import { woodblock } from './woodblock'
 
 /** What a person can choose: a theme, today's look as Retro, or the first theme that goes with the window. */
 export type Choice = ThemeName | 'auto' | 'retro'
 
 // In the order they are offered.
-const LOOKS: Record<ThemeName, Look> = { dragon, ninja, 'star-map': starMap, departures, 'tape-deck': tapeDeck }
+const LOOKS: Record<ThemeName, Look> = {
+  dragon,
+  ninja,
+  'star-map': starMap,
+  departures,
+  'tape-deck': tapeDeck,
+  honeycomb,
+  blueprint,
+  campfire,
+  woodblock,
+  'cross-stitch': crossStitch,
+  comic,
+  'noodle-bar': noodleBar,
+  'night-race': nightRace,
+  'potion-lab': potionLab,
+  'street-art': streetArt,
+}
 
 // A theme's hundred colors are worked out once, when it is first shown.
 const once = (look: Look): ((mode: Mode) => Theme) => {
