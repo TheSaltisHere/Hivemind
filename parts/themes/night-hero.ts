@@ -1,5 +1,5 @@
 import type { Look } from './make'
-import { moonIcon, nightHeroArt, paints } from './night-hero-art'
+import { batIcon, nightHeroArt, paints } from './night-hero-art'
 
 // A caped hero on the roofs of a city at night, or at first light.
 export const nightHero: Look = {
@@ -39,6 +39,6 @@ export const nightHero: Look = {
   },
   spinner: ['Watching the city', 'Swinging over', 'Following a trail', 'Lighting the signal', 'On the roofs', 'Gliding'],
   done: ['Case closed', 'Landed', 'Back at base', 'City is safe'],
-  icon: moonIcon,
+  icon: batIcon,
   art: mode => nightHeroArt(paints(mode)),
 }

@@ -1,4 +1,4 @@
-// Night hero's dashboard: a belt of pouches for what is used up, the hero on a rope for helpers, a city's towers for the pulse, the moon on its way for the level.
+// Night hero's dashboard: a belt of pouches for what is used up, the hero on a rope for helpers, a city's towers for the pulse, a bat on its way for the first answer.
 import { CROSS, EDGE, MID, OUT, PULSE, ROW, TICK, again, at, blend, block, breathe, chance, checksOf, circle, corners, dark, dots, effortOf, held, helperOf, hueOf, inside, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, sheet, stroke, svg, wash } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
@@ -14,8 +14,17 @@ const LIGHT: typeof DARK = {
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 
-/** A crescent moon around 0, 0. */
-const moon = (r: number): string => `M${n(r * 0.5)} ${n(r * -0.87)}A${n(r)} ${n(r)} 0 1 0 ${n(r * 0.5)} ${n(r * 0.87)}A${n(r * 0.9)} ${n(r * 0.9)} 0 0 1 ${n(r * 0.5)} ${n(r * -0.87)}Z`
+/** A flying bat around 0, 0, as wide to each side as `r`. */
+const bat = (r: number): string => {
+  const line = (side: number): [number, number][] => [[17, -20], [34, -14], [42, -50], [86, -40], [100, 22], [76, -2], [58, 24], [42, 4], [26, 32], [12, 16]].map(([x, y]) => [x! * side, y!])
+  const spot = ([x, y]: [number, number]) => `${n((x * r) / 100)} ${n((y * r) / 100)}`
+  const [right, left] = [line(1).map(spot), line(-1).map(spot).reverse()]
+  const curves = (list: string[]) => range(list.length / 2).map(i => `Q${list[i * 2]} ${list[i * 2 + 1]}`).join('')
+
+  return `M${spot([0, -26])}L${spot([10, -46])}L${right[0]}${curves([...right.slice(1), spot([0, 50])])}${curves(left)}L${spot([-10, -46])}Z`
+}
+/** The same bat with fewer corners, for where there is little room. */
+const SMALL = 'M0 -1.600L1 -4L2 -1.400L3.200 -4.600Q5.600 -3 5.800 2.800L4 1.400L2.600 3.800L1.300 2.400L0 5L-1.300 2.400L-2.600 3.800L-4 1.400L-5.800 2.800Q-5.600 -3 -3.200 -4.600L-2 -1.400L-1 -4Z'
 const MASK = 'M-6.500 4V-3L-5.800 -9L-1.800 -4.800H1.800L5.800 -9L6.500 -3V4Q0 9 -6.500 4Z'
 const EYES = 'M-4.800 -1.500L-1 0.200V2.200H-3.600ZM4.800 -1.500L1 0.200V2.200H3.600Z'
 
@@ -59,7 +68,7 @@ export const nightHeroArt = (ink: typeof DARK): Art => ({
       // The rope is drawn through from where it swung off.
       way: (start, stop, end) => stroke(`M${n(start - 16)} ${MID}H${n(end - 11)}`, ink.rim, 1.2, ' stroke-dasharray="2 5"') + stroke(`M${n(start - 16)} ${MID}H${n(Math.max(start - 16, stop - 10))}`, hue, 1.8),
       one: path(MASK, hue) + path(EYES, ink.eye),
-      goal: isDone => (isDone ? circle(0, 0, 9, hue) + stroke(TICK, ink.eye, 2.2) : circle(0, 0, 8.2, ink.sky, ` stroke="${ink.rim}" stroke-width="1.2"`) + path(moon(5.4), ink.still)),
+      goal: isDone => (isDone ? circle(0, 0, 9, hue) + stroke(TICK, ink.eye, 2.2) : circle(0, 0, 8.2, ink.sky, ` stroke="${ink.rim}" stroke-width="1.2"`) + path(bat(6.8), ink.still)),
     })
   },
 
@@ -109,21 +118,21 @@ export const nightHeroArt = (ink: typeof DARK): Art => ({
       width,
       ROW,
       breathe(isMoving) + stroke(`M2 5${`q${n(each / 2)} 17 ${n(each)} 0`.repeat(count)}`, ink.steel, 1.8) + stroke(range(count + 1).map(i => `M${n(2 + i * each)} 5V18.500`).join(''), mix(ink.steel, ink.fill, 0.45), 2.6) +
-        dots(thinking.map(x => [x + 9, MID]), ink.gold, 3.4) + again('q', circle(0, 0, 8.4, ink.gold) + path(moon(5.2), ink.eye), asked.map(x => [x + 9, MID])),
+        dots(thinking.map(x => [x + 9, MID]), ink.gold, 3.4) + again('q', circle(0, 0, 8.4, ink.gold) + path(bat(7), ink.eye), asked.map(x => [x + 9, MID])),
     )
   },
 
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.rim),
 
-  // A moon thrown the farther, the sooner the answer began.
+  // A bat thrown the farther, the sooner the answer began.
   speed: (width, share) => {
     const long = Math.max(24, held(share) * (width - 2))
 
-    return svg(width, ROW, stroke(`M2 ${MID}H${n(long - 16)}M${n(long * 0.25)} 5H${n(long - 15)}M${n(long * 0.4)} 15H${n(long - 15)}`, ink.main, 1.6, ' opacity=".7"') + at(long - 6, MID, 1, path(moon(7), ink.main)))
+    return svg(width, ROW, stroke(`M2 ${MID}H${n(long - 16)}M${n(long * 0.25)} 5H${n(long - 15)}M${n(long * 0.4)} 15H${n(long - 15)}`, ink.main, 1.6, ' opacity=".7"') + at(long - 6, MID, 1, path(bat(9), ink.main)))
   },
 
-  marks: list => marksOf(list, (hue, isHollow) => at(1, 0, 1, isHollow ? path(moon(4.8), 'none', ` stroke="${hue}" stroke-width="1.2"`) : path(moon(5.8), hue))),
+  marks: list => marksOf(list, (hue, isHollow) => at(1, 0, isHollow ? 0.86 : 1, isHollow ? path(SMALL, 'none', ` stroke="${hue}" stroke-width="1.4"`) : path(SMALL, hue))),
 })
 
-/** A tool's row: a crescent moon, that comes and goes while the tool runs. */
-export const moonIcon = (hue: string, isMoving: boolean): string => svg(16, ROW, `${breathe(isMoving, 0.35)}<g class="b">${at(8.500, MID, 1, path(moon(7.4), hue, ` stroke="${lit(hue, 0.4)}" stroke-width=".6"`))}</g>`)
+/** A tool's row: a bat, that comes and goes while the tool runs. */
+export const batIcon = (hue: string, isMoving: boolean): string => svg(16, ROW, `${breathe(isMoving, 0.35)}<g class="b">${at(8.500, MID, 1, path(bat(7.8), hue, ` stroke="${lit(hue, 0.4)}" stroke-width=".6"`))}</g>`)
