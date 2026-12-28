@@ -1,6 +1,5 @@
 import type { ThemeColor, ThemeColors, ThemeStyle } from 'claude-code'
 
-import type { ThemeName } from '../../types'
 import type { Skin } from '../skins/hooks/skin'
 import type { Art } from './draw'
 
@@ -9,8 +8,6 @@ export type Ink = Record<'main' | 'agent' | 'gate' | 'cleared' | 'amber' | 'warn
 
 /** One theme: everything that is drawn differently in it, across the whole app. */
 export type Theme = {
-  name: ThemeName
-  label: string
   mode: 'light' | 'dark'
   /** The one color behind the whole window. */
   ground: ThemeColor

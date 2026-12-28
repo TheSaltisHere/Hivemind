@@ -32,8 +32,6 @@ export function dragon(): Theme {
   })
 
   return {
-    name: 'dragon',
-    label: 'Dragon',
     mode: 'dark',
     ground: GROUND,
     colors: theme,

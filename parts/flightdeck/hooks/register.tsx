@@ -1231,12 +1231,12 @@ export const register: Register = (on, options) => {
     }
 
     // ---- fuel: the plan limits, and when the five-hour one runs out at this pace
+    const fuelHue = u.limits.some(l => l.pct >= 80) ? C.amber : C.main
     const fuelPanel = (w: number) => {
-      const isHot = u.limits.some(l => l.pct >= 80)
       const pace = fiveHour ? emptyAt(fiveHour, now) : null
       return (
-        <Box flexDirection="column" borderStyle="round" borderColor={edged(isHot ? C.amber : C.main)} paddingX={1} width={w}>
-          <Text color={isHot ? C.amber : C.main} bold wrap="truncate">
+        <Box flexDirection="column" borderStyle="round" borderColor={edged(fuelHue)} paddingX={1} width={w}>
+          <Text color={fuelHue} bold wrap="truncate">
             FUEL
           </Text>
           {u.limits.slice(0, 2).map(l => {
@@ -1733,7 +1733,7 @@ export const register: Register = (on, options) => {
 
     // The color of each panel a theme puts a frame around; the agents' panel sees to its own.
     const HUES: Record<Exclude<Panel, 'agents'>, string> = {
-      main: C.main, fuel: u.limits.some(l => l.pct >= 80) ? C.amber : C.main, architect: C.arch, gate: C.gate, loops: C.agent,
+      main: C.main, fuel: fuelHue, architect: C.arch, gate: C.gate, loops: C.agent,
       receipt: C.main, level: C.arch, pulse: C.gate, spend: C.main, log: C.dim,
     }
     const draw = (p: Panel, w: number) => (p === 'agents' ? agentsPanel(w) : framed(HUES[p], w, plain(p, w), p === 'log' ? boxGap || 1 : 0))

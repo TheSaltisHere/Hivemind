@@ -1,7 +1,7 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import { PANE, openPane, wasClosed } from '../flightdeck/hooks/register'
-import { THEME_NAMES, choiceOf, isChoice, labelOf } from '../themes'
+import { CHOICES, choiceOf, isChoice, labelOf } from '../themes'
 import { chooseTheme, followSaved, repaint, unpaint } from '../window/register'
 import { OFF_NOTE, isOff, mirrorOf, savedOff, setMirror } from './state'
 
@@ -85,7 +85,7 @@ async function theme($: EngineInterface, name: string, options: Options): Promis
 
   if (!isChoice(name)) {
     const now = choiceOf(await $.store.get('theme').catch(() => undefined))
-    const names = ['auto', 'retro', ...THEME_NAMES].map(each => (each === now ? `${each} (now)` : each))
+    const names = CHOICES.map(each => (each === now ? `${each} (now)` : each))
 
     return `${name === '' ? '' : `There is no theme called ${name}. `}Themes: ${names.join(', ')}. Pick one with /hivemind theme <name>.`
   }
