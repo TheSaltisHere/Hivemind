@@ -1,17 +1,18 @@
 // Tape deck's dashboard: sliders for what is used up, tape between two reels for helpers, piano keys for permissions, a level meter for the pulse.
 import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, block, checksOf, circle, corners, dark, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, stroke, svg } from './draw'
 import type { Art } from './draw'
+import { GROUND } from './theme'
 import type { Mode } from './theme'
 
 const DARK = {
   main: '#ff9550', gold: '#ffd074', red: '#ff6757', blue: '#5fcfc6', green: '#aed672', purple: '#eb9cbd',
   groove: '#100c0a', tick: '#8a7763', knob: ['#c9b79e', '#f8edde', '#b5a490'], key: ['#f8edde', '#c9b79e'], empty: '#54442f', still: '#94836f', hole: '#f6ead9', dial: '#f2d59b', print: '#5b4024', wood: ['#35291f', '#231a14'], screw: '#8a7763',
-  pointer: '#f8edde', fill: '#261d17' as `#${string}`, ground: '#1c1613' as `#${string}`,
+  pointer: '#f8edde', fill: '#261d17' as `#${string}`, ground: GROUND.dark as string,
 }
 const LIGHT: typeof DARK = {
   main: '#e0712a', gold: '#d9950f', red: '#d43a2e', blue: '#1f968d', green: '#6c9a2c', purple: '#c4578b',
   groove: '#cdb893', tick: '#a08a66', knob: ['#6b5644', '#8f7862', '#59463a'], key: ['#fffdf7', '#e2d1b2'], empty: '#dcc9a6', still: '#94836f', hole: '#fffaf0', dial: '#f3dca4', print: '#5b4024', wood: ['#fdf8ee', '#f6ecd9'], screw: '#b9a27c',
-  pointer: '#4a3a2c', fill: '#fbf4e7', ground: '#f1e6d4',
+  pointer: '#4a3a2c', fill: '#fbf4e7', ground: GROUND.light,
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 

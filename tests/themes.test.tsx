@@ -2,10 +2,11 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { THEMES, THEME_NAMES, choiceOf, inForce } from '../parts/themes'
+import { GROUND } from '../parts/themes/theme'
 
 // The themes: which one is chosen, saved and painted, and that every one of them can be read.
 const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
-type Set = { backdrop?: unknown; style?: unknown; overrideColorScheme?: string; colors?: { label?: string } }
+type Set = { backdrop?: unknown; style?: unknown; overrideColorScheme?: string; colors?: unknown }
 
 function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, isDark = true } = {}) {
   const clock = mock.clock(on, { now: 10_000 })
@@ -44,7 +45,6 @@ function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, i
 
 const textOf = (result: unknown): string => (result as { text?: string } | undefined)?.text ?? ''
 const theme = ($: { command: { run: (e: never) => Promise<unknown> } }, args: string) => $.command.run({ command: 'hivemind', args: `theme ${args}`.trim() } as never).then(textOf)
-const RETRO = '#0a0c10'
 const last = (sets: Set[]) => sets.at(-1)
 
 test('a saved choice that is damaged or no longer there counts as none', () => {
@@ -63,12 +63,12 @@ test('/hivemind theme saves a theme and paints it, and retro brings the old wind
   const saved = new Map<string, unknown>([['theme', 'retro']])
   const { sets } = computer(on, saved)
   await $.session.start(start)
-  expect(last(sets)?.backdrop).toEqual({ color: RETRO })
+  expect(last(sets)?.backdrop).toEqual({ color: GROUND.dark })
   expect(last(sets)?.style).toBeUndefined()
 
   expect(await theme($, 'Dragon')).toBe('Theme: Dragon.')
   expect(saved.get('theme')).toBe('dragon')
-  expect(last(sets)?.colors?.label).toBe('Dragon')
+  expect(last(sets)?.style).toEqual(THEMES.dragon('dark').style)
 
   // As the menu writes it, with a space.
   expect(await theme($, 'Star  map')).toBe('Theme: Star map.')
@@ -76,7 +76,7 @@ test('/hivemind theme saves a theme and paints it, and retro brings the old wind
 
   await theme($, 'retro')
   expect(saved.get('theme')).toBe('retro')
-  expect(last(sets)?.colors?.label).toBe('GitHub')
+  expect(last(sets)?.style).toBeUndefined()
 })
 
 test('/hivemind theme alone, or with a name there is not, changes nothing and lists them all', async ($, on) => {
@@ -106,7 +106,7 @@ test('a theme chosen in another chat reaches this one, and a save that cannot be
 
   saved.set('theme', 'dragon')
   await clock.advance(6000)
-  expect(last(sets)?.colors?.label).toBe('Dragon')
+  expect(last(sets)?.style).toEqual(THEMES.dragon('dark').style)
   const count = sets.length
 
   flags.readsFail = true
@@ -124,7 +124,7 @@ test('off clears the theme, and on brings it back', async ($, on) => {
   expect(saved.get('theme')).toBe('dragon')
   await $.command.run({ command: 'hivemind', args: 'on' } as never)
   expect(sets.length).toBe(count + 1)
-  expect(last(sets)?.colors?.label).toBe('Dragon')
+  expect(last(sets)?.style).toEqual(THEMES.dragon('dark').style)
 })
 
 test('with the window colors turned off in the settings, the command says so and saves nothing', { options: { look: false } }, async ($, on) => {
@@ -138,7 +138,7 @@ test('with the window colors turned off in the settings, the command says so and
 test('a refused message style leaves the theme without it', async ($, on) => {
   const { sets } = computer(on, new Map<string, unknown>([['theme', 'dragon']]), { refusesStyle: true })
   await $.session.start(start)
-  expect(last(sets)?.colors?.label).toBe('Dragon')
+  expect(last(sets)?.backdrop).toEqual({ color: GROUND.dark })
   expect(last(sets)?.style).toBeUndefined()
 })
 
@@ -146,10 +146,10 @@ test('a theme is light on a light computer, and dark there once Dark is saved', 
   const saved = new Map<string, unknown>([['theme', 'dragon']])
   const { clock, sets } = computer(on, saved, { isDark: false })
   await $.session.start(start)
-  expect([last(sets)?.overrideColorScheme, last(sets)?.backdrop, last(sets)?.colors?.label]).toEqual(['light', { color: THEMES.dragon('light').ground }, 'Dragon'])
+  expect([last(sets)?.overrideColorScheme, last(sets)?.backdrop]).toEqual(['light', { color: GROUND.light }])
   saved.set('look', 'dark')
   await clock.advance(6000)
-  expect([last(sets)?.overrideColorScheme, last(sets)?.backdrop]).toEqual(['dark', { color: THEMES.dragon('dark').ground }])
+  expect([last(sets)?.overrideColorScheme, last(sets)?.backdrop]).toEqual(['dark', { color: GROUND.dark }])
 })
 
 const light = (hex: string) => {
@@ -166,14 +166,11 @@ const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05)
 const BOTH = THEME_NAMES.flatMap(name => (['dark', 'light'] as const).map(mode => [name, mode] as const))
 
 for (const [name, mode] of BOTH) {
-  test(`${name}, ${mode}: the app paints it, and everything written in it can be read`, () => {
-    const { ground, ink, problems, style } = THEMES[name](mode)
+  test(`${name}, ${mode}: everything written in it can be read`, () => {
+    const { ink, style } = THEMES[name](mode)
     const bubble = style.UserMessage as { color: string; backgroundColor: string }
 
-    expect(problems.filter(line => line.startsWith('Desktop won\'t paint'))).toEqual([])
-    expect(light(ground) < 0.2).toBe(mode === 'dark')
-
-    for (const paper of [ground, ink.fill]) {
+    for (const paper of [GROUND[mode], ink.fill]) {
       for (const key of ['text', 'dim', 'faint', 'main', 'agent', 'gate', 'cleared', 'arch', 'amber', 'warn'] as const) {
         expect([key, paper, contrast(ink[key], paper) >= 4.5]).toEqual([key, paper, true])
       }
@@ -227,12 +224,24 @@ test('a terminal keeps its rows in every theme', async ($, on) => {
   expect(await row($, {}, 'terminal')).toBe(before)
 })
 
+test('behind the chat and the sidebar every theme has the same plain colors as Retro', async ($, on) => {
+  const { sets } = computer(on, new Map<string, unknown>([['theme', 'retro']]))
+  await $.session.start(start)
+  const painted = () => [last(sets)?.colors, last(sets)?.backdrop, last(sets)?.overrideColorScheme]
+  const plain = painted()
+
+  for (const name of THEME_NAMES) {
+    await theme($, name)
+    expect([name, painted(), last(sets)?.style === undefined]).toEqual([name, plain, false])
+  }
+})
+
 test("every theme's chat colors can be read, on the window and on a code card", () => {
   for (const [name, mode] of BOTH) {
-    const { skin, ink, ground } = THEMES[name](mode)
+    const { skin, ink } = THEMES[name](mode)
     const { surface, zebra, border: _border, ...text } = skin.palette
     for (const [slot, color] of [...Object.entries(text), ['mark', skin.mark?.hue ?? text.fg]] as [string, string][]) {
-      for (const behind of [String(ground), ink.fill, surface, zebra]) expect([name, mode, slot, behind, contrast(color, behind) >= 4.5]).toEqual([name, mode, slot, behind, true])
+      for (const behind of [GROUND[mode], ink.fill, surface, zebra]) expect([name, mode, slot, behind, contrast(color, behind) >= 4.5]).toEqual([name, mode, slot, behind, true])
     }
   }
 })

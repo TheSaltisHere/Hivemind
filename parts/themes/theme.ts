@@ -1,4 +1,4 @@
-import type { ThemeColor, ThemeColors, ThemeStyle } from 'claude-code'
+import type { ThemeStyle } from 'claude-code'
 
 import type { Skin } from '../skins/hooks/skin'
 import type { Art } from './draw'
@@ -8,12 +8,11 @@ export type Ink = Record<'main' | 'agent' | 'gate' | 'cleared' | 'amber' | 'warn
 
 export type Mode = 'light' | 'dark'
 
-/** One theme on a light or a dark window: everything that is drawn differently in it, across the whole app. */
+/** The one color behind the whole window, the same in Retro and in every theme: the chat and the sidebar stay plain. */
+export const GROUND = { light: '#f4ecdd', dark: '#0a0c10' } as const satisfies Record<Mode, string>
+
+/** One theme on a light or a dark window: everything that is drawn differently in it. */
 export type Theme = {
-  /** The one color behind the whole window. */
-  ground: ThemeColor
-  colors: ThemeColors
-  problems: readonly string[]
   /** The chat's own rows, in the app's hands. */
   style: ThemeStyle
   /** What the chat's own rows, code and tables are drawn in, for a person who picked no style in `/skin`. */

@@ -8,11 +8,11 @@ export const dragon: Look = {
   inks: {
     dark: {
       main: '#ff9d45', agent: '#74c7f5', gate: '#6fe0a8', cleared: '#74c7f5', amber: '#ffd968', warn: '#ff6257', arch: '#c39bff',
-      text: '#f7f0e4', dim: '#b9b0a3', faint: '#94897a', line: '#6d5a34', fill: paints('dark').fill, ground: '#0a0c10',
+      text: '#f7f0e4', dim: '#b9b0a3', faint: '#94897a', line: '#6d5a34', fill: paints('dark').fill,
     },
     light: {
       main: '#9e4700', agent: '#0a5f96', gate: '#0f6b43', cleared: '#0a5f96', amber: '#7d5600', warn: '#b8201c', arch: '#6f3bc2',
-      text: '#2e2820', dim: '#5f574a', faint: '#6b6253', line: '#c2a566', fill: paints('light').fill, ground: '#f4ecdd',
+      text: '#2e2820', dim: '#5f574a', faint: '#6b6253', line: '#c2a566', fill: paints('light').fill,
     },
   },
   radius: 7,

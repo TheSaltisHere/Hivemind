@@ -8,11 +8,11 @@ export const tapeDeck: Look = {
   inks: {
     dark: {
       main: '#ff9550', agent: '#5fcfc6', gate: '#aed672', cleared: '#5fcfc6', amber: '#ffd074', warn: '#ff6757', arch: '#eb9cbd',
-      text: '#f8edde', dim: '#bfae99', faint: '#a29079', line: '#6b5644', fill: paints('dark').fill, ground: paints('dark').ground,
+      text: '#f8edde', dim: '#bfae99', faint: '#a29079', line: '#6b5644', fill: paints('dark').fill,
     },
     light: {
       main: '#983f08', agent: '#0b6660', gate: '#44661a', cleared: '#0b6660', amber: '#7a5800', warn: '#b01d1a', arch: '#9b2f63',
-      text: '#2b221c', dim: '#5f5140', faint: '#6e5f4c', line: '#c5b08f', fill: paints('light').fill, ground: paints('light').ground,
+      text: '#2b221c', dim: '#5f5140', faint: '#6e5f4c', line: '#c5b08f', fill: paints('light').fill,
     },
   },
   radius: 5,

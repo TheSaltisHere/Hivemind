@@ -1,15 +1,16 @@
 // Star map's dashboard: moons fill up as things are used, helpers go round a planet, the pulse is a constellation and the level a flight.
 import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, chance, checksOf, circle, corners, dark, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, poly, pulseOf, range, rect, star, stroke, svg } from './draw'
 import type { Art } from './draw'
+import { GROUND } from './theme'
 import type { Mode } from './theme'
 
 const DARK = {
   main: '#ffb985', gold: '#ffe39f', red: '#ff7282', blue: '#8bbcff', green: '#83e2c6', purple: '#c9adff', orange: '#e79a72',
-  moon: '#22274c', ring: '#6f6a94', way: '#5a62a0', empty: '#3a4078', white: '#eff1ff', still: '#8b92c0', shade: '#0b0d1e', fill: '#101330' as `#${string}`, ground: '#0b0d1f' as `#${string}`,
+  moon: '#22274c', ring: '#6f6a94', way: '#5a62a0', empty: '#3a4078', white: '#eff1ff', still: '#8b92c0', shade: '#0b0d1e', fill: '#101330' as `#${string}`, ground: GROUND.dark as string,
 }
 const LIGHT: typeof DARK = {
   main: '#e07b3a', gold: '#d99a12', red: '#d43a52', blue: '#3f7ad0', green: '#1f9c80', purple: '#8a5fdc', orange: '#d9773f',
-  moon: '#dfe3f6', ring: '#a9aed6', way: '#a3a9d3', empty: '#c9cdea', white: '#3a417c', still: '#8a90b8', shade: '#2b2f5c', fill: '#f8f9ff', ground: '#eceef9',
+  moon: '#dfe3f6', ring: '#a9aed6', way: '#a3a9d3', empty: '#c9cdea', white: '#3a417c', still: '#8a90b8', shade: '#2b2f5c', fill: '#f8f9ff', ground: GROUND.light,
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 

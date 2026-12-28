@@ -8,11 +8,11 @@ export const ninja: Look = {
   inks: {
     dark: {
       main: '#ff9b6a', agent: '#8fb8ff', gate: '#8fd6a0', cleared: '#8fb8ff', amber: '#ffd98a', warn: '#ff5c5c', arch: '#c7a6ff',
-      text: '#f0ede6', dim: '#a9abb5', faint: '#8c8e99', line: '#4b5060', fill: paints('dark').fill, ground: paints('dark').ground,
+      text: '#f0ede6', dim: '#a9abb5', faint: '#8c8e99', line: '#4b5060', fill: paints('dark').fill,
     },
     light: {
       main: '#a63f12', agent: '#2b5a9e', gate: '#23703c', cleared: '#2b5a9e', amber: '#7a5a00', warn: '#b8201c', arch: '#6a3fb5',
-      text: '#26221b', dim: '#575349', faint: '#676255', line: '#b9ad92', fill: paints('light').fill, ground: paints('light').ground,
+      text: '#26221b', dim: '#575349', faint: '#676255', line: '#b9ad92', fill: paints('light').fill,
     },
   },
   radius: 3,

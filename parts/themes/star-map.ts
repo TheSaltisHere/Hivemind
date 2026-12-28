@@ -8,11 +8,11 @@ export const starMap: Look = {
   inks: {
     dark: {
       main: '#ffb985', agent: '#8bbcff', gate: '#83e2c6', cleared: '#8bbcff', amber: '#ffe39f', warn: '#ff7282', arch: '#c9adff',
-      text: '#eff1ff', dim: '#a5acd8', faint: '#8d94c4', line: '#4a5190', fill: paints('dark').fill, ground: paints('dark').ground,
+      text: '#eff1ff', dim: '#a5acd8', faint: '#8d94c4', line: '#4a5190', fill: paints('dark').fill,
     },
     light: {
       main: '#9f450b', agent: '#2358a8', gate: '#0e6a58', cleared: '#2358a8', amber: '#775700', warn: '#b5203a', arch: '#6a3cc0',
-      text: '#1d2140', dim: '#50567a', faint: '#5f6589', line: '#a3a9d3', fill: paints('light').fill, ground: paints('light').ground,
+      text: '#1d2140', dim: '#50567a', faint: '#5f6589', line: '#a3a9d3', fill: paints('light').fill,
     },
   },
   radius: 14,

@@ -1,17 +1,18 @@
 // Ninja's dashboard: a sword drawn from its sheath for what is used up, throwing stars for helpers, bamboo for the pulse, a scroll for the level.
 import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, block, chance, checksOf, circle, corners, dark, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, pointer, poly, pulseOf, range, rect, star, stroke, svg } from './draw'
 import type { Art } from './draw'
+import { GROUND } from './theme'
 import type { Mode } from './theme'
 
 const DARK = {
   main: '#ff9b6a', gold: '#ffd98a', red: '#ff5c5c', blue: '#8fb8ff', green: '#8fd6a0', deep: '#5aa878', purple: '#c7a6ff',
   blade: ['#7f8794', '#ffffff', '#cfd6df'], sheath: '#262a35', edging: '#4b5060', empty: '#343947', paper: '#efe2c6', roll: '#c3b48f', text: '#3a2b52',
-  still: '#8b90a0', face: '#f6dcc0', eye: '#16181d', pointer: '#f0ede6', fill: '#12141a' as `#${string}`, ground: '#0a0c10' as `#${string}`,
+  still: '#8b90a0', face: '#f6dcc0', eye: '#16181d', pointer: '#f0ede6', fill: '#12141a' as `#${string}`, ground: GROUND.dark as string,
 }
 const LIGHT: typeof DARK = {
   main: '#d9642c', gold: '#c98a12', red: '#cf3a30', blue: '#3d74c4', green: '#3d9a57', deep: '#26774a', purple: '#8257cf',
   blade: ['#5d6674', '#a9b3c2', '#76808f'], sheath: '#ddd2bb', edging: '#a99c7f', empty: '#ddd2bb', paper: '#ead9ac', roll: '#b59a5e', text: '#5a3f8f',
-  still: '#8f8875', face: '#fbe6cd', eye: '#26221b', pointer: '#3b352a', fill: '#fbf6ea', ground: '#f3ecdc',
+  still: '#8f8875', face: '#fbe6cd', eye: '#26221b', pointer: '#3b352a', fill: '#fbf6ea', ground: GROUND.light,
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 

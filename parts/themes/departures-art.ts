@@ -1,15 +1,16 @@
 // Departures' dashboard: a board of flaps for what is used up, planes for helpers, suitcases for permissions and a city at night for the pulse.
 import { CHECK, EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, block, chance, checksOf, circle, corners, dark, effortOf, held, hueOf, lane, lit, marksOf, mix, n, path, placed, pulseOf, range, rect, stroke, svg } from './draw'
 import type { Art } from './draw'
+import { GROUND } from './theme'
 import type { Mode } from './theme'
 
 const DARK = {
   main: '#e8ba2a', gold: '#ffd23f', red: '#ff625a', blue: '#7fcfff', green: '#63d897', purple: '#cfaaff',
-  flap: '#474e59', seam: '#14161a', rail: '#5a606a', way: '#4a515c', still: '#8b919b', plane: '#f5f4ee', house: '#26543f', window: ['#ffe59a', '#7ff0ae'], fill: '#16181c' as `#${string}`, ground: '#0e1117' as `#${string}`,
+  flap: '#474e59', seam: '#14161a', rail: '#5a606a', way: '#4a515c', still: '#8b919b', plane: '#f5f4ee', house: '#26543f', window: ['#ffe59a', '#7ff0ae'], fill: '#16181c' as `#${string}`, ground: GROUND.dark as string,
 }
 const LIGHT: typeof DARK = {
   main: '#e0a80c', gold: '#c98a00', red: '#d43a30', blue: '#2d86c4', green: '#25965c', purple: '#8a5bd6',
-  flap: '#bcc3cd', seam: '#ffffff', rail: '#9aa1ab', way: '#b7bdc6', still: '#8b919b', plane: '#3a4450', house: '#3d9468', window: ['#ffeaa0', '#d9ffe8'], fill: '#f9fafb', ground: '#eceef1',
+  flap: '#bcc3cd', seam: '#ffffff', rail: '#9aa1ab', way: '#b7bdc6', still: '#8b919b', plane: '#3a4450', house: '#3d9468', window: ['#ffeaa0', '#d9ffe8'], fill: '#f9fafb', ground: GROUND.light,
 }
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 

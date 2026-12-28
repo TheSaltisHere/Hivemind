@@ -6,6 +6,7 @@ import { isOff } from '../switch/state'
 import { systemDark } from './system'
 import { THEMES, choiceOf, inForce } from '../themes'
 import type { Choice } from '../themes'
+import { GROUND } from '../themes/theme'
 
 // GitHub Light on warm paper, since pure white glares, and GitHub Dark with a slightly darker ground. One solid color sits behind the whole window so the
 // sidebar and the chat match.
@@ -75,8 +76,6 @@ export const { theme, problems } = makeColors({
   },
 })
 
-const GROUND = { light: '#f4ecdd', dark: '#0a0c10' } as const
-
 export const LOOKS = ['auto', 'light', 'dark'] as const
 export type Look = (typeof LOOKS)[number]
 
@@ -129,7 +128,6 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
   const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
   choice = await $.store.get('theme').then(choiceOf, () => choice)
   const name = inForce(choice, mode === 'dark')
-  const chosen = name === null ? null : THEMES[name](mode)
   const paint = `${name ?? 'retro'} ${mode}`
 
   if ((await read($, lookAtom)) !== look) {
@@ -151,9 +149,10 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
 
   // Whatever goes wrong with the colors stays here: the other parts start all the same.
   try {
-    const plain = { colors: chosen?.colors ?? theme, backdrop: { color: chosen?.ground ?? GROUND[mode] }, overrideColorScheme: mode }
-    // A message style the app refuses is left out: the colors stand without it.
-    const set = await (chosen === null ? $.theme.set(plain) : $.theme.set({ ...plain, style: chosen.style }).catch(() => $.theme.set(plain)))
+    // The same colors in every theme, so that the chat and the sidebar stay plain: a theme adds the style of a few rows.
+    const plain = { colors: theme, backdrop: { color: GROUND[mode] }, overrideColorScheme: mode }
+    // A style the app refuses is left out: the colors stand without it.
+    const set = await (name === null ? $.theme.set(plain) : $.theme.set({ ...plain, style: THEMES[name](mode).style }).catch(() => $.theme.set(plain)))
     // One that no window draws yet still stands for the window that comes.
     const refusal = set.isDrawn || set.requestId !== undefined ? undefined : set.reason
     isPainted = refusal === undefined
