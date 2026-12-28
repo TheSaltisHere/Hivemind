@@ -966,18 +966,20 @@ export const register: Register = (on, options) => {
     const framed = (hue: string, w: number, panel: RenderChildren, top = 0) =>
       art && 'Svg' in els ? (
         <Box flexDirection="column" width={w} flexShrink={0} marginTop={top}>
-          <Box position="absolute" top={0} left={0} right={0} bottom={0} overflow="hidden">
+          {/* A column, as the app centers a picture in a row. */}
+          <Box position="absolute" flexDirection="column" top={0} left={0} right={0} bottom={0} overflow="hidden">
             <els.Svg source={art.fill(w * CELL, hue)} alt="" height={FILL_HEIGHT} />
           </Box>
-          {/* A row, so that a card is as tall as the tallest beside it. */}
-          <Box position="relative" flexGrow={1}>
+          {/* The edges are in here with the panel: only a box that holds a floating one is painted over the one behind it.
+              A row, so that a card is as tall as the tallest beside it. */}
+          <Box flexGrow={1}>
             {panel}
+            {([true, false] as const).map(isTop => (
+              <Box position="absolute" flexDirection="column" {...(isTop ? { top: -OUT / ROW } : { bottom: -OUT / ROW })} left={-OUT / CELL} right={-OUT / CELL} height={EDGE / ROW}>
+                <els.Svg source={art.edge(w * CELL, hue, isTop)} alt="" height={EDGE} />
+              </Box>
+            ))}
           </Box>
-          {([true, false] as const).map(isTop => (
-            <Box position="absolute" {...(isTop ? { top: -OUT / ROW } : { bottom: -OUT / ROW })} left={-OUT / CELL} right={-OUT / CELL} height={EDGE / ROW}>
-              <els.Svg source={art.edge(w * CELL, hue, isTop)} alt="" height={EDGE} />
-            </Box>
-          ))}
         </Box>
       ) : (
         panel

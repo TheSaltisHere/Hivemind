@@ -109,7 +109,7 @@ async function pulseRects($: Engine, bodyColumns: number) {
   return [...(await pulseSource($, bodyColumns)).matchAll(RECT)].map(m => ({ x: Number(m[1]), y: Number(m[2]), fill: m[3] ?? '', opacity: Number(m[4]) }))
 }
 // Every node of a drawn tree, at any depth.
-type Drawn = { type?: string; props?: Record<string, unknown> }
+type Drawn = { type?: string; props?: Record<string, unknown>; children?: unknown }
 function nodesIn(value: unknown, out: Drawn[] = []): Drawn[] {
   if (Array.isArray(value)) value.forEach(v => nodesIn(v, out))
   else if (value && typeof value === 'object') {
@@ -648,6 +648,21 @@ test('the theme menu saves a theme, and light and dark are offered only where th
   await $.ui.select({ plugin: 'hivemind', key: 'theme', value: 'dragon' } as never)
   expect(store.get('theme')).toBe('dragon')
   expect((await keys()).filter(key => looks.includes(String(key)))).toEqual([])
+})
+
+// The app paints a floating box over its brothers, save one that holds a floating box itself, and it centers a picture in a row.
+test('no panel is hidden by what a theme puts behind it', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, SAVED)
+  state.set('theme', 'dragon')
+  const floats = (node: Drawn | undefined) => node?.props?.position === 'absolute'
+  const framed = nodesIn(await $.ui.render(PANE(66, 'desktop'))).filter(node => floats((node.children as Drawn[] | undefined)?.[0]))
+  expect(framed.length).toBeGreaterThan(5)
+
+  for (const { children } of framed) {
+    const [behind, panel] = children as Drawn[]
+    expect(behind?.props?.flexDirection).toBe('column')
+    expect((panel?.children as Drawn[]).some(floats)).toBe(true)
+  }
 })
 
 test('every theme draws any share', () => {
