@@ -232,3 +232,14 @@ test("every theme's chat colors can be read, on the window and on a code card", 
     }
   }
 })
+
+test('one failed call does not turn a whole stretch of the pulse red: the red grows with the share that failed', () => {
+  const paths = (svg: string): string[] => svg.match(/<path d="M[^>]*>/g) ?? []
+  for (const [name, mode] of BOTH) {
+    const drawn = (errors: number) => THEMES[name](mode).art.pulse(100, [{ level: 8, glyph: '█', calls: 100, errors }])
+    const clean = paths(drawn(0))
+    for (const errors of [1, 50, 99]) expect(clean.every(path => paths(drawn(errors)).includes(path))).toBe(true)
+    expect(clean.some(path => paths(drawn(100)).includes(path))).toBe(false)
+    expect(new Set([0, 1, 50, 99, 100].map(drawn)).size).toBe(5)
+  }
+})

@@ -1309,7 +1309,7 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    // ---- pulse: the calls of the period picked in its menu, red where one failed
+    // ---- pulse: the calls of the period picked in its menu, red for what failed
     const pulsePanel = (w: number) => {
       const period = PERIODS.find(p => p.minutes === v.pulseFor) ?? PERIODS[0]
       // Where its bars do not fit, there are fewer, each standing for a multiple of that time.

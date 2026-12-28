@@ -64,6 +64,14 @@ const crystal = (x: number, wide: number, tall: number): readonly [string, strin
   return [`M${left} ${PULSE}V${side}L${middle} ${tip}V${PULSE}Z`, `M${middle} ${PULSE}V${tip}L${right} ${side}V${PULSE}Z`, `M${left} ${side}L${middle} ${tip}L${right} ${side}L${middle} ${low}Z`]
 }
 
+// What failed of a crystal, red from its foot up: never so little that it is not seen, nor so much that it covers the top.
+const failed = (x: number, wide: number, tall: number, share: number): readonly [string, string, string] => {
+  const [left, middle, right] = [x - wide / 2, x, x + wide / 2].map(n)
+  const top = n(PULSE - Math.max(4, Math.min(share * tall, tall - Math.min(9, tall * 0.6))))
+
+  return [`M${left} ${PULSE}V${top}H${middle}V${PULSE}Z`, `M${middle} ${PULSE}V${top}H${right}V${PULSE}Z`, '']
+}
+
 const CLAW = '<path d="M-3 14Q-4 -4 14 -3Q5 1 3 4Q1 8 -3 14Z"/>'
 
 export const dragonArt = (ink: typeof DARK): Art => ({
@@ -146,7 +154,8 @@ export const dragonArt = (ink: typeof DARK): Art => ({
     const column = width / Math.max(1, list.length)
     const wide = Math.min(11, column * 0.84)
     // The crystals of one color are one path a side, for a short drawing: it is sent again at every redraw.
-    const sides = new Map<string, [string, string, string]>()
+    // Red comes last, over the rest.
+    const sides = new Map([...ink.greens, ink.red].map(hue => [hue, ['', '', '']]))
     const empty: string[] = []
 
     list.forEach((bar, i) => {
@@ -157,16 +166,17 @@ export const dragonArt = (ink: typeof DARK): Art => ({
         return
       }
 
-      const hue = bar.errors > 0 ? ink.red : ink.greens[i % 3]!
-      const drawn = sides.get(hue) ?? ['', '', '']
-      sides.set(hue, drawn)
-      crystal(x, wide, 6 + bar.level * 8.6).forEach((d, side) => (drawn[side] += d))
+      const tall = 6 + bar.level * 8.6
+      const share = bar.errors / bar.calls
+      const add = (hue: string, drawn: readonly string[]) => drawn.forEach((d, side) => (sides.get(hue)![side] += d))
+      add(share >= 1 ? ink.red : ink.greens[i % 3]!, crystal(x, wide, tall))
+      if (share > 0 && share < 1) add(ink.red, failed(x, wide, tall, share))
     })
 
     return svg(
       width,
       PULSE,
-      stroke(empty.join(''), ink.empty, 2) + [...sides].map(([hue, [left, right, top]]) => path(left, lit(hue, 0.42)) + path(right, dark(hue, 0.22)) + path(top, lit(hue, 0.72))).join(''),
+      stroke(empty.join(''), ink.empty, 2) + [...sides].filter(([, [left]]) => left !== '').map(([hue, [left = '', right = '', top = '']]) => path(left, lit(hue, 0.42)) + path(right, dark(hue, 0.22)) + path(top, lit(hue, 0.72))).join(''),
     )
   },
 
