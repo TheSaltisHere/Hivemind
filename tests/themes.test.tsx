@@ -70,6 +70,10 @@ test('/hivemind theme saves a theme and paints it, and retro brings the old wind
   expect(saved.get('theme')).toBe('dragon')
   expect(last(sets)?.colors?.label).toBe('Dragon')
 
+  // As the menu writes it, with a space.
+  expect(await theme($, 'Star  map')).toBe('Theme: Star map.')
+  expect(saved.get('theme')).toBe('star-map')
+
   await theme($, 'retro')
   expect(saved.get('theme')).toBe('retro')
   expect(last(sets)?.colors?.label).toBe('GitHub')

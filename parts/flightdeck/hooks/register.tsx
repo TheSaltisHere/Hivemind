@@ -1082,7 +1082,7 @@ export const register: Register = (on, options) => {
         {m.speed && art && w >= 40 ? (
           <Box justifyContent="space-between">
             <Text color={C.dim}>{`last req  ${fmtSpeed(m.speed)}`}</Text>
-            {pictured(art.speed((w - 28) * CELL, m.speed.ttftMs), 'the sooner it began, the more embers', w - 28)}
+            {pictured(art.speed((w - 28) * CELL, m.speed.ttftMs), 'the sooner it began, the more there is', w - 28)}
           </Box>
         ) : m.speed ? (
           <Text color={C.dim} wrap="truncate">{`last req  ${fmtSpeed(m.speed)}`}</Text>

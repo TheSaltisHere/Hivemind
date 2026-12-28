@@ -119,7 +119,7 @@ test('the hoard makes way for the text of the chat, and only for that', () => {
 test('the question picture wears the outfit, and is another picture than in Retro', () => {
   expect(asking(false, OUTFITS.dragon)).toContain('#3fc48a')
   expect(asking(false)).not.toContain('#3fc48a')
-  expect(asking(false, OUTFITS.dragon).length).toBeLessThan(131_072)
+  for (const theme of THEME_NAMES) expect(`${theme} ${asking(false, OUTFITS[theme]).length < 131_072}`).toBe(`${theme} true`)
 })
 
 test('the pet draws in a theme, and in Retro after the theme is left', async ($, on) => {

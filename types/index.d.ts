@@ -21,7 +21,7 @@ export type SkinSlot =
   | 'warn'
 
 // The themes there are, besides Retro.
-export type ThemeName = 'dragon'
+export type ThemeName = 'dragon' | 'ninja' | 'star-map' | 'departures' | 'tape-deck'
 
 // What /skin and the settings pane change. `skin` is a skin's name, or 'off'.
 export type Prefs = {

@@ -151,7 +151,7 @@ export const register: Register = (on, options) => {
   on('command.run', { command: 'hivemind' }, async ($, e, next) => {
     // Words are matched in lower case; the other parts get the same words.
     const args = e.args.trim().toLowerCase()
-    const [verb = '', name = ''] = args.split(/\s+/)
+    const [verb = '', ...words] = args.split(/\s+/)
 
     if (verb === 'off' || verb === 'on') {
       const off = verb === 'off'
@@ -165,7 +165,7 @@ export const register: Register = (on, options) => {
     }
 
     if (verb === 'theme') {
-      return { text: await theme($, name, options) }
+      return { text: await theme($, words.join('-'), options) }
     }
 
     if (verb === '' || verb === 'open') {

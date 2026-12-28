@@ -1,6 +1,6 @@
 // Dragon's dashboard: fire for what is used up, eggs for permissions, crystals for the pulse, gold for the level.
-import { CHECK, EDGE, EFFORT, FILL_HEIGHT, MARK, OUT, PULSE, ROW, at, blend, chance, circle, dark, held, lit, mix, n, path, poly, rect, stroke, svg } from './draw'
-import type { Art } from './draw'
+import { EDGE, FILL_HEIGHT, OUT, PULSE, ROW, at, blend, block, chance, checksOf, circle, dark, effortOf, held, lane, lit, marksOf, mix, n, path, placed, pointer, poly, pulseOf, range, rect, stroke, svg } from './draw'
+import type { Add, Art } from './draw'
 import type { Mode } from './theme'
 
 const EYE = '#16110a'
@@ -17,14 +17,14 @@ const LIGHT: typeof DARK = {
 export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 
 const MID = ROW / 2
-const range = (count: number) => Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => i)
 
 const EGG = 'M0 -9C5 -9 7.6 -1 7.6 2.6C7.6 7 4.4 9 0 9C-4.4 9 -7.6 7 -7.6 2.6C-7.6 -1 -5 -9 0 -9Z'
 const EGG_SCALES = [[-3, 3], [0, 3], [3, 3], [-1.5, 0.2], [1.5, 0.2], [0, -2.8], [-1.5, 5.8], [1.5, 5.8]].map(([x, y]) => `M${x! - 1.7} ${y! - 0.8}q1.7 2.6 3.4 0`).join('')
 
-const egg = (id: string, hue: string): string =>
-  `<radialGradient id="${id}s" cx=".34" cy=".33" r=".7"><stop stop-color="${lit(hue, 0.6)}"/><stop offset=".55" stop-color="${hue}"/><stop offset="1" stop-color="${dark(hue, 0.4)}"/></radialGradient>` +
-  `<g id="${id}">${path(EGG, `url(#${id}s)`)}${stroke(EGG_SCALES, dark(hue, 0.45), 0.9)}</g>`
+const egg = (hue: string): string =>
+  `<radialGradient id="${hue.slice(1)}" cx=".34" cy=".33" r=".7"><stop stop-color="${lit(hue, 0.6)}"/><stop offset=".55" stop-color="${hue}"/><stop offset="1" stop-color="${dark(hue, 0.4)}"/></radialGradient>` +
+  path(EGG, `url(${hue})`) +
+  stroke(EGG_SCALES, dark(hue, 0.45), 0.9)
 
 // Gold: `<use href="#c">` is a coin 11 across.
 const COIN =
@@ -54,22 +54,15 @@ function flame(x0: number, x1: number, thick: number, seed: number): string {
   return poly([...edge(-1), ...edge(1).reverse()], `url(#f${seed})`)
 }
 
-// A crystal's left side, right side and top, `tall` high.
-const crystal = (x: number, wide: number, tall: number): readonly [string, string, string] => {
+// A crystal's left side, right side and top.
+function crystal(add: Add, x: number, wide: number, tall: number, hue: string): void {
   const [left, middle, right] = [x - wide / 2, x, x + wide / 2].map(n)
   const top = PULSE - tall
   const slant = Math.min(6, tall * 0.4)
   const [tip, side, low] = [top, top + slant, top + slant * 1.5].map(n)
-
-  return [`M${left} ${PULSE}V${side}L${middle} ${tip}V${PULSE}Z`, `M${middle} ${PULSE}V${tip}L${right} ${side}V${PULSE}Z`, `M${left} ${side}L${middle} ${tip}L${right} ${side}L${middle} ${low}Z`]
-}
-
-// What failed of a crystal, red from its foot up: never so little that it is not seen, nor so much that it covers the top.
-const failed = (x: number, wide: number, tall: number, share: number): readonly [string, string, string] => {
-  const [left, middle, right] = [x - wide / 2, x, x + wide / 2].map(n)
-  const top = n(PULSE - Math.max(4, Math.min(share * tall, tall - Math.min(9, tall * 0.6))))
-
-  return [`M${left} ${PULSE}V${top}H${middle}V${PULSE}Z`, `M${middle} ${PULSE}V${top}H${right}V${PULSE}Z`, '']
+  add(lit(hue, 0.42), `M${left} ${PULSE}V${side}L${middle} ${tip}V${PULSE}Z`)
+  add(dark(hue, 0.22), `M${middle} ${PULSE}V${tip}L${right} ${side}V${PULSE}Z`)
+  add(lit(hue, 0.72), `M${left} ${side}L${middle} ${tip}L${right} ${side}L${middle} ${low}Z`)
 }
 
 const CLAW = '<path d="M-3 14Q-4 -4 14 -3Q5 1 3 4Q1 8 -3 14Z"/>'
@@ -109,20 +102,16 @@ export const dragonArt = (ink: typeof DARK): Art => ({
         stroke(`M${start + 9} ${MID}H${width - 6}`, ink.studs, 3.6, ' stroke-dasharray="0 18"') +
         `<g class="f">${fire}${sparks}</g>` +
         at(2.4, MID, 0.92, path('M-2 7Q-3 -3 2 -6L-1 -10L6 -7.400Q10 -7 13 -4.400L19 -3.400Q21 -1.6 19 -.600L12 .200L19 2.400Q18 4.6 15 4.400L9 4Q6 7 5 8Z', head) + circle(8, -3, 1.4, EYE)) +
-        (pace === undefined ? '' : poly([[xOf(pace) - 3.5, 0], [xOf(pace) + 3.5, 0], [xOf(pace), 4]], ink.pointer)),
+        (pace === undefined ? '' : pointer(xOf(pace), ink.pointer)),
     )
   },
 
   helper: (width, from, to, state) => {
     const hue = state === 'failed' ? ink.red : state === 'done' ? ink.green : ink.blue
-    const isShort = width < 72
-    const first = 21
-    const last = isShort ? width - 21 : width - 40
-    const xOf = (share: number) => first + held(share) * Math.max(0, last - first)
+    const { isShort, start, stop } = lane(width, from, to)
     const isFlying = state === 'running'
-    const stop = xOf(to)
-    const way = Math.max(0, stop - (isFlying ? 22 : 4) - xOf(from))
-    const trail = isShort || way < 2 ? '' : stroke(`M${Math.round(xOf(from))} 13h${Math.round(way)}`, hue, 2, ` stroke-dasharray="0 6" opacity="${isFlying ? 0.45 : 0.8}"`)
+    const way = Math.max(0, stop - (isFlying ? 22 : 4) - start)
+    const trail = isShort || way < 2 ? '' : stroke(`M${Math.round(start)} 13h${Math.round(way)}`, hue, 2, ` stroke-dasharray="0 6" opacity="${isFlying ? 0.45 : 0.8}"`)
     const flying =
       '<style>.fly{animation:fly 2s ease-in-out infinite}.wing{animation:wing 1s ease-in-out infinite}@keyframes fly{50%{transform:translateY(-.5px)}}@keyframes wing{50%{transform:scaleY(.7)}}</style>' +
       `<g class="fly">${at(stop, 13.6, 0.6, drake(hue))}</g>`
@@ -135,50 +124,19 @@ export const dragonArt = (ink: typeof DARK): Art => ({
     )
   },
 
-  checks: list => {
-    const hues = [...new Set(list.map(check => check.hue))]
+  checks: list =>
+    checksOf(list, { x: 8, y: MID, size: 0.92, one: egg, over: check => (check.isDenied ? stroke('M-7 0L-3 -2.500L0 1.500L3 -2.500L7 0', ink.fill, 2) : '') }),
 
-    return svg(
-      Math.max(1, list.length) * CHECK,
-      ROW,
-      `<defs>${hues.map((hue, i) => egg(`e${i}`, hue)).join('')}</defs>` +
-        list
-          .map((check, i) =>
-            at(8 + i * CHECK, MID, 0.92, `<use href="#e${hues.indexOf(check.hue)}"/>${check.isDenied ? stroke('M-7 0L-3 -2.500L0 1.500L3 -2.500L7 0', ink.fill, 2) : ''}`, check.isDim ? ' opacity=".5"' : ''),
-          )
-          .join(''),
-    )
-  },
-
-  pulse: (width, list) => {
-    const column = width / Math.max(1, list.length)
-    const wide = Math.min(11, column * 0.84)
-    // The crystals of one color are one path a side, for a short drawing: it is sent again at every redraw.
-    // Red comes last, over the rest.
-    const sides = new Map([...ink.greens, ink.red].map(hue => [hue, ['', '', '']]))
-    const empty: string[] = []
-
-    list.forEach((bar, i) => {
-      const x = column * (i + 0.5)
-
-      if (bar.level === 0) {
-        empty.push(`M${n(x - wide / 2)} ${PULSE - 1}h${n(wide)}`)
-        return
-      }
-
-      const tall = 6 + bar.level * 8.6
-      const share = bar.errors / bar.calls
-      const add = (hue: string, drawn: readonly string[]) => drawn.forEach((d, side) => (sides.get(hue)![side] += d))
-      add(share >= 1 ? ink.red : ink.greens[i % 3]!, crystal(x, wide, tall))
-      if (share > 0 && share < 1) add(ink.red, failed(x, wide, tall, share))
-    })
-
-    return svg(
-      width,
-      PULSE,
-      stroke(empty.join(''), ink.empty, 2) + [...sides].filter(([, [left]]) => left !== '').map(([hue, [left = '', right = '', top = '']]) => path(left, lit(hue, 0.42)) + path(right, dark(hue, 0.22)) + path(top, lit(hue, 0.72))).join(''),
-    )
-  },
+  pulse: (width, list) =>
+    pulseOf(width, list, {
+      most: 11,
+      empty: ink.empty,
+      whole: (add, x, wide, tall, i, isRed) => crystal(add, x, wide, tall, isRed ? ink.red : ink.greens[i % 3]!),
+      failed: (add, x, wide, _tall, red) => {
+        add(lit(ink.red, 0.42), block(x - wide / 2, PULSE - red, wide / 2, red))
+        add(dark(ink.red, 0.22), block(x, PULSE - red, wide / 2, red))
+      },
+    }),
 
   level: (width, share) => {
     const chest = 28
@@ -198,26 +156,25 @@ export const dragonArt = (ink: typeof DARK): Art => ({
   },
 
   consults: (width, line, isMoving) => {
-    const cells = [...line]
     const end = width - 20
     const yOf = (x: number) => 12 + Math.sin(x * 0.06) * 2.4
     const thick = (x: number) => 1 + (2.4 * x) / Math.max(1, end)
     const xs = range(end / 8 + 2).map(i => Math.min(end, i * 8))
     const body = poly([...xs.map(x => [x + 2, yOf(x) - thick(x)] as const), ...[...xs].reverse().map(x => [x + 2, yOf(x) + thick(x)] as const)], ink.purple)
     const spikes = range((end - 12) / 11).map(i => 8 + i * 11).map(x => `M${x - 4} ${n(yOf(x))}L${x + 1} ${n(yOf(x) - 4 - (5 * x) / end)}L${x + 5} ${n(yOf(x))}`).join('')
-    const placed = cells.map((cell, i) => ({ cell, x: 2 + (i / Math.max(1, cells.length - 1)) * end }))
-    const thinking = stroke(placed.filter(p => p.cell === '━').map(p => `M${n(p.x)} ${n(yOf(p.x))}h0`).join(''), '#ffffff', 2.8)
-    const asked = placed.filter(p => p.cell === '◆').map(p => poly([[p.x, yOf(p.x) - 7], [p.x + 5, yOf(p.x)], [p.x, yOf(p.x) + 7], [p.x - 5, yOf(p.x)]].map(([x, y]) => [Math.max(0, x!), y!] as const), ink.gold)).join('')
+    const { asked, thinking } = placed(line, end)
+    const thought = stroke(thinking.map(x => `M${n(x + 2)} ${n(yOf(x + 2))}h0`).join(''), '#ffffff', 2.8)
+    const gems = asked.map(x => at(Math.max(5, x + 2), yOf(x + 2), 1, path('M0 -7L5 0L0 7L-5 0Z', ink.gold))).join('')
     const head = at(end + 4, yOf(end), 1, path('M-6 4Q-6 -5 0 -5L-3 -10L5 -6Q12 -5 16 -1Q17 2 14 3L4 5Z', ink.purple) + circle(5, -2, 1.4, EYE))
 
     return svg(
       width,
       ROW,
-      `<style>${isMoving ? '.swim{animation:swim 2s ease-in-out infinite}@keyframes swim{50%{transform:translateY(-2px)}}' : ''}</style><g class="swim">${path(spikes, lit(ink.purple, 0.35))}${body}${head}${thinking}${asked}</g>`,
+      `<style>${isMoving ? '.swim{animation:swim 2s ease-in-out infinite}@keyframes swim{50%{transform:translateY(-2px)}}' : ''}</style><g class="swim">${path(spikes, lit(ink.purple, 0.35))}${body}${head}${thought}${gems}</g>`,
     )
   },
 
-  effort: (steps, of) => svg(EFFORT, ROW, range(of).map(i => rect(i * 6.5, 13 - i * 2.5, 4.5, 4 + i * 2.5, i < steps ? ink.orange : ink.empty, ' rx="1.4"')).join('')),
+  effort: (steps, of) => effortOf(steps, of, ink.orange, ink.empty),
 
   speed: (width, ttftMs) => {
     const count = Math.round(held(500 / Math.max(1, ttftMs)) * (width / 5))
@@ -225,21 +182,8 @@ export const dragonArt = (ink: typeof DARK): Art => ({
     return svg(width, ROW, range(count).map(i => circle(4 + (i / count) * (width - 8), MID + Math.sin(i * 1.7) * (2 + (i / count) * 3), 1.4 + (i / count) * 0.9, i % 3 ? ink.orange : ink.gold, ` opacity="${(0.5 + (i / count) * 0.5).toFixed(2)}"`)).join(''))
   },
 
-  marks: list => {
-    const hues = [...new Set(list.map(mark => mark.hue))]
-    const gem = 'M5 4L9.6 10L5 16L.4 10Z'
-
-    return svg(
-      Math.max(1, list.length) * MARK,
-      ROW,
-      `${list.some(mark => mark.kind === 'lit') ? '<style>.lit{animation:lit 2s ease-in-out infinite}@keyframes lit{50%{opacity:.1}}</style>' : ''}<defs>${hues.map((hue, i) => blend(`g${i}`, [lit(hue, 0.55), hue])).join('')}</defs>` +
-        list
-          .map(({ hue, kind }, i) =>
-            at(i * MARK, 0, 1, kind === 'hollow' ? stroke('M5 5L8.6 10L5 15L1.4 10Z', hue, 1.2) : (kind === 'lit' ? circle(5, 10, 6, hue, ' class="lit" opacity=".4"') : '') + path(gem, `url(#g${hues.indexOf(hue)})`)),
-          )
-          .join(''),
-    )
-  },
+  marks: list =>
+    marksOf(list, (hue, isHollow) => (isHollow ? stroke('M0 -5L3.6 0L0 5L-3.6 0Z', hue, 1.2) : path('M0 -6L4.6 0L0 6L-4.6 0Z', hue) + path('M0 -6L4.6 0L0 1.5L-4.6 0Z', lit(hue, 0.45)))),
 })
 
 /** A tool's row: an egg, that rocks while the tool runs. */
@@ -247,5 +191,5 @@ export const eggIcon = (hue: string, isMoving: boolean): string =>
   svg(
     16,
     ROW,
-    `${isMoving ? '<style>.egg{transform-origin:8px 19px;animation:egg 1s ease-in-out infinite}@keyframes egg{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}</style>' : ''}<defs>${egg('e', hue)}</defs><g class="egg">${at(8, MID, 1, '<use href="#e"/>')}</g>`,
+    `${isMoving ? '<style>.egg{transform-origin:8px 19px;animation:egg 1s ease-in-out infinite}@keyframes egg{25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}</style>' : ''}<g class="egg">${at(8, MID, 1, egg(hue))}</g>`,
   )

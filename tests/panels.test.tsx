@@ -600,11 +600,11 @@ const BUSY = {
 // The words alone: a theme draws the marks and the bars.
 const wordsOf = (tree: unknown) => textOf(tree as Drawn).replace(/[\s▰▱▮▯■●○◐◆◇━─·✗✓]/g, '')
 
-for (const columns of [24, 34, 46, 66, 120])
-  test(`Dragon says what Retro says at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
+for (const [theme, columns] of THEME_NAMES.flatMap(name => [24, 34, 46, 66, 120].map(size => [name, size] as const)))
+  test(`${theme} says what Retro says at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
     const { state } = await started($, on, BUSY)
     const retro = await $.ui.render(PANE(columns, 'desktop'))
-    state.set('theme', 'dragon')
+    state.set('theme', theme)
     state.set('windowMode', 'dark')
     const themed = await $.ui.render(PANE(columns, 'desktop'))
 
@@ -626,9 +626,12 @@ test('a theme says what Retro says with its helpers on cards, and in the small s
     state.set('view', view)
     state.set('theme', null)
     const retro = wordsOf(await $.ui.render(PANE(66, 'desktop')))
-    state.set('theme', 'dragon')
     state.set('windowMode', 'dark')
-    expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(retro)
+
+    for (const theme of THEME_NAMES) {
+      state.set('theme', theme)
+      expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(retro)
+    }
   }
 })
 
