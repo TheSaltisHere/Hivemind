@@ -35,12 +35,13 @@ const tool = (name: string) => ({ kind: 'tool', index: 1, id: 'c1', name, ref: 2
 const input = (text: string, ref: number) => ({ kind: 'input', index: 1, json: text, ref })
 const RESULT = { turnId: 't', index: 0, answer: 'hi', toolUses: [], stopReason: 'tool_use', usage: null }
 
+const PIECES = [
+  { kind: 'text', index: 0, text: 'hi', ref: 1 }, tool('Write'), input('{"file_path":"/a/b.py",', 3),
+  input('"content":"' + 'x'.repeat(9000), 4), input('"}', 5),
+  { kind: 'stop', stopReason: 'tool_use', usage: null, ref: 6 },
+]
+
 test('it puts the beanie on while the code is being written, and passes every piece on', async ($, on) => {
-  const PIECES = [
-    { kind: 'text', index: 0, text: 'hi', ref: 1 }, tool('Write'), input('{"file_path":"/a/b.py",', 3),
-    input('"content":"' + 'x'.repeat(9000), 4), input('"}', 5),
-    { kind: 'stop', stopReason: 'tool_use', usage: null, ref: 6 },
-  ]
   on('turn.step', async function* () {
     for (const piece of PIECES) yield piece as never
     return RESULT as never
@@ -55,9 +56,6 @@ test('it puts the beanie on while the code is being written, and passes every pi
   got.push((await stream.next()).value, (await stream.next()).value)
   await ui.advance(500)
   expect(await drawn(ui)).toContain(BEANIE)
-  // Long after a tool call's own moment would be over, it still writes.
-  await ui.advance(12_000)
-  expect(await drawn(ui)).toContain(BEANIE)
 
   let last = await stream.next()
   for (; last.done !== true; last = await stream.next()) got.push(last.value)
@@ -65,6 +63,21 @@ test('it puts the beanie on while the code is being written, and passes every pi
   expect(last.value).toEqual(RESULT)
   await ui.advance(2500)
   expect((await drawn(ui)).includes(BEANIE)).toBe(false)
+  await ui.unmount()
+})
+
+// Apart from the test above: every look at the pet during a reply costs half a second, and a test has five.
+test('long after a tool call’s own moment would be over, it still writes', async ($, on) => {
+  on('turn.step', async function* () {
+    for (const piece of PIECES) yield piece as never
+    return RESULT as never
+  })
+  const ui = (await $.ui.mount(BESIDE)) as unknown as Ui
+  const stream = $.turn.step({ turnId: 't', index: 0, model: 'm', messageCount: 1 } as never) as unknown as AsyncGenerator<unknown, unknown>
+  for (let piece = 0; piece < 3; piece += 1) await stream.next()
+  await ui.advance(12_000)
+  expect(await drawn(ui)).toContain(BEANIE)
+  while ((await stream.next()).done !== true);
   await ui.unmount()
 })
 

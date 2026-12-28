@@ -59,8 +59,8 @@ for (const theme of THEME_NAMES) {
   })
 }
 
-test('a dressed pet keeps its shape on half pixels, wherever a scene puts it', () => {
-  for (const theme of THEME_NAMES) {
+for (const theme of THEME_NAMES) {
+  test(`${theme}: a dressed pet keeps its shape on half pixels, wherever a scene puts it`, () => {
     const inks = new Set(OUTFITS[theme].inks)
     for (const pose of POSE_NAMES) {
       for (const tick of [0, 7, 13, 35, 50]) {
@@ -69,8 +69,8 @@ test('a dressed pet keeps its shape on half pixels, wherever a scene puts it', (
         expect(`${pose} ${tick} ${off.length < 12}`).toBe(`${pose} ${tick} true`)
       }
     }
-  }
-})
+  })
+}
 
 test('a theme dresses the pet in place of the costume of its scene, and keeps the tool of the job', () => {
   const colors = (pose: Pose, outfit?: (typeof OUTFITS)['dragon']) => new Set(sprite({ pose, tick: 9, helpers: 0, gaze: 0, outfit }).map(p => p.color))
