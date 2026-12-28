@@ -8,6 +8,8 @@ import type { At, Pixel } from './pixels'
 export function little(small: At, outfit?: Outfit): Pixel[] {
   return [
     ...(outfit === undefined ? [] : [small(0.5, -0.5, 9, 8, LINE), small(-0.5, 2.5, 11, 3, LINE), small(1.5, 7, 2, 2.5, LINE), small(6.5, 7, 2, 2.5, LINE)]),
+    // What it wears has the line too, or a pale horn is lost on a light window.
+    ...(outfit?.mark ?? []).filter(({ h }) => h > 1).map(({ x, y, w, h }) => small(x - 0.5, y - 0.5, w + 1, h + 1, LINE)),
     small(2, 7, 1, 2, SHADE),
     small(7, 7, 1, 2, SHADE),
     small(0, 3, 10, 2),

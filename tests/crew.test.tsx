@@ -1,11 +1,11 @@
-import { PITCH, crewPixels, muster, seatsFor } from '../parts/pet/hooks/crew'
+import { PITCH, crewPixels, muster, pitchFor, seatsFor } from '../parts/pet/hooks/crew'
 import type { Crew, Mate } from '../parts/pet/hooks/crew'
 import { onLight } from '../parts/pet/hooks/daylight'
-import { STAGE_H, STAGE_ROWS, scene, setOut } from '../parts/pet/hooks/moves'
+import { STAGE_H, STAGE_ROWS, go, scene, setOut } from '../parts/pet/hooks/moves'
 import { isAwake } from '../parts/pet/hooks/pet'
 import { GREEN } from '../parts/pet/hooks/pixels'
 import type { Pixel } from '../parts/pet/hooks/pixels'
-import type { Helper, Work } from '../types'
+import type { Helper, PetProps, Work } from '../types'
 import { expect, test } from 'claude-code/testing'
 import { boxesOf } from './stage'
 
@@ -20,7 +20,7 @@ const WORK: Work[] = [
 const FLOOR = STAGE_H
 const WIDTH = 380
 const HOME = WIDTH - 42 // the pet's corner
-const ENV = { home: HOME, pet: HOME, seats: 4, isStill: false }
+const ENV = { home: HOME, pet: HOME, seats: 4, pitch: PITCH, isStill: false }
 const NONE: Crew = { mates: [], more: 0 }
 
 // An agent's little one as the pet is told: its newest call, how many it has made, and whether that call is over.
@@ -102,7 +102,7 @@ test('two agents at once: each act follows its own call', async ($, on) => {
     view: {}, isWorking: true } } as never)) as unknown as Ui
   await ui.advance(2000)
 
-  // With 56 columns of stage, seat 0 (a1) is drawn about columns 36 to 42, seat 1 (a2) about 30 to 36.
+  // With 56 columns of stage, seat 0 (a1) is drawn about columns 36 to 42, seat 1 (a2) about 26 to 32.
   const drawnIn = async (from: number, to: number) => {
     const found = await ui.findAll({ type: 'Box', in: 'pet' })
 
@@ -116,7 +116,7 @@ test('two agents at once: each act follows its own call', async ($, on) => {
   for (let i = 0; i < 4; i += 1) {
     await ui.advance(250)
     a1Blue ||= (await drawnIn(36, 42)).includes(BLUE_LINE)
-    a2Blue ||= (await drawnIn(30, 36)).includes(BLUE_LINE)
+    a2Blue ||= (await drawnIn(26, 32)).includes(BLUE_LINE)
   }
 
   finish()
@@ -220,20 +220,55 @@ test('six agents: four mates and two waiting; one leaves, the fifth takes its se
 
 test('a narrow stage has fewer seats; none, and the pet carries up to two as before; text close by, nobody left of it', () => {
   expect([seatsFor(HOME, 14), seatsFor(60, 14), seatsFor(40, 14)]).toEqual([4, 1, 0])
-  expect(seatsFor(HOME, 250)).toBe(3)
+  expect(seatsFor(HOME, 250)).toBe(2)
 
   const four: Helper[] = ['a', 'b', 'c', 'd'].map(id => h(id, 'thinking', 0, true))
   const none = run(NONE, four, 3, { ...ENV, seats: 0 })
   expect([none.mates.length, none.more]).toEqual([0, 4])
 
   const close = run(NONE, four, 12, { ...ENV, seats: seatsFor(HOME, 250) })
-  expect(close.mates.length).toBe(3)
+  expect(close.mates.length).toBe(2)
   expect(close.mates.every(m => m.x - 9 >= 250)).toBe(true)
+})
+
+test('the seats spread over the room there is, never closer than two bodies and a prop, and keep clear of the text', () => {
+  expect([14, 160, 200, 250].map(low => pitchFor(HOME, low))).toEqual([56, 40, 32, 32])
+
+  for (const home of [120, 182, 260, HOME, 500]) {
+    for (let low = 14; low < home; low += 6) {
+      const count = seatsFor(home, low)
+      const last = home - 28 - Math.max(0, count - 1) * pitchFor(home, low)
+      expect(count === 0 || last - 9 >= low).toBe(true)
+    }
+  }
+})
+
+test('the pet does not walk through its helpers: it goes to its corner while they work, and walks again after', () => {
+  const props = (helpers: Helper[]) => ({ isWorking: true, helpers, won: { count: 0, win: 'none' } }) as unknown as PetProps
+  const walk = (start: ReturnType<typeof setOut>, helpers: Helper[]) => {
+    let going = start
+    for (let i = 0; i < 160; i += 1) going = go(going, { pose: 'typing', props: props(helpers), width: WIDTH, beneath: [], isStill: false })
+    return going
+  }
+  const alone = walk(setOut(WIDTH), [])
+  expect(alone.x < HOME - 40).toBe(true)
+  const withHelper = walk(alone, [h('a', 'reading')])
+  expect(withHelper.x).toBe(HOME)
+  expect(walk(withHelper, [h('a', 'reading', 1, false, 'good')]).x < HOME - 40).toBe(true)
+})
+
+test('a window made wider or narrower takes the helpers along with the corner, at once', () => {
+  const four: Helper[] = ['a', 'b', 'c', 'd'].map(id => h(id, 'reading'))
+  const there = run(NONE, four, 40)
+  for (const by of [-120, 240]) {
+    const after = run(there, four, 1, { ...ENV, home: HOME + by, pet: HOME + by })
+    expect(after.mates.map(m => m.x)).toEqual(there.mates.map(m => m.x + by))
+  }
 })
 
 test('a mate whose seat goes away while its agent works leaves; its agent waits or takes a free seat', () => {
   const four: Helper[] = ['a', 'b', 'c', 'd'].map(id => h(id, 'reading', 1, false))
-  let now = run(NONE, four, 30) // the last seat is far off: a run of about 19 ticks
+  let now = run(NONE, four, 30) // the last seat is far off: a run of about 23 ticks
   expect(now.mates.map(m => m.phase)).toEqual(['at', 'at', 'at', 'at'])
 
   now = run(now, four, 48, { ...ENV, seats: 2 })
@@ -348,7 +383,7 @@ test('an agent that ends with a reason other than an answer shows no check', asy
   await $.turn.complete({ reason: 'answer', text: '', turnId: 't2', agentId: 'a2' } as never)
   await ui.advance(250)
   // a1 failed: no check in its zone (columns 36 to 42); a2 answered: a check in its zone (30 to 36).
-  expect([(await colorsIn(ui, 36, 42)).includes(GREEN), (await colorsIn(ui, 30, 36)).includes(GREEN)]).toEqual([false, true])
+  expect([(await colorsIn(ui, 36, 42)).includes(GREEN), (await colorsIn(ui, 26, 32)).includes(GREEN)]).toEqual([false, true])
   await ui.unmount()
 })
 
@@ -510,8 +545,8 @@ test('text beside the pet takes the seats only after a while, not at every passi
 
   await ui.setBeneath(text)
   await ui.advance(1000)
-  // The farthest one, about columns 20 to 23, would have run off by now.
-  const isSeated = (await colorsIn(ui, 20, 23)).includes('#d97757')
+  // The farthest one, about columns 8 to 11, would have run off by now.
+  const isSeated = (await colorsIn(ui, 8, 11)).includes('#d97757')
   await ui.setBeneath([])
   await ui.advance(1000)
   await ui.setBeneath(text)

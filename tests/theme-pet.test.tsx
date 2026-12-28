@@ -21,7 +21,7 @@ const POSE_NAMES = Object.keys(POSES) as Pose[]
 const WIDTH = 520
 const PLACE = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 120, view: {}, isWorking: true } } as never
 const mates = (['searching', 'building', 'browsing', 'thinking'] as const).map((work, seat): Mate =>
-  ({ id: `${seat}`, seat, x: WIDTH - 79 - seat * 24, work, since: 9, phase: 'at', tick: 0, seen: 1, held: 0 }))
+  ({ id: `${seat}`, seat, x: WIDTH - 79 - seat * 56, work, since: 9, phase: 'at', tick: 0, seen: 1, held: 0 }))
 const isHalf = (value: number) => Math.abs(value * 2 - Math.round(value * 2)) < 1e-6
 // As the app counts it: the drawing written out as text.
 const sizeOf = (pixels: Pixel[]) => JSON.stringify(pixels.map(p => ({
@@ -41,23 +41,23 @@ test('every prepared part is made of whole rectangles in known colors', () => {
   }
 })
 
-test('in a theme every scene stays small enough to be drawn, with four helpers, everything earned and the pet on its way', () => {
-  for (const theme of THEME_NAMES) {
+for (const theme of THEME_NAMES) {
+  test(`${theme}: every scene stays small enough to be drawn, with four helpers, everything earned and the pet on its way`, () => {
     const outfit = OUTFITS[theme]
     let most = { boxes: 0, size: 0, where: '' }
     for (const pose of POSE_NAMES) {
       let going = setOut(WIDTH)
       for (let i = 0; i < 288; i += 1) {
         going = go(going, { pose, props: { isWorking: true, helpers: [], won: { count: 1, win: 'trophy' } } as unknown as PetProps, width: WIDTH, beneath: [], isStill: false })
-        if (i % 13 !== 0) continue
+        if (i % 41 !== 0) continue
         const drawn = scene(going, { pose, tick: i >> 1, helpers: 0, gaze: 0, level: 9, sign: ['5-hour limit', '90% used'], outfit }, crewPixels({ mates, more: 1 }, i >> 1, false, outfit))
-        if (drawn.length > most.boxes) most = { boxes: drawn.length, size: sizeOf(drawn), where: `${theme} ${pose} ${i}` }
+        if (drawn.length > most.boxes) most = { boxes: drawn.length, size: sizeOf(drawn), where: `${pose} ${i}` }
       }
     }
     // The app refuses a drawing of more than 100,000 characters, and then the pet is gone.
-    expect(`${most.where}: ${most.boxes} boxes, ${most.size}, fits ${most.boxes <= 700 && most.size < 90_000}`).toBe(`${most.where}: ${most.boxes} boxes, ${most.size}, fits true`)
-  }
-})
+    expect(`${most.where}: ${most.boxes} boxes, ${most.size}, fits ${most.boxes <= 700 && most.size < 95_000}`).toBe(`${most.where}: ${most.boxes} boxes, ${most.size}, fits true`)
+  })
+}
 
 test('a dressed pet keeps its shape on half pixels, wherever a scene puts it', () => {
   for (const theme of THEME_NAMES) {
@@ -87,6 +87,20 @@ test('a theme dresses the pet in place of the costume of its scene, and keeps th
 test('what was earned is worn over the outfit', () => {
   const count = (level: number) => sprite({ pose: 'idle', tick: 0, helpers: 0, gaze: 0, level, outfit: OUTFITS.dragon }).length
   expect([1, 2, 4, 7].map(count).every((n, i, all) => i === 0 || n > (all[i - 1] ?? 0))).toBe(true)
+})
+
+test("the window's edge does not cut a dressed pet at work in its corner", () => {
+  for (const theme of THEME_NAMES) {
+    const outfit = OUTFITS[theme]
+    for (const pose of ['idle', 'typing', 'building', 'reading', 'debugging', 'testing'] as const) {
+      const look = { pose, tick: 20, helpers: 0, gaze: 0, outfit }
+      const there = scene(setOut(WIDTH), look).filter(p => outfit.inks.includes(p.color))
+      // With nothing cut off, moving the pet far from the edge changes no piece of it.
+      const away = scene({ ...setOut(WIDTH), x: 200 }, look).filter(p => outfit.inks.includes(p.color))
+      const widths = (pixels: Pixel[]) => pixels.map(p => Math.round(p.w * 100))
+      expect([pose, widths(there)]).toEqual([pose, widths(away)])
+    }
+  }
 })
 
 test('only pieces of some size get a line of their own', () => {

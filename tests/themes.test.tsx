@@ -138,10 +138,14 @@ test('a refused message style leaves the theme without it', async ($, on) => {
   expect(last(sets)?.style).toBeUndefined()
 })
 
-test('a theme keeps its own background on a computer of the other kind', async ($, on) => {
-  const { sets } = computer(on, new Map<string, unknown>([['theme', 'dragon']]), { isDark: false })
+test('a theme is light on a light computer, and dark there once Dark is saved', async ($, on) => {
+  const saved = new Map<string, unknown>([['theme', 'dragon']])
+  const { clock, sets } = computer(on, saved, { isDark: false })
   await $.session.start(start)
-  expect(last(sets)?.overrideColorScheme).toBe('dark')
+  expect([last(sets)?.overrideColorScheme, last(sets)?.backdrop, last(sets)?.colors?.label]).toEqual(['light', { color: THEMES.dragon('light').ground }, 'Dragon'])
+  saved.set('look', 'dark')
+  await clock.advance(6000)
+  expect([last(sets)?.overrideColorScheme, last(sets)?.backdrop]).toEqual(['dark', { color: THEMES.dragon('dark').ground }])
 })
 
 const light = (hex: string) => {
@@ -155,9 +159,11 @@ const light = (hex: string) => {
 }
 const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05)
 
-for (const name of THEME_NAMES) {
-  test(`${name}: the app paints it, and everything written in it can be read`, () => {
-    const { ground, ink, mode, problems, style } = THEMES[name]()
+const BOTH = THEME_NAMES.flatMap(name => (['dark', 'light'] as const).map(mode => [name, mode] as const))
+
+for (const [name, mode] of BOTH) {
+  test(`${name}, ${mode}: the app paints it, and everything written in it can be read`, () => {
+    const { ground, ink, problems, style } = THEMES[name](mode)
     const bubble = style.UserMessage as { color: string; backgroundColor: string }
 
     expect(problems.filter(line => line.startsWith('Desktop won\'t paint'))).toEqual([])
@@ -186,7 +192,7 @@ test('a tool row wears the theme, and a failed one is red', async ($, on) => {
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock'] }) as never)
   computer(on, new Map<string, unknown>([['theme', 'dragon']]))
   await $.session.start(start)
-  const { mark, palette } = THEMES.dragon().skin
+  const { mark, palette } = THEMES.dragon('dark').skin
 
   const done = await row($)
   expect(done).toContain(JSON.stringify(mark!.draw(mark!.hue, false)))
@@ -218,11 +224,11 @@ test('a terminal keeps its rows in every theme', async ($, on) => {
 })
 
 test("every theme's chat colors can be read, on the window and on a code card", () => {
-  for (const name of THEME_NAMES) {
-    const { skin, ink, ground } = THEMES[name]()
+  for (const [name, mode] of BOTH) {
+    const { skin, ink, ground } = THEMES[name](mode)
     const { surface, zebra, border: _border, ...text } = skin.palette
     for (const [slot, color] of [...Object.entries(text), ['mark', skin.mark?.hue ?? text.fg]] as [string, string][]) {
-      for (const behind of [String(ground), ink.fill, surface, zebra]) expect([name, slot, behind, contrast(color, behind) >= 4.5]).toEqual([name, slot, behind, true])
+      for (const behind of [String(ground), ink.fill, surface, zebra]) expect([name, mode, slot, behind, contrast(color, behind) >= 4.5]).toEqual([name, mode, slot, behind, true])
     }
   }
 })

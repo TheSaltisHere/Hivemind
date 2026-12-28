@@ -796,7 +796,7 @@ export const register: Register = (on, options) => {
     // On a window the mod painted, the panel takes the window's own colours, and a theme's own things where pictures are drawn.
     const isPainted = e.surface === 'desktop' || e.surface === 'mobile'
     const themeName = await read($, themeAtom)
-    const theme = isPainted && themeName !== null ? THEMES[themeName]() : null
+    const theme = isPainted && mode !== null && themeName !== null ? THEMES[themeName](mode) : null
     const C = theme?.ink ?? colorsFor(isPainted ? mode : null)
     const art = 'Svg' in els ? (theme?.art ?? null) : null
     const [m, stored, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, wt, spendKept] = await Promise.all([
@@ -1113,7 +1113,7 @@ export const register: Register = (on, options) => {
           {art ? (
             pictured(art.consults((w - 4) * CELL, tl, advising), 'when the architect was asked', w - 4)
           ) : (
-            <Text color={C.arch} wrap="truncate-middle">
+            <Text color={C.arch} wrap="truncate-middle" {...(isPainted && mono ? { mono: true } : {})}>
               {tl}
             </Text>
           )}
@@ -1507,19 +1507,23 @@ export const register: Register = (on, options) => {
               const isViewed = viewed === c.id
               return (
                 <Box columnGap={1}>
-                  {art && !isViewed && c.status === 'running' ? (
-                    spanned([{ text: '●', color: C.agent }])
-                  ) : (
-                    <Text color={statusColor(c)} bold={isViewed}>
-                      {isViewed ? '▶' : glyph(c)}
-                    </Text>
-                  )}
+                  {/* A window's marks are not all as wide as each other: in a box of their own the lanes still start on one line. */}
+                  <Box width={isPainted ? MARK / CELL : 1} flexShrink={0}>
+                    {art && !isViewed && c.status === 'running' ? (
+                      spanned([{ text: '●', color: C.agent }])
+                    ) : (
+                      <Text color={statusColor(c)} bold={isViewed}>
+                        {isViewed ? '▶' : glyph(c)}
+                      </Text>
+                    )}
+                  </Box>
                   <Box width={labelW} flexShrink={0}>
                     <Button key={`card-${c.id}`} plain hotkey={String(i + 1)} label={shorten(cardTitle(c), labelW - 3)} onPress={expandOnPress(c.id)} />
                   </Box>
                   {flight(c, barW, (gm?.before ?? 0) / barW, ((gm?.before ?? 0) + (gm?.bar ?? 1)) / barW) ?? (
                     <Box flexShrink={0}>
-                      <Text>
+                      {/* One column a character, which only a mono font gives on a window. */}
+                      <Text {...(isPainted && mono ? { mono: true } : {})}>
                         <Text color={C.line}>{'·'.repeat(gm?.before ?? 0)}</Text>
                         <Text color={statusColor(c)}>{'━'.repeat(gm?.bar ?? 1)}</Text>
                         <Text color={C.line}>{'·'.repeat(gm?.after ?? 0)}</Text>
@@ -1886,32 +1890,28 @@ export const register: Register = (on, options) => {
       column(panels, W)
     )
 
+    // The frame's own title names the pane, so HIVEMIND is the first to go, then the architect, who has a panel. A window's
+    // capitals are wider than a column.
+    const model: Piece = {
+      spans: [
+        { text: modelName.toUpperCase(), color: C.main, bold: true },
+        wt ? { text: ' WAITING', color: C.amber, bold: true } : { text: m.isRunning ? ' WORKS' : ' IDLE', bold: true },
+      ],
+    }
+    const onCall: Piece = {
+      spans: [
+        { text: '· ', color: C.dim, bold: true },
+        { text: 'ARCHITECT', color: C.arch, bold: true },
+        { text: advising ? ' ADVISING' : ' ON CALL', bold: true },
+      ],
+    }
+    const withArchitect = showArchitect ? [model, onCall] : [model]
+    const titles = [[{ spans: [{ text: 'HIVEMIND', bold: true }, { text: ' ·', color: C.dim, bold: true }] }, ...withArchitect], withArchitect]
+    const titleThatFits = titles.find(pieces => pieces.reduce((sum, piece) => sum + widthOf(piece) + 1, -1) * (isPainted ? 1.15 : 1) <= W) ?? [model]
+
     return (
       <Box flexDirection="column" width={W}>
-        {/* Below 40 columns the frame's own title names the pane, so the header starts at the model. */}
-        {line(
-          [
-            W >= 40 ? { spans: [{ text: 'HIVEMIND', bold: true }, { text: ' ·', color: C.dim, bold: true }] } : null,
-            {
-              spans: [
-                { text: modelName.toUpperCase(), color: C.main, bold: true },
-                wt ? { text: ' WAITING', color: C.amber, bold: true } : { text: m.isRunning ? ' WORKS' : ' IDLE', bold: true },
-              ],
-            },
-            showArchitect
-              ? {
-                  spans: [
-                    { text: '· ', color: C.dim, bold: true },
-                    { text: 'ARCHITECT', color: C.arch, bold: true },
-                    { text: advising ? ' ADVISING' : ' ON CALL', bold: true },
-                  ],
-                }
-              : null,
-          ],
-          W,
-          1,
-          'center',
-        )}
+        {line(titleThatFits, W, 1, 'center')}
         {waitingRow(W, true)}
         <Box key="legend" justifyContent="center" columnGap={2} marginBottom={legendGap} {...(art && wt ? { marginTop: 0.5 } : {})}>
           {legend.map(l => (
@@ -1930,8 +1930,7 @@ export const register: Register = (on, options) => {
               options={CHOICES.map(value => ({ value, label: labelOf(value) }))}
               onSelect={value => (isChoice(value) ? chooseTheme($, value) : undefined)}
             />
-            {/* A theme is light or dark by itself. */}
-            {(chosenTheme() === 'auto' || chosenTheme() === 'retro' ? LOOKS : []).map(name => (
+            {LOOKS.map(name => (
               <Button key={`look-${name}`} variant={name === look ? 'primary' : 'secondary'} onPress={() => chooseLook($, name)}>
                 {LOOK_LABELS[name]}
               </Button>

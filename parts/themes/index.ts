@@ -1,18 +1,18 @@
 import type { ThemeName } from '../../types'
 import { dragon } from './dragon'
-import type { Theme } from './theme'
+import type { Mode, Theme } from './theme'
 
 /** What a person can choose: a theme, today's look as Retro, or the first theme that goes with the window. */
 export type Choice = ThemeName | 'auto' | 'retro'
 
 // A theme's hundred colors are worked out once, when it is first shown.
-const once = (make: () => Theme): (() => Theme) => {
-  let made: Theme | undefined
+const once = (make: (mode: Mode) => Theme): ((mode: Mode) => Theme) => {
+  const made: Partial<Record<Mode, Theme>> = {}
 
-  return () => (made ??= make())
+  return mode => (made[mode] ??= make(mode))
 }
 
-export const THEMES: Record<ThemeName, () => Theme> = { dragon: once(dragon) }
+export const THEMES: Record<ThemeName, (mode: Mode) => Theme> = { dragon: once(dragon) }
 export const THEME_NAMES = Object.keys(THEMES) as ThemeName[]
 
 const LABELS: Record<Choice, string> = { auto: 'Auto', retro: 'Retro', dragon: 'Dragon' }

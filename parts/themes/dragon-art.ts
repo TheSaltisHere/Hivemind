@@ -1,18 +1,20 @@
 // Dragon's dashboard: fire for what is used up, eggs for permissions, crystals for the pulse, gold for the level.
 import { CHECK, EDGE, EFFORT, FILL_HEIGHT, MARK, OUT, PULSE, ROW, at, blend, chance, circle, dark, held, lit, mix, n, path, poly, rect, stroke, svg } from './draw'
 import type { Art } from './draw'
+import type { Mode } from './theme'
 
-const GREEN = '#6fe0a8'
-const ORANGE = '#ff9d45'
-const GOLD = '#ffd968'
-const RED = '#ff6257'
-const BLUE = '#74c7f5'
-const PURPLE = '#c39bff'
 const EYE = '#16110a'
-const STONE = '#5b554a'
-const EMPTY = '#39332a'
-const EDGING = '#6d5a34'
-export const FILL = '#13120f'
+
+/** Dragon's paints: bright ones in its cave, and deep ones on paper by day. */
+const DARK = {
+  green: '#6fe0a8', orange: '#ff9d45', gold: '#ffd968', red: '#ff6257', blue: '#74c7f5', purple: '#c39bff',
+  stone: '#5b554a', empty: '#39332a', studs: '#4b4335', edging: '#6d5a34', claw: '#ffe9b0', pointer: '#f7f0e4', fill: '#13120f' as `#${string}`, greens: ['#6fe0a8', '#4fc9b4', '#8fe88f'],
+}
+const LIGHT: typeof DARK = {
+  green: '#1f9d68', orange: '#e2761b', gold: '#d99a12', red: '#cf3a30', blue: '#2f87c4', purple: '#8553d8',
+  stone: '#b3a489', empty: '#e2d5bb', studs: '#cdbc98', edging: '#c2a566', claw: '#8a6212', pointer: '#4a4033', fill: '#fbf5e8', greens: ['#1f9d68', '#15897c', '#4d9c3a'],
+}
+export const paints = (mode: Mode) => (mode === 'light' ? LIGHT : DARK)
 
 const MID = ROW / 2
 const range = (count: number) => Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => i)
@@ -40,8 +42,8 @@ const drake = (hue: string): string =>
   path('M14.6 -14L8 -19L17.4 -15.400Z', '#ffe9b0') +
   circle(18.4, -11.8, 1.5, EYE)
 
-const tower = (x: number, hue: string): string =>
-  rect(x, 5, 13, 14, hue) + [0, 5, 10].map(i => rect(x - 1 + i, 1.5, 4, 4.5, hue)).join('') + path(`M${x + 4} 19v-4.500a2.5 2.5 0 0 1 5 0v4.500Z`, FILL)
+const tower = (x: number, hue: string, door: string): string =>
+  rect(x, 5, 13, 14, hue) + [0, 5, 10].map(i => rect(x - 1 + i, 1.5, 4, 4.5, hue)).join('') + path(`M${x + 4} 19v-4.500a2.5 2.5 0 0 1 5 0v4.500Z`, door)
 
 // Fire from `x0` to `x1`: its edge is uneven, and it is thickest after a third of its way.
 function flame(x0: number, x1: number, thick: number, seed: number): string {
@@ -64,14 +66,14 @@ const crystal = (x: number, wide: number, tall: number): readonly [string, strin
 
 const CLAW = '<path d="M-3 14Q-4 -4 14 -3Q5 1 3 4Q1 8 -3 14Z"/>'
 
-export const dragonArt: Art = {
+export const dragonArt = (ink: typeof DARK): Art => ({
   fill: (width, hue) =>
     svg(
       width,
       FILL_HEIGHT,
       `<defs><pattern id="s" width="18" height="16.2" patternUnits="userSpaceOnUse">${stroke('M0 0a9 9 0 0 0 18 0M-9 8.100a9 9 0 0 0 18 0a9 9 0 0 0 18 0', hue, 1, ' opacity=".09"')}</pattern>` +
         `<linearGradient id="t" x2="0" y2="1"><stop stop-color="${hue}" stop-opacity=".17"/><stop offset="1" stop-color="${hue}" stop-opacity="0"/></linearGradient></defs>` +
-        rect(0, 0, width, FILL_HEIGHT, FILL, ' rx="7"') + rect(0, 0, width, FILL_HEIGHT, 'url(#s)', ' rx="7"') + rect(0, 0, width, 46, 'url(#t)', ' rx="7"'),
+        rect(0, 0, width, FILL_HEIGHT, ink.fill, ' rx="7"') + rect(0, 0, width, FILL_HEIGHT, 'url(#s)', ' rx="7"') + rect(0, 0, width, 46, 'url(#t)', ' rx="7"'),
     ),
 
   edge: (width, hue, isTop) => {
@@ -79,32 +81,32 @@ export const dragonArt: Art = {
     const y = isTop ? OUT : EDGE - OUT
     const claw = (x: number, side: number) => `<g transform="translate(${x} ${y}) scale(${side} ${down})">${CLAW}</g>`
 
-    return svg(width + OUT * 2, EDGE, `<g fill="${mix(hue, '#ffe9b0', 0.45)}">${claw(OUT, 1)}${claw(width + OUT, -1)}</g>`)
+    return svg(width + OUT * 2, EDGE, `<g fill="${mix(hue, ink.claw, 0.45)}">${claw(OUT, 1)}${claw(width + OUT, -1)}</g>`)
   },
 
   bar: (width, share, { isHot, isMoving, pace }) => {
     const start = 17
     const xOf = (value: number) => start + held(value) * (width - start - 2)
     const end = xOf(share)
-    const head = isHot ? RED : GREEN
+    const head = isHot ? ink.red : ink.green
     const fire = end - start < 3 ? '' : flame(start, end, 6.4 * Math.min(1, (end - start) / 24), 1) + (end - start > 20 ? flame(start, end - 8, 3.6, 2) : '')
-    const sparks = end - start < 20 ? '' : range(5).map(i => circle(Math.min(width - 1, end - 8 + chance(i + 3) * 16), 4 + chance(i + 20) * 12, 0.9, GOLD)).join('')
+    const sparks = end - start < 20 ? '' : range(5).map(i => circle(Math.min(width - 1, end - 8 + chance(i + 3) * 16), 4 + chance(i + 20) * 12, 0.9, ink.gold)).join('')
 
     return svg(
       width,
       ROW,
       (isMoving ? '<style>.f{transform-origin:17px 10px;animation:f 1s ease-in-out infinite}@keyframes f{50%{transform:scaleY(.84)}}</style>' : '') +
-        `<defs>${blend('f1', isHot ? ['#ffb36b', RED, '#c9302b'] : ['#ffe07a', ORANGE, '#f0512a'])}${blend('f2', ['#fffbe0', '#ffe07a', ORANGE])}</defs>` +
-        rect(start, MID - 1.5, width - start, 3, EMPTY, ' rx="1.5"') +
-        stroke(`M${start + 9} ${MID}H${width - 6}`, '#4b4335', 3.6, ' stroke-dasharray="0 18"') +
+        `<defs>${blend('f1', isHot ? ['#ffb36b', ink.red, '#c9302b'] : ['#ffe07a', ink.orange, '#f0512a'])}${blend('f2', ['#fffbe0', '#ffe07a', ink.orange])}</defs>` +
+        rect(start, MID - 1.5, width - start, 3, ink.empty, ' rx="1.5"') +
+        stroke(`M${start + 9} ${MID}H${width - 6}`, ink.studs, 3.6, ' stroke-dasharray="0 18"') +
         `<g class="f">${fire}${sparks}</g>` +
         at(0, MID, 0.92, path('M-2 7Q-3 -3 2 -6L-1 -10L6 -7.400Q10 -7 13 -4.400L19 -3.400Q21 -1.6 19 -.600L12 .200L19 2.400Q18 4.6 15 4.400L9 4Q6 7 5 8Z', head) + circle(8, -3, 1.4, EYE)) +
-        (pace === undefined ? '' : poly([[xOf(pace) - 3.5, 0], [xOf(pace) + 3.5, 0], [xOf(pace), 4]], '#f7f0e4')),
+        (pace === undefined ? '' : poly([[xOf(pace) - 3.5, 0], [xOf(pace) + 3.5, 0], [xOf(pace), 4]], ink.pointer)),
     )
   },
 
   helper: (width, from, to, state) => {
-    const hue = state === 'failed' ? RED : state === 'done' ? GREEN : BLUE
+    const hue = state === 'failed' ? ink.red : state === 'done' ? ink.green : ink.blue
     const isShort = width < 72
     const first = isShort ? 20 : 4
     const last = isShort ? width - 20 : width - 40
@@ -121,7 +123,7 @@ export const dragonArt: Art = {
     return svg(
       width,
       ROW,
-      (gold ? `<defs>${COIN}</defs>` : '') + trail + (isFlying ? flying : '') + gold + (isShort && isFlying ? '' : tower(width - 15, state === 'done' || state === 'failed' ? hue : STONE)),
+      (gold ? `<defs>${COIN}</defs>` : '') + trail + (isFlying ? flying : '') + gold + (isShort && isFlying ? '' : tower(width - 15, state === 'done' || state === 'failed' ? hue : ink.stone, ink.fill)),
     )
   },
 
@@ -134,7 +136,7 @@ export const dragonArt: Art = {
       `<defs>${hues.map((hue, i) => egg(`e${i}`, hue)).join('')}</defs>` +
         list
           .map((check, i) =>
-            at(8 + i * CHECK, MID, 0.92, `<use href="#e${hues.indexOf(check.hue)}"/>${check.isDenied ? stroke('M-7 0L-3 -2.500L0 1.500L3 -2.500L7 0', FILL, 2) : ''}`, check.isDim ? ' opacity=".5"' : ''),
+            at(8 + i * CHECK, MID, 0.92, `<use href="#e${hues.indexOf(check.hue)}"/>${check.isDenied ? stroke('M-7 0L-3 -2.500L0 1.500L3 -2.500L7 0', ink.fill, 2) : ''}`, check.isDim ? ' opacity=".5"' : ''),
           )
           .join(''),
     )
@@ -143,8 +145,6 @@ export const dragonArt: Art = {
   pulse: (width, list) => {
     const column = width / Math.max(1, list.length)
     const wide = Math.min(11, column * 0.84)
-    const greens = [GREEN, '#4fc9b4', '#8fe88f']
-
     // The crystals of one color are one path a side, for a short drawing: it is sent again at every redraw.
     const sides = new Map<string, [string, string, string]>()
     const empty: string[] = []
@@ -157,7 +157,7 @@ export const dragonArt: Art = {
         return
       }
 
-      const hue = bar.errors > 0 ? RED : greens[i % 3]!
+      const hue = bar.errors > 0 ? ink.red : ink.greens[i % 3]!
       const drawn = sides.get(hue) ?? ['', '', '']
       sides.set(hue, drawn)
       crystal(x, wide, 6 + bar.level * 8.6).forEach((d, side) => (drawn[side] += d))
@@ -166,7 +166,7 @@ export const dragonArt: Art = {
     return svg(
       width,
       PULSE,
-      stroke(empty.join(''), EMPTY, 2) + [...sides].map(([hue, [left, right, top]]) => path(left, lit(hue, 0.42)) + path(right, dark(hue, 0.22)) + path(top, lit(hue, 0.72))).join(''),
+      stroke(empty.join(''), ink.empty, 2) + [...sides].map(([hue, [left, right, top]]) => path(left, lit(hue, 0.42)) + path(right, dark(hue, 0.22)) + path(top, lit(hue, 0.72))).join(''),
     )
   },
 
@@ -180,10 +180,10 @@ export const dragonArt: Art = {
     return svg(
       width,
       ROW,
-      `<defs>${COIN}</defs><g stroke="${EDGING}">${coins.slice(full).join('')}</g>${coins.slice(0, full).join('')}` +
-        rect(x + 1, 8, 26, 11, '#7a4a22', ` rx="2" stroke="${GOLD}" stroke-width="1.3"`) +
-        path(`M${x + 1} 9Q${x + 1} 1 ${x + 14} 1Q${x + 27} 1 ${x + 27} 9Z`, '#96602e', ` stroke="${GOLD}" stroke-width="1.3"`) +
-        rect(x + 11, 6.5, 6, 6, GOLD, ' rx="1"'),
+      `<defs>${COIN}</defs><g stroke="${ink.edging}">${coins.slice(full).join('')}</g>${coins.slice(0, full).join('')}` +
+        rect(x + 1, 8, 26, 11, '#7a4a22', ` rx="2" stroke="${ink.gold}" stroke-width="1.3"`) +
+        path(`M${x + 1} 9Q${x + 1} 1 ${x + 14} 1Q${x + 27} 1 ${x + 27} 9Z`, '#96602e', ` stroke="${ink.gold}" stroke-width="1.3"`) +
+        rect(x + 11, 6.5, 6, 6, ink.gold, ' rx="1"'),
     )
   },
 
@@ -193,26 +193,26 @@ export const dragonArt: Art = {
     const yOf = (x: number) => 12 + Math.sin(x * 0.06) * 2.4
     const thick = (x: number) => 1 + (2.4 * x) / Math.max(1, end)
     const xs = range(end / 8 + 2).map(i => Math.min(end, i * 8))
-    const body = poly([...xs.map(x => [x + 2, yOf(x) - thick(x)] as const), ...[...xs].reverse().map(x => [x + 2, yOf(x) + thick(x)] as const)], PURPLE)
+    const body = poly([...xs.map(x => [x + 2, yOf(x) - thick(x)] as const), ...[...xs].reverse().map(x => [x + 2, yOf(x) + thick(x)] as const)], ink.purple)
     const spikes = range((end - 12) / 11).map(i => 8 + i * 11).map(x => `M${x - 4} ${n(yOf(x))}L${x + 1} ${n(yOf(x) - 4 - (5 * x) / end)}L${x + 5} ${n(yOf(x))}`).join('')
     const placed = cells.map((cell, i) => ({ cell, x: 2 + (i / Math.max(1, cells.length - 1)) * end }))
     const thinking = stroke(placed.filter(p => p.cell === '━').map(p => `M${n(p.x)} ${n(yOf(p.x))}h0`).join(''), '#ffffff', 2.8)
-    const asked = placed.filter(p => p.cell === '◆').map(p => poly([[p.x, yOf(p.x) - 7], [p.x + 5, yOf(p.x)], [p.x, yOf(p.x) + 7], [p.x - 5, yOf(p.x)]].map(([x, y]) => [Math.max(0, x!), y!] as const), GOLD)).join('')
-    const head = at(end + 4, yOf(end), 1, path('M-6 4Q-6 -5 0 -5L-3 -10L5 -6Q12 -5 16 -1Q17 2 14 3L4 5Z', PURPLE) + circle(5, -2, 1.4, EYE))
+    const asked = placed.filter(p => p.cell === '◆').map(p => poly([[p.x, yOf(p.x) - 7], [p.x + 5, yOf(p.x)], [p.x, yOf(p.x) + 7], [p.x - 5, yOf(p.x)]].map(([x, y]) => [Math.max(0, x!), y!] as const), ink.gold)).join('')
+    const head = at(end + 4, yOf(end), 1, path('M-6 4Q-6 -5 0 -5L-3 -10L5 -6Q12 -5 16 -1Q17 2 14 3L4 5Z', ink.purple) + circle(5, -2, 1.4, EYE))
 
     return svg(
       width,
       ROW,
-      `<style>${isMoving ? '.swim{animation:swim 2s ease-in-out infinite}@keyframes swim{50%{transform:translateY(-2px)}}' : ''}</style><g class="swim">${path(spikes, lit(PURPLE, 0.35))}${body}${head}${thinking}${asked}</g>`,
+      `<style>${isMoving ? '.swim{animation:swim 2s ease-in-out infinite}@keyframes swim{50%{transform:translateY(-2px)}}' : ''}</style><g class="swim">${path(spikes, lit(ink.purple, 0.35))}${body}${head}${thinking}${asked}</g>`,
     )
   },
 
-  effort: (steps, of) => svg(EFFORT, ROW, range(of).map(i => rect(i * 6.5, 13 - i * 2.5, 4.5, 4 + i * 2.5, i < steps ? ORANGE : EMPTY, ' rx="1.4"')).join('')),
+  effort: (steps, of) => svg(EFFORT, ROW, range(of).map(i => rect(i * 6.5, 13 - i * 2.5, 4.5, 4 + i * 2.5, i < steps ? ink.orange : ink.empty, ' rx="1.4"')).join('')),
 
   speed: (width, ttftMs) => {
     const count = Math.round(held(500 / Math.max(1, ttftMs)) * (width / 5))
 
-    return svg(width, ROW, range(count).map(i => circle(4 + (i / count) * (width - 8), MID + Math.sin(i * 1.7) * (2 + (i / count) * 3), 0.9 + (i / count) * 1.4, i % 3 ? ORANGE : GOLD, ` opacity="${(0.35 + (i / count) * 0.65).toFixed(2)}"`)).join(''))
+    return svg(width, ROW, range(count).map(i => circle(4 + (i / count) * (width - 8), MID + Math.sin(i * 1.7) * (2 + (i / count) * 3), 0.9 + (i / count) * 1.4, i % 3 ? ink.orange : ink.gold, ` opacity="${(0.35 + (i / count) * 0.65).toFixed(2)}"`)).join(''))
   },
 
   marks: list => {
@@ -230,7 +230,7 @@ export const dragonArt: Art = {
           .join(''),
     )
   },
-}
+})
 
 /** A tool's row: an egg, that rocks while the tool runs. */
 export const eggIcon = (hue: string, isMoving: boolean): string =>

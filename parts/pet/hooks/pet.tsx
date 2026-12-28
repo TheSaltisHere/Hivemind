@@ -1,7 +1,7 @@
 import type { ClientSurface } from 'claude-code'
 
 import type { PetProps } from '../../../types'
-import { crewPixels, muster, seatsFor, settled } from './crew'
+import { crewPixels, muster, pitchFor, seatsFor, settled } from './crew'
 import type { Crew, Room } from './crew'
 import { onLight } from './daylight'
 import { ELBOW } from './figure'
@@ -374,13 +374,12 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       const wide = (surface.columns > 0 ? surface.columns : latest.columns) / PIXEL_W
       const going = go(last.going, { pose: next.pose, props: latest, width: wide, beneath: surface.beneath ?? [], isStill: surface.isMotionReduced, hand })
 
-      // Each tick the little ones take their seats again, as many as the text beside the pet leaves room for; the seats
-      // only give way when the text has been in the way for a while, and come back when it has been clear for a while.
-      const low = clearOf(surface.beneath ?? [], wide, false)
+      // Each tick the little ones take their seats again, as many as the text beside the pet leaves room for and spread over
+      // it; they only give way when the text has been in the way for a while, and spread again when it has been clear for a while.
       const home = crewHome(going.end, latest)
-      const room = isTick ? settled(last.room, seatsFor(home, low), seatsFor(home, clearOf([], wide, false))) : last.room
-      const crew = isTick
-        ? muster(crewOf(last), latest.helpers, { home, pet: going.x, seats: room?.seats ?? 0, isStill: surface.isMotionReduced })
+      const room = isTick ? settled(last.room, clearOf(surface.beneath ?? [], wide, false)) : last.room
+      const crew = isTick && room !== undefined
+        ? muster(crewOf(last), latest.helpers, { home, pet: going.x, seats: seatsFor(home, room.low), pitch: pitchFor(home, room.low), isStill: surface.isMotionReduced })
         : crewOf(last)
 
       if (isTick || isOnTheMove(going) || isOnTheMove(last.going)) {
@@ -415,7 +414,7 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
 
   const { Box } = surface.elements
   // With no seat for them it carries up to two, as before; with seats each little one stands at its own.
-  const seats = state.room?.seats ?? seatsFor(crewHome(state.going.end, props), clearOf(surface.beneath ?? [], width, false))
+  const seats = seatsFor(crewHome(state.going.end, props), state.room?.low ?? clearOf(surface.beneath ?? [], width, false))
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
   const outfit = props.theme === undefined ? undefined : OUTFITS[props.theme]
   const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced, outfit)

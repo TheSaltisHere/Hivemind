@@ -126,12 +126,11 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
     return unpaint($)
   }
 
-  const wanted = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
+  const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
   choice = await $.store.get('theme').then(choiceOf, () => choice)
-  const name = inForce(choice, wanted === 'dark')
-  const chosen = name === null ? null : THEMES[name]()
-  const mode = chosen?.mode ?? wanted
-  const paint = name ?? mode
+  const name = inForce(choice, mode === 'dark')
+  const chosen = name === null ? null : THEMES[name](mode)
+  const paint = `${name ?? 'retro'} ${mode}`
 
   if ((await read($, lookAtom)) !== look) {
     await update($, lookAtom, () => look)

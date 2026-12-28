@@ -445,6 +445,8 @@ export const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, fro
 // These need more height clear of text.
 const TALL: ReadonlySet<Way> = new Set<Way>(['building', 'training', 'goal'])
 
+const WING = 3 // an outfit reaches further than the pet: so far from its corner it stands, or the window's edge cuts it
+
 export const setOut = (width: number): Going => ({ x: width - HOME_INSET, y: 0, end: width - HOME_INSET, frame: 0, worked: 0, seen: -1, low: 0, from: 0 })
 
 /** How far left the pet may go: past the end of every line of text it would walk into. */
@@ -519,7 +521,8 @@ export function go(last: Going, now: Now): Going {
 
   const way = wayOf(going, now)
   const low = clearOf(now.beneath, now.width, way !== undefined && TALL.has(way))
-  const hasRoom = end - low >= LEAST_WAY
+  // The helpers' seats are where it would walk: with some at work it stays in its corner, and acts there.
+  const hasRoom = end - low >= LEAST_WAY && !now.props.helpers.some(helper => helper.end === undefined)
 
   if (way === undefined || way === 'home' || !hasRoom) {
     // Where the pet stands, unless text comes there.
@@ -607,7 +610,7 @@ export function scene(
           : (momentOf(going) ?? {})
   const { gait, dir } = moment
   const [things = [], own = []] = isDressed ? [outlined(moment.things ?? []), outlined(moment.own ?? [])] : [moment.things, moment.own]
-  const [x, y] = isDressed ? [snap(going.x), snap(going.y)] : [going.x, going.y]
+  const [x, y] = isDressed ? [snap(Math.min(going.x, going.end - WING)), snap(going.y)] : [going.x, going.y]
   const pose = moment.pose ?? look.pose
   const steps = going.frame >> 1
   const body = gait === undefined ? undefined : GAITS[gait](steps)

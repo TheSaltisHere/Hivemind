@@ -605,6 +605,7 @@ for (const columns of [24, 34, 46, 66, 120])
     const { state } = await started($, on, BUSY)
     const retro = await $.ui.render(PANE(columns, 'desktop'))
     state.set('theme', 'dragon')
+    state.set('windowMode', 'dark')
     const themed = await $.ui.render(PANE(columns, 'desktop'))
 
     expect(wordsOf(themed)).toBe(wordsOf(retro))
@@ -626,6 +627,7 @@ test('a theme says what Retro says with its helpers on cards, and in the small s
     state.set('theme', null)
     const retro = wordsOf(await $.ui.render(PANE(66, 'desktop')))
     state.set('theme', 'dragon')
+    state.set('windowMode', 'dark')
     expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(retro)
   }
 })
@@ -634,10 +636,11 @@ test('a terminal keeps its own look whatever theme the window has', { options: {
   const { state } = await started($, on, BUSY)
   const before = await drawn($, 66, 'terminal')
   state.set('theme', 'dragon')
+  state.set('windowMode', 'dark')
   expect(await drawn($, 66, 'terminal')).toBe(before)
 })
 
-test('the theme menu saves a theme, and light and dark are offered only where they count', { options: { panels: ALL } }, async ($, on) => {
+test('the theme menu saves a theme, and Auto, Light and Dark are offered in every one', { options: { panels: ALL } }, async ($, on) => {
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'theme' } }) as never)
   const { store } = await started($, on, SAVED)
   await $.command.run({ command: 'hivemind', args: 'theme retro' } as never)
@@ -647,13 +650,14 @@ test('the theme menu saves a theme, and light and dark are offered only where th
 
   await $.ui.select({ plugin: 'hivemind', key: 'theme', value: 'dragon' } as never)
   expect(store.get('theme')).toBe('dragon')
-  expect((await keys()).filter(key => looks.includes(String(key)))).toEqual([])
+  expect((await keys()).filter(key => looks.includes(String(key)))).toEqual(looks)
 })
 
 // The app paints a floating box over its brothers, save one that holds a floating box itself, and it centers a picture in a row.
 test('no panel is hidden by what a theme puts behind it', { options: { panels: ALL } }, async ($, on) => {
   const { state } = await started($, on, SAVED)
   state.set('theme', 'dragon')
+  state.set('windowMode', 'dark')
   const floats = (node: Drawn | undefined) => node?.props?.position === 'absolute'
   const framed = nodesIn(await $.ui.render(PANE(66, 'desktop'))).filter(node => floats((node.children as Drawn[] | undefined)?.[0]))
   expect(framed.length).toBeGreaterThan(5)
@@ -667,7 +671,7 @@ test('no panel is hidden by what a theme puts behind it', { options: { panels: A
 
 test('every theme draws any share', () => {
   for (const name of THEME_NAMES) {
-    const { art } = THEMES[name]()
+    const { art } = THEMES[name]('light')
 
     for (const share of [-1, 0, 0.5, 1, 3, NaN]) {
       const drawings = [40, 300].flatMap(width => [

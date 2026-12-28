@@ -17,10 +17,13 @@ export type Mate = {
   seen: number // the agent's call count last taken
   held: number // ticks since a call was last taken
 }
-export type Crew = { mates: Mate[]; more: number }
+/** `home` is where the pet's corner was when they last took their places. */
+export type Crew = { mates: Mate[]; more: number; home?: number }
 
 export const SEATS = 4
-export const PITCH = 24
+export const PITCH = 32 // from one seat to the next, at least
+const WIDE = 56 // and at most, where the window has the room
+const STEP = 8 // in steps, so that they do not shift with every bit of text
 export const INSET = 28 // from the pet's corner to the first seat
 const RUN = 6 // pixels a tick
 const HOLD = 16 // ticks an act stays: 2 s
@@ -31,27 +34,25 @@ const LEAVING_FOR = 40 // ticks at most before a leaving one is removed anyway
 const GOOD_HOP = [0, 2, 4, 5, 4, 2, 0, 0, 2, 3, 2, 0, 0, 0, 0, 0] // how high the body jumps, tick by tick
 const TALKING: ReadonlySet<Work> = new Set<Work>(['thinking', 'asking', 'chatting'])
 
-/** The seats there are, and for how long the text has asked for another number: less than now, or more. */
-export type Room = { seats: number; less: number; more: number }
-const GIVES_WAY = 12 // ticks the text must be in the way before a seat goes: 1.5 s
-const TAKES_BACK = 24 // ticks it must be clear before a seat comes back: 3 s
+/** How far left the seats may go, and for how long the text has asked for less room than that, or left more. */
+export type Room = { low: number; less: number; more: number }
+const GIVES_WAY = 12 // ticks the text must be in the way before the seats make room: 1.5 s
+const TAKES_BACK = 24 // ticks it must be clear before they spread again: 3 s
 
-/** One tick on. `asked` fit beside the text now; `most` fit in the window at all, and that counts at once. */
-export function settled(room: Room | undefined, asked: number, most: number): Room {
-  if (room === undefined || room.seats > most) {
-    return { seats: Math.min(asked, most), less: 0, more: 0 }
-  }
+/** One tick on, with the text ending at `low` now. A room saved before it held `low` starts anew. */
+export function settled(room: Room | undefined, low: number): Room {
+  if (room?.low === undefined) return { low, less: 0, more: 0 }
 
-  const less = asked < room.seats ? room.less + 1 : 0
-  const more = asked > room.seats ? room.more + 1 : 0
+  const less = low > room.low ? room.less + 1 : 0
+  const more = low < room.low ? room.more + 1 : 0
 
-  return less >= GIVES_WAY || more >= TAKES_BACK ? { seats: asked, less: 0, more: 0 } : { seats: room.seats, less, more }
+  return less >= GIVES_WAY || more >= TAKES_BACK ? { low, less: 0, more: 0 } : { low: room.low, less, more }
 }
 
-type Setting = { home: number; pet: number; seats: number; isStill: boolean }
+type Setting = { home: number; pet: number; seats: number; pitch: number; isStill: boolean }
 
 /** Where a seat stands: its left side, from the stage's left edge. */
-const seatX = (n: number, home: number) => home - INSET - n * PITCH
+const seatX = (n: number, home: number, pitch: number) => home - INSET - n * pitch
 
 /** Towards a place by one tick's run, and there. */
 const nearer = (from: number, to: number) => from + Math.max(-RUN, Math.min(RUN, to - from))
@@ -59,17 +60,23 @@ const nearer = (from: number, to: number) => from + Math.max(-RUN, Math.min(RUN,
 /** How many seats fit between the pet's corner and the text: each one's prop must clear it. */
 export function seatsFor(home: number, low: number): number {
   let n = 0
-  while (n < SEATS && seatX(n, home) - BODY_REACH >= low) n += 1
+  while (n < SEATS && seatX(n, home, PITCH) - BODY_REACH >= low) n += 1
 
   return n
 }
 
+/** How far apart the seats stand: spread over the room there is, rather than crowded beside the pet. */
+export const pitchFor = (home: number, low: number) =>
+  Math.max(PITCH, Math.min(WIDE, Math.floor((home - INSET - BODY_REACH - low) / (SEATS - 1) / STEP) * STEP))
+
 /** One tick on: who comes, who goes, and what each one acts out. The same object comes back when nothing changed. */
 export function muster(crew: Crew, helpers: Helper[], setting: Setting): Crew {
   const mates: Mate[] = []
+  // A window made wider or narrower takes them along with the pet's corner, or they would run after it in a heap.
+  const shift = setting.home - (crew.home ?? setting.home)
 
   for (const was of crew.mates) {
-    const mate = advance(was, helpers.find(helper => helper.id === was.id), setting)
+    const mate = advance({ ...was, x: was.x + shift }, helpers.find(helper => helper.id === was.id), setting)
 
     if (mate !== undefined) {
       mates.push(mate)
@@ -93,14 +100,14 @@ export function muster(crew: Crew, helpers: Helper[], setting: Setting): Crew {
     }
   }
 
-  const next = { mates, more }
+  const next = { mates, more, home: setting.home }
 
   return JSON.stringify(next) === JSON.stringify(crew) ? crew : next
 }
 
 /** A new one: it runs out from the pet to its seat, or stands there at once when the pet is still. */
-function arrive(helper: Helper, n: number, { home, pet, isStill }: Setting): Mate {
-  const seat = seatX(n, home)
+function arrive(helper: Helper, n: number, { home, pet, pitch, isStill }: Setting): Mate {
+  const seat = seatX(n, home, pitch)
 
   // Still, it stands at its seat; otherwise it runs out from beside the pet.
   return { id: helper.id, seat: n, x: isStill ? seat : pet + BESIDE, work: helper.work, since: 0, phase: isStill ? 'at' : 'in', tick: 0, seen: helper.count, held: 0 }
@@ -108,7 +115,7 @@ function arrive(helper: Helper, n: number, { home, pet, isStill }: Setting): Mat
 
 /** One tick of a mate that was on the stage already. Undefined once it is gone. */
 function advance(was: Mate, helper: Helper | undefined, setting: Setting): Mate | undefined {
-  const { home, pet, seats, isStill } = setting
+  const { home, pet, seats, pitch, isStill } = setting
   // A mate saved before the last two fields came has none: it takes the agent's newest call.
   // Where the window has narrowed past it, it comes back to its side at once.
   let mate: Mate = { ...was, x: Math.min(was.x, home + BESIDE), seen: was.seen ?? 0, held: was.held ?? 0 }
@@ -135,7 +142,7 @@ function advance(was: Mate, helper: Helper | undefined, setting: Setting): Mate 
     mate = { ...mate, phase: helper.end === 'good' ? 'good' : 'bad', tick: 0 }
   }
 
-  const seat = seatX(mate.seat, home)
+  const seat = seatX(mate.seat, home, pitch)
 
   if (mate.phase === 'in') {
     const x = isStill ? seat : nearer(mate.x, seat)

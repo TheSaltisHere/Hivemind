@@ -132,7 +132,7 @@ async function dressed($: EngineInterface, skin: Skin, surface?: RenderSurface):
   const theme = mode === null ? null : await read($, themeAtom)
 
   // A theme dresses the chat too, but for a person who picked a style of their own.
-  if (theme !== null && skin.name === DEFAULT_PREFS.skin) return THEMES[theme]().skin
+  if (mode !== null && theme !== null && skin.name === DEFAULT_PREFS.skin) return THEMES[theme](mode).skin
 
   const isLight = mode === null ? await read($, lightAtom) : mode === 'light'
 

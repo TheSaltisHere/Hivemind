@@ -8,20 +8,26 @@ import { PIXEL_H, PIXEL_W, placeOf } from './pixels'
 import { BESIDES } from './outfits'
 
 const FROM_HOME = 72 // pixels from the stage's right end: behind the first seats of the little ones
-const BACK_AFTER = 3 // seconds without text in the way
+const BACK_AFTER = 3 // seconds with nothing in the way
 
-/** `clear` is for how many seconds no text has been there. */
+/** `clear` is for how many seconds nothing has been there. */
 type Shown = { clear: number }
 
 /** Whether something this wide and high, standing at the left column, would lie over the text of the chat. That text always comes first. */
 export const isOnText = (beneath: readonly Beneath[], left: number, wide: number, high: number) => beneath.some(({ kind, x, y, columns, rows }) =>
   kind === 'conversation' && y + rows > STAGE_ROWS - high && x + columns > left - 1 && x < left + wide + 1)
 
-export default function Beside({ theme, columns }: { theme: ThemeName; columns: number }, surface: ClientSurface<Shown>) {
+type Props = { theme: ThemeName; columns: number; isAside: boolean }
+let latest: Props | undefined
+
+/** `isAside` while helpers are at work: their seats are there. */
+export default function Beside(props: Props, surface: ClientSurface<Shown>) {
+  latest = props
+  const { theme, columns } = props
   const { inks, part, w: wide, h: high } = BESIDES[theme]
   const width = surface.columns > 0 ? surface.columns : columns
   const left = width / PIXEL_W - FROM_HOME - wide / 2
-  const isInTheWay = () => left < 0 || isOnText(surface.beneath ?? [], left * PIXEL_W, (wide / 2) * PIXEL_W, (high / 2) * PIXEL_H)
+  const isInTheWay = () => latest?.isAside === true || left < 0 || isOnText(surface.beneath ?? [], left * PIXEL_W, (wide / 2) * PIXEL_W, (high / 2) * PIXEL_H)
 
   if (surface.state === undefined) {
     surface.setState({ clear: BACK_AFTER })

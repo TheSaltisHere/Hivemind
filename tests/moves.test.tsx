@@ -49,7 +49,7 @@ test('every way, from anywhere, at any width: drawn within the stage, and light'
     for (const from of [0, 0.6, 1]) {
       for (const work of [...MOVING, 'trophy'] as Pose[]) {
         const start = { ...setOut(width), x: (width - 42) * from }
-        const comeback = props({ helpers: 4, won: { count: 1, win: 'trophy', isComeback: true } })
+        const comeback = props({ won: { count: 1, win: 'trophy', isComeback: true } })
         for (const [i, going] of run(start, work, 420, { width, props: comeback }).entries()) {
           if (i % 12 !== 0) continue
           const pixels = scene(going, { pose: work, tick: i >> 1, helpers: 4, gaze: 0 })
