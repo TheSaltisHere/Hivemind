@@ -1,49 +1,60 @@
-// What a theme puts beside the pet: one still drawing behind it, in a drawing of its own so that the pet's stays small enough.
-import type { Beneath, ClientSurface } from 'claude-code'
+// What the pet has set down beside it, in a drawing of its own so that the pet's stays small enough.
+import type { ClientSurface } from 'claude-code'
 
-import type { ThemeName } from '../../../types'
-import { put } from './figure'
-import { STAGE_H, STAGE_ROWS } from './moves'
-import { PIXEL_H, PIXEL_W, placeOf } from './pixels'
-import { BESIDES } from './outfits'
+import type { Brought, Spot, ThemeName } from '../../../types'
+import { drawn } from './errand'
+import { FRAME_MS, STAGE_H, STAGE_ROWS } from './moves'
+import { PIXEL_W, clip, placeOf } from './pixels'
+import { THINGS } from './things'
 
-const FROM_HOME = 72 // pixels from the stage's right end: behind the first seats of the little ones
-const BACK_AFTER = 10 // seconds of rest with nothing in the way, so that it does not come and go with every short reply
+const SINKS = 7 // pixels a frame: gone behind the message box in a third of a second
 
-/** `clear` is for how many seconds nothing has been there. */
-type Shown = { clear: number }
+/** `up` is how far a thing is above the floor; below it, the message box hides it. */
+type Leaving = Spot & { up: number }
+type Shown = { id: number | undefined; things: Spot[]; leaving: Leaving[] }
+type Props = { theme: ThemeName; columns: number; brought: Brought | null }
 
-/** Whether something this wide and high, standing at the left column, would lie over the text of the chat. That text always comes first. */
-export const isOnText = (beneath: readonly Beneath[], left: number, wide: number, high: number) => beneath.some(({ kind, x, y, columns, rows }) =>
-  kind === 'conversation' && y + rows > STAGE_ROWS - high && x + columns > left - 1 && x < left + wide + 1)
-
-type Props = { theme: ThemeName; columns: number; isAside: boolean }
 let latest: Props | undefined
 
-/** `isAside` while there is work: then the pet is what counts, and its helpers sit there. */
+/** One frame on. What the pet no longer lists leaves; so does what it dropped. The same object comes back when nothing moves. */
+export function next(last: Shown, brought: Brought | null, isStill: boolean): Shown {
+  const isNews = brought !== null && brought.id !== last.id
+  if (!isNews && last.leaving.length === 0) return last
+
+  const things = isNews ? brought.things : last.things
+  const gone = last.things.filter(({ thing }) => !things.some(spot => spot.thing === thing)).map(spot => ({ ...spot, up: 0 }))
+  const leaving = [...last.leaving, ...gone, ...(isNews && brought.drop !== undefined ? [brought.drop] : [])]
+    .map(spot => ({ ...spot, up: spot.up - SINKS }))
+    .filter(({ up, h }) => !isStill && up > -h)
+
+  return { id: isNews ? brought.id : last.id, things, leaving }
+}
+
 export default function Beside(props: Props, surface: ClientSurface<Shown>) {
   latest = props
-  const { theme, columns } = props
-  const { inks, part, w: wide, h: high } = BESIDES[theme]
-  const width = surface.columns > 0 ? surface.columns : columns
-  const left = width / PIXEL_W - FROM_HOME - wide / 2
-  const isInTheWay = () => latest?.isAside === true || left < 0 || isOnText(surface.beneath ?? [], left * PIXEL_W, (wide / 2) * PIXEL_W, (high / 2) * PIXEL_H)
+  // What was brought before this drawing began is not here any more.
+  const state = surface.state ?? { id: props.brought?.id, things: [], leaving: [] }
 
   if (surface.state === undefined) {
-    surface.setState({ clear: BACK_AFTER })
-    surface.every(1000, () => {
-      const was = surface.state?.clear ?? 0
-      const clear = isInTheWay() ? 0 : Math.min(BACK_AFTER, was + 1)
-      if (clear !== was) surface.setState({ clear })
+    surface.setState(state)
+    surface.every(FRAME_MS, () => {
+      const last = surface.state ?? state
+      const now = next(last, latest?.brought ?? null, surface.isMotionReduced)
+      if (now !== last) surface.setState(now)
     })
   }
 
   const { Box } = surface.elements
-  const isShown = !isInTheWay() && (surface.state?.clear ?? BACK_AFTER) >= BACK_AFTER
+  const columns = surface.columns > 0 ? surface.columns : props.columns
+  const width = columns / PIXEL_W
+  const things = THINGS[props.theme]
+  const pixels = things === undefined ? [] : [...state.leaving, ...state.things.map(spot => ({ ...spot, up: 0 }))]
+    .flatMap(spot => drawn(things, spot, spot.right, spot.up, width, STAGE_H))
+    .flatMap(pixel => clip(pixel, width, STAGE_H))
 
   return (
-    <Box width={width} height={STAGE_ROWS}>
-      {(isShown ? put(inks, part, left, STAGE_H) : []).map(pixel => (
+    <Box width={columns} height={STAGE_ROWS}>
+      {pixels.map(pixel => (
         <Box
           position="absolute"
           {...placeOf(pixel)}

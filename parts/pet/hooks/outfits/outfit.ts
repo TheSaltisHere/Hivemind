@@ -20,5 +20,5 @@ export type Outfit = {
   isPlain?: true // the pet as it is: it puts on the costumes of its scenes
 }
 
-/** What stands beside the pet, as one part: from its left end, the floor at 0; `w` and `h` in half pixels. */
-export type Beside = { inks: readonly string[]; part: Part; w: number; h: number }
+/** What the pet may bring in a theme, each as one part: from its left end, the floor at 0; `w` and `h` in half pixels. */
+export type Things = { inks: readonly string[]; list: readonly { w: number; h: number; part: Part }[] }

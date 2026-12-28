@@ -1,15 +1,20 @@
 import type { ClientSurface } from 'claude-code'
 
-import type { PetProps } from '../../../types'
+import type { Brought, PetProps } from '../../../types'
+import { NOTHING, kept, planned } from './bring'
+import type { Show } from './bring'
 import { crewPixels, muster, pitchFor, seatsFor, settled } from './crew'
 import type { Crew, Room } from './crew'
 import { onLight } from './daylight'
+import { DONE_AT, DOWN_AT, drawn as drawnThing, heldAt } from './errand'
+import type { Errand } from './errand'
 import { ELBOW } from './figure'
 import { OUTFITS } from './outfits'
 import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from './moves'
 import type { Going } from './moves'
 import { PIXEL_H, PIXEL_W, TICK_MS, placeOf } from './pixels'
 import type { Pose, Rest, Trick } from './pixels'
+import { THINGS } from './things'
 
 const seconds = (count: number) => Math.round((count * 1000) / TICK_MS)
 
@@ -23,6 +28,8 @@ export const isAwake = (props: PetProps, shown: Shown, isFocused: boolean, isHel
   shown.pose === 'delegating' ||
   isHeld ||
   isCrewing(props, shown) ||
+  // It is out for one of its things: it sees that through.
+  shown.going?.errand !== undefined ||
   // A signal is on its way, or a flag has not waited long enough yet; once it has, the timer stops until you are back.
   (props.ended?.count ?? shown.seenEnd) !== shown.seenEnd ||
   shown.flag !== undefined ||
@@ -137,7 +144,7 @@ const isMoot = (pose: Pose, props: PetProps) =>
   (pose === 'limit' && (isPending(props.doing) || props.sign === undefined)) // a question takes the sign down; no board, no sign
 
 /** One tick on. */
-export function step(last: State, props: PetProps, isClicked = false, isAway = false): State {
+export function step(last: State, props: PetProps, isClicked = false, isAway = false, isFetching = false): State {
   const { doing, ended, isWorking, won } = props
 
   // A sign stands still while you are in another window: it goes on when you are back, so it is seen in full.
@@ -239,7 +246,7 @@ export function step(last: State, props: PetProps, isClicked = false, isAway = f
     return work({ ...now, quiet: 0, flag: undefined }, doing)
   }
 
-  return isDirect ? to({ ...now, quiet: 0, flag: undefined }, 'delegating') : rest(now, props)
+  return isDirect ? to({ ...now, quiet: 0, flag: undefined }, 'delegating') : rest(now, props, isFetching)
 }
 
 /** After a click, back to where the pet was, unless that is over by now. */
@@ -273,7 +280,7 @@ function work(state: State, doing: PetProps['doing']): State {
   return isDone || !WORKING.has(state.pose) ? to(state, doing.isOver ? 'thinking' : doing.work) : state
 }
 
-function rest(state: State, props: PetProps): State {
+function rest(state: State, props: PetProps, isFetching: boolean): State {
   // Used up, it sleeps at once: a limit that is back wakes it.
   if (props.isSpent === true) {
     return to(state, 'asleep')
@@ -282,6 +289,11 @@ function rest(state: State, props: PetProps): State {
   // Work still runs in the background: it acts that out, for a while.
   if (props.background !== undefined && state.quiet < WATCHES_FOR) {
     return to(state, props.background)
+  }
+
+  // Out for its things, it takes no break; the next one starts a fresh order.
+  if (isFetching) {
+    return { ...to(state, 'idle'), deck: [], break: -1 }
   }
 
   if (state.quiet >= NAP_AFTER) {
@@ -308,7 +320,16 @@ function shuffled(last: number): number[] {
   return deck[0] === last ? [...deck.slice(1), last] : deck
 }
 
-type Shown = State & { going: Going; crew: Crew; room?: Room | undefined; steps?: number | undefined }
+type Shown = State & { going: Going; crew: Crew; room?: Room | undefined; steps?: number | undefined; show?: Show | undefined }
+
+/** Something is going on, or still runs: then its things are out of the way. */
+const isBusyWith = (props: PetProps) =>
+  props.isWorking || props.background !== undefined || isPending(props.doing) || props.helpers.some(helper => helper.end === undefined)
+
+/** Whether it is time to bring its things, in place of a break: at rest, and nothing was pushed away a moment ago. */
+const isBringTime = (state: State, props: PetProps, show: Show) =>
+  state.quiet + 1 < NAP_AFTER && (state.quiet + 1) % REST_BREAK_EVERY === 0 && show.calm + 1 >= REST_BREAK_EVERY &&
+  !props.isSpent && !isBusyWith(props) && isResting(state, props)
 
 /** The little ones as last drawn; a state saved before they came has none. */
 const crewOf = (shown: Shown): Crew => shown.crew ?? { mates: [], more: 0 }
@@ -318,6 +339,17 @@ const isCrewing = (props: PetProps, shown: Shown) => props.helpers.some(helper =
 
 /** The pet's place as its little ones see it: further from its corner when it wears an outfit. */
 const crewHome = (end: number, props: PetProps) => (props.theme === undefined ? end : end - ELBOW)
+
+/** Tells the drawing beside this one, by way of the mod, what is down now and what the pet has let go of on its way. */
+function tell(surface: ClientSurface<Shown>, was: Show, show: Show, held?: Errand) {
+  const at = held === undefined ? undefined : heldAt(held)
+  const drop = held === undefined || at === undefined ? {} : { drop: { ...held, ...at } }
+
+  if (show.down !== was.down || at !== undefined) {
+    const brought: Brought = { id: Math.random(), things: show.down, ...drop }
+    surface.post({ brought })
+  }
+}
 
 export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
   latest = props
@@ -352,9 +384,23 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
     surface.every(FRAME_MS, () => {
       const last = surface.state ?? first
 
+      if (latest === undefined) {
+        return
+      }
+
+      const wide = (surface.columns > 0 ? surface.columns : latest.columns) / PIXEL_W
+      const free = { beneath: surface.beneath ?? [], width: wide }
+      const was = last.show ?? NOTHING
+      let show = kept(was, latest.theme, isBusyWith(latest), free)
+
       // At rest it keeps still while you are in another window, and its own ticks stop; at work it goes on, as you may be watching.
       // Its little ones go on too while an agent works or one of them is still on the stage, on their own steps.
-      if (latest === undefined || !isAwake(latest, last, surface.isWindowFocused, hand !== undefined)) {
+      if (!isAwake(latest, last, surface.isWindowFocused, hand !== undefined)) {
+        if (show !== was) {
+          surface.setState({ ...last, show })
+          tell(surface, was, show)
+        }
+
         return
       }
 
@@ -363,7 +409,28 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       const isClicked = isTick && isPoked
       isPoked = isPoked && !isClicked
       const isUnwatched = !(surface.isWindowFocused || latest.isWorking || hand !== undefined)
-      const next = isTick && !(isUnwatched && !isClicked && isResting(last, latest)) ? step(last, latest, isClicked, !surface.isWindowFocused) : last
+      const things = latest.theme === undefined ? undefined : THINGS[latest.theme]
+
+      if (isTick && things !== undefined) {
+        show = !isUnwatched && !isClicked && isBringTime(last, latest, show) ? planned(show, things, free) : show
+        show = { ...show, calm: show.calm + 1 }
+      }
+
+      // With less motion they are simply there.
+      if (surface.isMotionReduced && show.todo.length > 0) {
+        show = { ...show, down: [...show.down, ...show.todo.filter(spot => !show.down.includes(spot))], todo: [] }
+      }
+
+      // In another window it sees one errand through, and starts no other.
+      const due = show.todo[0]
+      const isFetching = due !== undefined && (surface.isWindowFocused || due.thing === last.going.errand?.thing)
+      const isOnTheWayBack = show.chosen.length > 0 && last.going.way !== undefined
+      const next = isTick && !(isUnwatched && !isClicked && isResting(last, latest)) ? step(last, latest, isClicked, !surface.isWindowFocused, isFetching || isOnTheWayBack) : last
+
+      // Called to something else, clicked or picked up, it lets go, and tries again after the next quiet while.
+      if (due !== undefined && (next.pose !== 'idle' || hand !== undefined || last.going.air !== undefined)) {
+        show = { ...show, todo: [] }
+      }
 
       sinceHand += 1
       if (sinceHand > LET_GO) {
@@ -371,20 +438,28 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
         hand = undefined
       }
 
-      const wide = (surface.columns > 0 ? surface.columns : latest.columns) / PIXEL_W
-      const going = go(last.going, { pose: next.pose, props: latest, width: wide, beneath: surface.beneath ?? [], isStill: surface.isMotionReduced, hand })
+      const going = go(last.going, { pose: next.pose, props: latest, width: wide, beneath: free.beneath, isStill: surface.isMotionReduced, hand, errand: isFetching ? show.todo[0] : undefined })
+
+      if (due !== undefined && going.errand?.since === DOWN_AT) {
+        show = { ...show, down: [...show.down, due] }
+      } else if (going.errand?.since === DONE_AT) {
+        show = { ...show, todo: show.todo.slice(1) }
+      }
 
       // Each tick the little ones take their seats again, as many as the text beside the pet leaves room for and spread over
       // it; they only give way when the text has been in the way for a while, and spread again when it has been clear for a while.
       const home = crewHome(going.end, latest)
-      const room = isTick ? settled(last.room, clearOf(surface.beneath ?? [], wide, false)) : last.room
+      const room = isTick ? settled(last.room, clearOf(free.beneath, wide, false)) : last.room
       const crew = isTick && room !== undefined
         ? muster(crewOf(last), latest.helpers, { home, pet: going.x, seats: seatsFor(home, room.low), pitch: pitchFor(home, room.low), isStill: surface.isMotionReduced })
         : crewOf(last)
 
-      if (isTick || isOnTheMove(going) || isOnTheMove(last.going)) {
-        surface.setState({ ...last, ...next, going, crew, room, steps: (last.steps ?? 0) + (isTick ? 1 : 0) })
+      if (isTick || isOnTheMove(going) || isOnTheMove(last.going) || show !== was) {
+        surface.setState({ ...last, ...next, going, crew, room, show, steps: (last.steps ?? 0) + (isTick ? 1 : 0) })
       }
+
+      const held = last.going.errand
+      tell(surface, was, show, held !== undefined && held.since < DOWN_AT && going.errand?.thing !== held.thing ? held : undefined)
 
       // The sign has stood its full time: it counts as shown, and its window is saved as warned of.
       if (last.pose === 'limit' && next.pose !== 'limit' && last.tick + 1 >= (SHORT.get('limit') ?? 0)) {
@@ -418,7 +493,11 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
   const outfit = props.theme === undefined ? undefined : OUTFITS[props.theme]
   const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced, outfit)
-  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps, level: props.level, sign: props.sign?.lines, outfit }, crewDrawn)
+  const things = props.theme === undefined ? undefined : THINGS[props.theme]
+  const { errand } = state.going
+  const at = errand === undefined ? undefined : heldAt(errand)
+  const held = things === undefined || errand === undefined || at === undefined ? [] : drawnThing(things, errand, at.right, at.up, width, STAGE_H)
+  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps, level: props.level, sign: props.sign?.lines, outfit }, [...crewDrawn, ...held])
   // A theme's own line round everything keeps it clear of a light window.
   const pixels = props.isLight && outfit === undefined ? onLight(drawn) : drawn
 

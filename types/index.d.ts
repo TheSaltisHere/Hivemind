@@ -291,6 +291,13 @@ export type PetProps = {
   theme?: ThemeName | undefined // whose outfit it wears; none in Classic
 }
 
+/** One of the things the pet brings in a theme, and where it goes: `right` is how far its right end is from the stage's, `head` how high
+ * the pet holds it, on its head or its hat. In pixels. */
+export type Spot = { thing: number; right: number; w: number; h: number; head: number }
+
+/** What the pet has set down beside it. `drop` is what it let go of, so far `up` from the floor. Each word of it has an `id` of its own. */
+export type Brought = { id: number; things: Spot[]; drop?: Spot & { up: number } }
+
 /** Points earned for real work, kept across sessions, and what they were earned for. */
 export type Score = { xp: number; tests: number; commits: number; merges: number }
 
@@ -358,6 +365,7 @@ declare module 'claude-code' {
       won: Won
       stuck: Stuck
       crew: Helper[]
+      brought: Brought | null
 
       score: Score
       limitSign: LimitSign

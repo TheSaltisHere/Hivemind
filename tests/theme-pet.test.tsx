@@ -1,11 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
-import { isOnText } from '../parts/pet/hooks/beside'
+import { isOnText } from '../parts/pet/hooks/bring'
 import { crewPixels } from '../parts/pet/hooks/crew'
 import type { Mate } from '../parts/pet/hooks/crew'
 import { outlined } from '../parts/pet/hooks/figure'
 import { go, scene, setOut } from '../parts/pet/hooks/moves'
-import { BESIDES, OUTFITS } from '../parts/pet/hooks/outfits'
+import { OUTFITS } from '../parts/pet/hooks/outfits'
 import { FACE } from '../parts/pet/hooks/outfits/face'
 import type { Part } from '../parts/pet/hooks/outfits/outfit'
 import { asking } from '../parts/pet/hooks/portrait'
@@ -32,7 +32,7 @@ test('every prepared part is made of whole rectangles in known colors', () => {
   const lists: [string, Part, readonly string[]][] = Object.entries(FACE).flatMap(([name, part]) => (name === 'inks' ? [] : [[name, part as Part, FACE.inks] as [string, Part, readonly string[]]]))
   for (const theme of THEME_NAMES) {
     const { inks, behind, armLeft, armRight, leg, front, hold } = OUTFITS[theme]
-    lists.push([`${theme} beside`, BESIDES[theme].part, BESIDES[theme].inks], ...Object.entries({ behind, armLeft, armRight, leg, front, hold }).map(([name, part]) => [`${theme} ${name}`, part, inks] as [string, Part, readonly string[]]))
+    lists.push(...Object.entries({ behind, armLeft, armRight, leg, front, hold }).map(([name, part]) => [`${theme} ${name}`, part, inks] as [string, Part, readonly string[]]))
   }
 
   for (const [name, part, inks] of lists) {
@@ -129,18 +129,17 @@ test('the question picture wears the outfit, and is another picture than in Clas
   for (const theme of THEME_NAMES) expect(`${theme} ${asking(false, OUTFITS[theme]).length < 131_072}`).toBe(`${theme} true`)
 })
 
-test('what a theme puts beside the pet is there while it rests, and out of the way while there is work', async ($, on) => {
-  on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: 'dragon', version: 1 } } as never) : next(e)))
-  const things = async (isWorking: boolean) => {
-    const place = PLACE as { props: object }
-    const ui = (await $.ui.mount({ ...place, props: { ...place.props, isWorking } } as never)) as unknown as Ui
-    const { length } = await ui.findAll({ type: 'Box', in: 'beside' })
-    await ui.unmount()
-
-    return length
-  }
-  expect(await things(false)).toBeGreaterThan(150)
-  expect(await things(true)).toBeLessThan(5)
+test('what the pet has brought reaches the drawing beside it', async ($, on) => {
+  on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: 'retro', version: 1 } } as never) : next(e)))
+  const place = PLACE as { props: object }
+  const ui = (await $.ui.mount({ ...place, props: { ...place.props, isWorking: false } } as never)) as unknown as Ui & { advance: (ms: number) => Promise<void> }
+  const count = async () => (await ui.findAll({ type: 'Box', in: 'beside-retro' })).length
+  await ui.advance(14_000)
+  expect(await count()).toBeLessThan(3)
+  await ui.advance(26_000)
+  await ui.advance(125)
+  expect(await count()).toBeGreaterThan(100)
+  await ui.unmount()
 })
 
 test('the pet draws in a theme, and in Classic after the theme is left', async ($, on) => {
