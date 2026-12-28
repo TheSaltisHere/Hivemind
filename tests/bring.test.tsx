@@ -20,6 +20,7 @@ const RESTING: PetProps = {
   helpers: [], columns: COLUMNS, isLight: false, theme: 'retro',
 }
 const themes = Object.entries(THINGS) as [ThemeName, Things][]
+const MOST_DRAWN = 95_000 // characters: a drawing of 100,000 is taken away by the app
 const line = (x: number, columns: number, y = 5, kind = 'conversation') => ({ kind, x, y, columns, rows: 1 })
 const free = { beneath: [], width: WIDTH }
 
@@ -235,8 +236,8 @@ test('with less motion they are simply there after the wait, and gone at once', 
   expect([at.down().length, at.leaving().length]).toEqual([0, 0])
 })
 
-test('asleep for a used up limit, in Classic and in a theme without things it brings nothing', () => {
-  for (const change of [{ isSpent: true }, { theme: undefined }, { theme: 'dragon' }] as Partial<PetProps>[]) {
+test('asleep for a used up limit, and in Classic, it brings nothing', () => {
+  for (const change of [{ isSpent: true }, { theme: undefined }] as Partial<PetProps>[]) {
     const at = open(change)
     at.run(40)
     expect(at.posts.length).toBe(0)
@@ -260,6 +261,22 @@ test('what was brought before a chat was opened is not there when it opens', () 
   expect(next(state, { ...old, id: 8 }, false).things.length).toBe(1)
 })
 
+test('there are never more than three to draw, standing or leaving, whatever happens', () => {
+  let most = 0
+  for (let i = 0; i < 8; i += 1) {
+    const at = open({ theme: themes[i * 2]?.[0] ?? 'retro' })
+    const see = () => { most = Math.max(most, at.down().length + at.leaving().length) }
+    at.run(16 + i * 2, see)
+    if (i % 2 === 0) at.set({ isWorking: true })
+    else at.beneath([line(0, i % 4 === 1 ? COLUMNS : 90)])
+    at.run(2, see)
+    at.set({ isWorking: false })
+    at.beneath([])
+    at.run(45, see)
+  }
+  expect(most).toBe(3)
+})
+
 test('what did not change is the same object, so nothing is drawn anew', () => {
   const show = { ...NOTHING, theme: 'retro' as const }
   expect(kept(show, 'retro', false, free)).toBe(show)
@@ -277,12 +294,12 @@ test('each theme has 10 to 15 things of whole rectangles in known colors, and th
       const pixels = drawn(things, { thing, right: 72, w: w / 2, h: h / 2, head: 21 }, 72, 0, WIDTH, STAGE_H)
       const isRight = pixels.every(p => p.w > 0 && p.h > 0 && p.x >= WIDTH - 72 - w / 2 && p.x + p.w <= WIDTH - 72 && p.y >= STAGE_H - h / 2 && p.y + p.h <= STAGE_H + 0.5) && things.list[thing]?.part.every((value, i) => i % 5 !== 4 || things.inks[value] !== undefined)
       const both = [...pet, ...pixels]
-      expect(`${theme} ${thing} ${isRight} ${both.length <= 700 && sizeOf(both) < 95_000}`).toBe(`${theme} ${thing} true true`)
+      expect(`${theme} ${thing} ${isRight} ${both.length <= 700 && sizeOf(both) < MOST_DRAWN}`).toBe(`${theme} ${thing} true true`)
 
       return sizeOf(pixels)
     })
-    const heaviest = all.sort((a, b) => b - a).slice(0, 6).reduce((sum, size) => sum + size, 0)
-    // Three that stand and three that leave, all at once.
-    expect(`${theme} ${heaviest < 200_000}`).toBe(`${theme} true`)
+    const heaviest = all.sort((a, b) => b - a).slice(0, 3).reduce((sum, size) => sum + size, 0)
+    // Never more than three at once, standing or leaving.
+    expect(`${theme} ${heaviest < MOST_DRAWN}`).toBe(`${theme} true`)
   }
 })

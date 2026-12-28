@@ -48,7 +48,7 @@ export default function Beside(props: Props, surface: ClientSurface<Shown>) {
   const columns = surface.columns > 0 ? surface.columns : props.columns
   const width = columns / PIXEL_W
   const things = THINGS[props.theme]
-  const pixels = things === undefined ? [] : [...state.leaving, ...state.things.map(spot => ({ ...spot, up: 0 }))]
+  const pixels = [...state.leaving, ...state.things.map(spot => ({ ...spot, up: 0 }))]
     .flatMap(spot => drawn(things, spot, spot.right, spot.up, width, STAGE_H))
     .flatMap(pixel => clip(pixel, width, STAGE_H))
 
