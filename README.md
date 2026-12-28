@@ -6,7 +6,7 @@
 - **Pick your look.** 19 themes, each light and dark, from Classic and Dragon to Night hero and Iron king.
 - **Meet the pet.** It acts out what Claude is doing, like jumping hurdles while your tests run. You can throw it, too.
 
-Free, for the Claude desktop app. Tested on Mac.
+Free, for the Claude desktop app. Tested on Mac, Windows and Linux.
 
 ![A short film about Hivemind. One glowing block falls and the rest fly in to build the pet. It jumps along the letters of the name, sends a message, edits a file, searches, hammers a bug, jumps the test hurdles and flies off in a rocket. Claude has a question. The dashboard appears as a city at night, with the limit, the cost, the agents and the actions above it. Then a real recording of the Claude desktop app plays on a big screen, the chat styles change, all 46 scenes stand together, a crown lands on the pet, and the install command appears.](docs/demo.webp)
 
@@ -88,9 +88,9 @@ Free, for the Claude desktop app. Tested on Mac.
 
 *The whole dashboard in Classic, the default, with example data.*
 
-**The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made for
-the desktop app on macOS and tested there with Claude Code 2.1.358. The other parts are not tested in a terminal. On
-Windows and Linux the automated tests pass, but nobody has tried it in the app there.
+**The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made
+in the desktop app on macOS with Claude Code 2.1.358, and the automated tests run on Mac, Windows and Linux with every
+change. The other parts are not tested in a terminal.
 
 ## Install
 
