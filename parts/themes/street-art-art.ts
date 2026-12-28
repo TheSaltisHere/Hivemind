@@ -123,8 +123,8 @@ export const streetArtArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.dash),
 
   // One quick line: the sooner the answer began, the longer.
-  speed: (width, ttftMs) => {
-    const long = Math.max(18, held(500 / Math.max(1, ttftMs)) * (width - 6))
+  speed: (width, share) => {
+    const long = Math.max(18, held(share) * (width - 6))
 
     return svg(width, ROW, stroke(`M3 ${MID}${range(long / 8).map(i => `L${n(3 + (i + 1) * 8)} ${n(MID + (i % 2 ? -1 : 1) * (2.4 + chance(i) * 3.4))}`).join('')}`, ink.main, 2.5))
   },

@@ -104,8 +104,8 @@ export const nightRaceArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.off),
 
   // The engine's speed: the sooner the answer began, the higher it climbs.
-  speed: (width, ttftMs) => {
-    const top = Math.max(0.2, held(500 / Math.max(1, ttftMs)))
+  speed: (width, share) => {
+    const top = Math.max(0.2, held(share))
     const count = Math.floor(width / 5)
 
     return svg(width, ROW, stroke(range(count).map(i => `M${n(2.5 + i * 5)} 17v${n(-1 - (i / count) ** 0.8 * 13 * top - (i % 2))}`).join(''), ink.main, 2.6))

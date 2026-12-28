@@ -121,8 +121,8 @@ export const comicArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.dot, ink.still),
 
   // Speed lines: the sooner the answer began, the longer.
-  speed: (width, ttftMs) => {
-    const long = Math.max(24, held(500 / Math.max(1, ttftMs)) * (width - 2))
+  speed: (width, share) => {
+    const long = Math.max(24, held(share) * (width - 2))
 
     return svg(width, ROW, stroke(`M2 5H${n(long * 0.7)}M${n(Math.min(10, long * 0.2))} ${MID}H${n(long - 14)}M4 15H${n(long * 0.6)}`, ink.dot, 2) + at(long - 7, MID, 0.92, outlined(BOLT, ink.gold, ink)))
   },

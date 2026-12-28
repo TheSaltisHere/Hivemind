@@ -141,8 +141,8 @@ export const ninjaArt = (ink: typeof DARK): Art => ({
 
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
-  speed: (width, ttftMs) => {
-    const long = Math.max(14, held(500 / Math.max(1, ttftMs)) * width)
+  speed: (width, share) => {
+    const long = Math.max(14, held(share) * width)
 
     return svg(width, ROW, brush(2, long - 3, MID, 5, ink.main, 5) + range(5).map(i => circle(long - 4 - i * Math.min(5, long / 6), MID + (i % 2 ? 5 : -5) + chance(i) * 2, 0.8 + chance(i + 4), ink.main)).join(''))
   },

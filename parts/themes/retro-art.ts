@@ -1,5 +1,5 @@
 // Retro's dashboard: slanted lights for what is used up, a little one running to its flag for helpers, square lamps for the pulse and the permissions.
-import { EDGE, MID, OUT, PULSE, ROW, again, at, blend, block, breathe, checksOf, circle, corners, dark, dots, effortOf, held, helperOf, hueOf, inside, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, round, sheet, stroke, svg, wash, weave } from './draw'
+import { EDGE, MID, OUT, PULSE, ROW, again, at, blend, block, breathe, checksOf, circle, corners, dark, dots, effortOf, held, helperOf, hueOf, inside, levelOf, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, round, sheet, stroke, svg, wash, weave } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
 import type { Mode } from './theme'
@@ -82,7 +82,6 @@ export const retroArt = (ink: typeof DARK): Art => ({
   pulse: (width, list) => {
     const [column, each] = [width / Math.max(1, list.length), PULSE / 8]
     const cell = (x: number, wide: number, k: number, more = 0) => block(x - wide / 2 - more, PULSE - (k + 1) * each + 2 - more, wide + more * 2, each - 2 + more * 2)
-    const levelOf = (tall: number) => Math.round((tall - 6) / 8.6)
 
     return pulseOf(width, list, {
       most: 16,
@@ -118,8 +117,8 @@ export const retroArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.bar[1]!, ink.empty),
 
   // A signal: the sooner the last answer began, the stronger.
-  speed: (width, ttftMs) => {
-    const loud = Math.max(0.2, held(500 / Math.max(1, ttftMs)))
+  speed: (width, share) => {
+    const loud = Math.max(0.2, held(share))
     const wave = range(width / 5).map(i => {
       const tall = 1.4 + Math.abs(Math.sin(i * 0.55) * Math.sin(i * 0.21 + 0.4)) * 7 * loud
 

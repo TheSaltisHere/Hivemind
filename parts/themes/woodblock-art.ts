@@ -111,8 +111,8 @@ export const woodblockArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.stone),
 
   // Wind: the sooner the answer began, the further it blows.
-  speed: (width, ttftMs) => {
-    const long = Math.max(18, held(500 / Math.max(1, ttftMs)) * (width - 8))
+  speed: (width, share) => {
+    const long = Math.max(18, held(share) * (width - 8))
 
     return svg(width, ROW, stroke(`M2 8H${n(long)}a3 3 0 1 0 -3 -3M${n(long * 0.18)} 12H${n(long * 0.8)}a2.800 2.8 0 1 1 -2.8 2.800M${n(long * 0.05)} 16H${n(long * 0.45)}`, ink.main, 1.7))
   },

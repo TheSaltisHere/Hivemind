@@ -273,6 +273,9 @@ export const stepSpeed = (sentAt: number, firstAt: number | null) => (firstAt ==
 /** `ttft 0.8s`. */
 export const fmtSpeed = (s: { ttftMs: number }) => `ttft ${(s.ttftMs / 1000).toFixed(1)}s`
 
+/** The same from 0 to 1, for a drawing: half a second or less is 1. */
+export const quickness = (s: { ttftMs: number }) => Math.min(1, 500 / Math.max(1, s.ttftMs))
+
 /**
  * The compaction window a context breakdown reports: its `rawMaxTokens` when auto-compaction is on and that is
  * smaller than the model's `window`; else null.

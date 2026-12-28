@@ -28,8 +28,8 @@ export type Art = {
   /** The architect's line: `◆` where it was asked, `━` while it was thinking. */
   consults: (width: number, line: string, isMoving: boolean) => string
   effort: (steps: number, of: number) => string
-  /** How soon the last answer began: the sooner, the more flies there. */
-  speed: (width: number, ttftMs: number) => string
+  /** How soon the last answer began, from 0 to 1: the sooner, the more flies there. */
+  speed: (width: number, share: number) => string
   /** Small marks before a word, `MARK` apart. */
   marks: (list: readonly Mark[]) => string
 }
@@ -231,6 +231,10 @@ export const hueOf = (state: AgentCard['status'], ink: Record<'red' | 'green' | 
 export const effortOf = (steps: number, of: number, on: string, off: string): string =>
   svg(EFFORT, ROW, range(of).map(i => rect(i * 6.5, 13 - i * 2.5, 4.5, 4 + i * 2.5, i < steps ? on : off, ' rx="1.4"')).join(''))
 
+/** How high a stretch of the pulse is at a level, and the level of one that high. */
+export const heightOf = (level: number): number => 6 + level * 8.6
+export const levelOf = (tall: number): number => Math.round((tall - 6) / 8.6)
+
 /** Puts a shape into the drawing in a color. */
 export type Add = (color: string, d: string) => void
 
@@ -257,7 +261,7 @@ export function pulseOf(
       return
     }
 
-    const tall = 6 + bar.level * 8.6
+    const tall = heightOf(bar.level)
     const share = bar.errors / bar.calls
     o.whole(under, x, wide, tall, i, share >= 1, onTop)
     // Never so little that it is not seen, nor so much that it covers the top.
@@ -278,7 +282,7 @@ export function stackOf(
 ): string {
   const { over = 0, count = level => level } = o
   const pieces = (x: number, wide: number, tall: number, more = 0) => {
-    const all = count(Math.round((tall - 6) / 8.6))
+    const all = count(levelOf(tall))
     const each = tall / (all + over)
 
     return range(all).map(k => o.piece(x, wide + more * 2, PULSE - (k + 1 + over) * each - more, each * (1 + over) + more))

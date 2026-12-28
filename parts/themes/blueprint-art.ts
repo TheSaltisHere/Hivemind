@@ -118,8 +118,8 @@ export const blueprintArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
   // A measured distance: the sooner the answer began, the longer.
-  speed: (width, ttftMs) => {
-    const long = Math.max(16, held(500 / Math.max(1, ttftMs)) * (width - 2))
+  speed: (width, share) => {
+    const long = Math.max(16, held(share) * (width - 2))
 
     return svg(width, ROW, stroke(`M1 5v10M1 ${MID}H${n(long - 5)}${range(long / 9 - 1).map(i => `M${n((i + 1) * 9)} 7.5v5`).join('')}`, ink.main, 1.5) + poly([[long - 8, 6], [long, MID], [long - 8, 14]], ink.main))
   },

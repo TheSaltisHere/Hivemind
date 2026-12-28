@@ -107,8 +107,8 @@ export const honeycombArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
   // A bee's flight: the sooner the answer began, the further it came.
-  speed: (width, ttftMs) => {
-    const long = Math.max(20, held(500 / Math.max(1, ttftMs)) * (width - 9))
+  speed: (width, share) => {
+    const long = Math.max(20, held(share) * (width - 9))
 
     return svg(width, ROW, (long < 26 ? '' : stroke(`M2 ${MID}H${n(long - 11)}`, ink.main, 2, ' stroke-dasharray="0 5"')) + at(long, MID + 1, 0.95, bee(ink.gold, ink)))
   },

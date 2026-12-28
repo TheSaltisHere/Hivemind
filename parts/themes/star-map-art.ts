@@ -1,5 +1,5 @@
 // Star map's dashboard: moons fill up as things are used, helpers go round a planet, the pulse is a constellation and the level a flight.
-import { EDGE, FILL_HEIGHT, MID, OUT, PULSE, ROW, again, at, blend, breathe, chance, checksOf, circle, corners, dark, dots, effortOf, held, hueOf, inside, lane, lit, marksOf, mix, n, path, placed, poly, pulseOf, range, rect, sheet, star, stroke, svg } from './draw'
+import { EDGE, FILL_HEIGHT, MID, OUT, PULSE, ROW, again, at, blend, breathe, chance, checksOf, circle, corners, dark, dots, effortOf, heightOf, held, hueOf, inside, lane, lit, marksOf, mix, n, path, placed, poly, pulseOf, range, rect, sheet, star, stroke, svg } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
 import type { Mode } from './theme'
@@ -102,7 +102,7 @@ export const starMapArt = (ink: typeof DARK): Art => ({
   pulse: (width, list) => {
     const column = width / Math.max(1, list.length)
     // The stars that follow each other are joined, as a constellation is.
-    const points = list.map((bar, i) => (bar.level === 0 ? '' : `${list[i - 1]?.level ? 'L' : 'M'}${n(column * (i + 0.5))} ${n(PULSE - 2 - bar.level * 8.6)}`)).join('')
+    const points = list.map((bar, i) => (bar.level === 0 ? '' : `${list[i - 1]?.level ? 'L' : 'M'}${n(column * (i + 0.5))} ${n(PULSE + 4 - heightOf(bar.level))}`)).join('')
     const lines = list.length < 2 ? '' : stroke(points, mix(ink.green, ink.fill, 0.45), 1)
 
     return pulseOf(width, list, {
@@ -156,8 +156,8 @@ export const starMapArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
   // A shooting star: the sooner the answer began, the longer its tail.
-  speed: (width, ttftMs) => {
-    const long = Math.max(16, held(500 / Math.max(1, ttftMs)) * (width - 8))
+  speed: (width, share) => {
+    const long = Math.max(16, held(share) * (width - 8))
 
     return svg(width, ROW, `<defs>${blend('v', [mix(ink.main, ink.fill, 0.75), ink.main])}</defs>${poly([[2, MID + 1], [long, MID - 2], [long, MID + 2]], 'url(#v)')}${at(long, MID, 1, path(star(6.5, SPARK), ink.gold))}`)
   },

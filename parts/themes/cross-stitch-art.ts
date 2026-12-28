@@ -108,8 +108,8 @@ export const crossStitchArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.hole),
 
   // One row of stitches, with its needle: the sooner the answer began, the longer.
-  speed: (width, ttftMs) => {
-    const long = Math.max(26, held(500 / Math.max(1, ttftMs)) * (width - 2))
+  speed: (width, share) => {
+    const long = Math.max(26, held(share) * (width - 2))
 
     return svg(width, ROW, stroke(`M2 ${MID}H${n(long - 24)}`, ink.main, 2.2, ' stroke-dasharray="6 5"') + at(long - 12, MID, 1, needle(ink)))
   },

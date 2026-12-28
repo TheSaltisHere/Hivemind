@@ -107,8 +107,8 @@ export const noodleBarArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
   // One long noodle: the sooner the answer began, the longer.
-  speed: (width, ttftMs) => {
-    const long = Math.max(16, held(500 / Math.max(1, ttftMs)) * (width - 14))
+  speed: (width, share) => {
+    const long = Math.max(16, held(share) * (width - 14))
 
     return svg(width, ROW, stroke(`M2 ${MID}${range(long / 3).map(i => `L${n(2 + (i + 1) * 3)} ${n(MID + Math.sin((i + 1) * 0.75) * 4)}`).join('')}`, ink.noodle[1]!, 2.6) + stroke(`M${n(long)} 2L${n(long + 5)} 18M${n(long + 5)} 2L${n(long + 8)} 18`, ink.stick, 1.7))
   },

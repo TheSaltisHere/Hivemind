@@ -167,8 +167,8 @@ export const dragonArt = (ink: typeof DARK): Art => ({
 
   effort: (steps, of) => effortOf(steps, of, ink.orange, ink.empty),
 
-  speed: (width, ttftMs) => {
-    const count = Math.round(held(500 / Math.max(1, ttftMs)) * (width / 5))
+  speed: (width, share) => {
+    const count = Math.round(held(share) * (width / 5))
 
     return svg(width, ROW, range(count).map(i => circle(4 + (i / count) * (width - 8), MID + Math.sin(i * 1.7) * (2 + (i / count) * 3), 1.4 + (i / count) * 0.9, i % 3 ? ink.orange : ink.gold, ` opacity="${(0.5 + (i / count) * 0.5).toFixed(2)}"`)).join(''))
   },

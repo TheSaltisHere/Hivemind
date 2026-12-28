@@ -102,8 +102,8 @@ export const potionLabArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
   // Bubbles: the sooner the answer began, the more of them.
-  speed: (width, ttftMs) => {
-    const count = Math.max(2, Math.round((held(500 / Math.max(1, ttftMs)) * (width - 8)) / 13))
+  speed: (width, share) => {
+    const count = Math.max(2, Math.round((held(share) * (width - 8)) / 13))
 
     return svg(width, ROW, range(count).map(i => { const r = 1.6 + ((i + 1) / count) * 3; return circle(6 + i * 13, MID + Math.sin(i * 1.3) * 3.4, r, ink.main, ` opacity="${(0.5 + ((i + 1) / count) * 0.5).toFixed(2)}"`) + circle(6 + i * 13 - r * 0.3, MID + Math.sin(i * 1.3) * 3.4 - r * 0.3, r * 0.26, ink.gleam) }).join(''))
   },

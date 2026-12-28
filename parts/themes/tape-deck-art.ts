@@ -1,5 +1,5 @@
 // Tape deck's dashboard: sliders for what is used up, tape between two reels for helpers, piano keys for permissions, a level meter for the pulse.
-import { EDGE, FILL_HEIGHT, MID, OUT, PULSE, ROW, again, at, blend, block, breathe, checksOf, circle, corners, dark, dots, effortOf, held, hueOf, inside, lane, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, sheet, stroke, svg } from './draw'
+import { EDGE, FILL_HEIGHT, MID, OUT, PULSE, ROW, again, at, blend, block, breathe, checksOf, circle, corners, dark, dots, effortOf, held, hueOf, inside, lane, levelOf, lit, marksOf, mix, n, path, placed, pointer, pulseOf, range, rect, sheet, stroke, svg } from './draw'
 import type { Art } from './draw'
 import { GROUND } from './theme'
 import type { Mode } from './theme'
@@ -89,13 +89,13 @@ export const tapeDeckArt = (ink: typeof DARK): Art => ({
       empty: ink.empty,
       // A column of lamps; the two highest are gold.
       whole: (add, x, wide, tall, _i, isRed) => {
-        const count = Math.round((tall - 6) / 8.6)
+        const count = levelOf(tall)
         const each = tall / count
         for (const k of range(count)) add(isRed ? ink.red : k > 5 ? ink.gold : mix(dark(ink.green, 0.25), ink.green, k / 5), block(x - wide / 2, PULSE - (k + 1) * each, wide, each - 2))
       },
       // A little larger than the lamps below, whose color would show around it.
       failed: (add, x, wide, tall, red) => {
-        const each = tall / Math.round((tall - 6) / 8.6)
+        const each = tall / levelOf(tall)
         for (const k of range(red / each + 1)) {
           const top = Math.min(red, (k + 1) * each - 2)
           if (top > k * each) add(ink.red, block(x - wide / 2 - 0.4, PULSE - top - 0.4, wide + 0.8, top - k * each + 0.4))
@@ -136,8 +136,8 @@ export const tapeDeckArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
   // The last answer's sound: the sooner it began, the louder.
-  speed: (width, ttftMs) => {
-    const loud = Math.max(0.2, held(500 / Math.max(1, ttftMs)))
+  speed: (width, share) => {
+    const loud = Math.max(0.2, held(share))
 
     return svg(width, ROW, stroke(range(width / 5).map(i => { const tall = 1 + Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.21 + 0.6)) * 8 * loud; return `M${n(2.5 + i * 5)} ${n(MID - tall)}V${n(MID + tall)}` }).join(''), ink.main, 2.2))
   },

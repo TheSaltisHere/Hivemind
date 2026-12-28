@@ -115,8 +115,8 @@ export const campfireArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.empty),
 
   // Sparks in the wind: the sooner the answer began, the further they fly.
-  speed: (width, ttftMs) => {
-    const count = Math.max(2, Math.round((held(500 / Math.max(1, ttftMs)) * (width - 18)) / 8))
+  speed: (width, share) => {
+    const count = Math.max(2, Math.round((held(share) * (width - 18)) / 8))
 
     return svg(width, ROW, at(8, 18.5, 0.85, flame(ink.main, ink.gold)) + range(count).map(i => circle(18 + i * 8, MID + Math.sin(i * 0.9) * 5, 2.2 - (i / count) * 1.1, i % 2 ? ink.gold : ink.main)).join(''))
   },

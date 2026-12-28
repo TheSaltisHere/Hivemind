@@ -109,8 +109,8 @@ export const departuresArt = (ink: typeof DARK): Art => ({
   effort: (steps, of) => effortOf(steps, of, ink.main, ink.flap),
 
   // Arrows to the gate: the sooner the answer began, the more of them.
-  speed: (width, ttftMs) => {
-    const count = Math.max(1, Math.round(held(500 / Math.max(1, ttftMs)) * (width / 9)))
+  speed: (width, share) => {
+    const count = Math.max(1, Math.round(held(share) * (width / 9)))
 
     return svg(width, ROW, range(count).map(i => stroke(`M${n(2 + i * 9)} 5.5l4.500 4.5l-4.5 4.5`, ink.main, 2, ` opacity="${(0.5 + ((i + 1) / count) * 0.5).toFixed(2)}"`)).join(''))
   },
