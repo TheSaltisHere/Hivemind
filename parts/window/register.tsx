@@ -123,7 +123,7 @@ export async function unpaint($: EngineInterface): Promise<void> {
 async function tellWayBack($: EngineInterface): Promise<void> {
   // Saved only while nothing is, so one chat alone says it, and a choice made in another chat meanwhile stays.
   if ((await $.store.get('theme')) === undefined && (await $.store.set('theme', 'auto', { ifVersion: 0 })).isSet) {
-    $.ui.toast('New look. For the old one: /hivemind theme retro', { timeoutMs: 12_000 })
+    $.ui.toast('New look. For the old one: /hivemind theme classic', { timeoutMs: 12_000 })
   }
 }
 
@@ -136,7 +136,7 @@ async function dress($: EngineInterface, look: Look): Promise<void> {
   const mode = look === 'auto' ? (isSystemDark ? 'dark' : 'light') : look
   choice = await $.store.get('theme').then(choiceOf, () => choice)
   const name = inForce(choice, mode === 'dark')
-  const paint = `${name ?? 'retro'} ${mode}`
+  const paint = `${name ?? 'classic'} ${mode}`
 
   if ((await read($, lookAtom)) !== look) {
     await update($, lookAtom, () => look)
@@ -240,7 +240,7 @@ export async function followSaved($: EngineInterface): Promise<void> {
   await dress($, await savedLook($))
 }
 
-/** The person's own theme, or Retro. Rejects when it cannot be saved. */
+/** The person's own theme, or Classic. Rejects when it cannot be saved. */
 export async function chooseTheme($: EngineInterface, name: Choice): Promise<void> {
   await $.store.set('theme', name)
   await repaint($)

@@ -70,7 +70,7 @@ async function work($: Engine, clock: { advance: (ms: number) => Promise<void> }
 }
 
 test('scrolling the dashboard draws the same panel again, with no picture that can change its height', async ($, on) => {
-  const { clock } = computer(on, 'retro')
+  const { clock } = computer(on, 'classic')
   const started = $.session.start(start)
   await clock.advance(1000)
   await started

@@ -611,16 +611,16 @@ test('the picture behind a panel keeps its height, however low the panel is', { 
 })
 
 for (const [theme, columns] of THEME_NAMES.flatMap(name => [24, 34, 46, 66, 120].map(size => [name, size] as const)))
-  test(`${theme} says what Retro says at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
+  test(`${theme} says what Classic says at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
     const { state } = await started($, on, BUSY)
-    const retro = await $.ui.render(PANE(columns, 'desktop'))
+    const classic = await $.ui.render(PANE(columns, 'desktop'))
     state.set('theme', theme)
     state.set('windowMode', 'dark')
     const themed = await $.ui.render(PANE(columns, 'desktop'))
 
-    expect(wordsOf(themed)).toBe(wordsOf(retro))
+    expect(wordsOf(themed)).toBe(wordsOf(classic))
     const buttons = (tree: unknown) => nodesIn(tree).filter(n => n.type === 'Button' || n.type === 'Select').map(n => n.props?.key)
-    expect(buttons(themed)).toEqual(buttons(retro))
+    expect(buttons(themed)).toEqual(buttons(classic))
     // All of it is sent again at every redraw.
     expect(JSON.stringify(themed).length).toBeLessThan(97_000)
 
@@ -629,18 +629,18 @@ for (const [theme, columns] of THEME_NAMES.flatMap(name => [24, 34, 46, 66, 120]
     }
   })
 
-test('a theme says what Retro says with its helpers on cards, and in the small summary', { options: { panels: ALL } }, async ($, on) => {
+test('a theme says what Classic says with its helpers on cards, and in the small summary', { options: { panels: ALL } }, async ($, on) => {
   const { state } = await started($, on, { ...BUSY, agents: BUSY.agents.slice(2, 5) })
 
   for (const view of [{}, { layout: 'mini' }]) {
     state.set('view', view)
     state.set('theme', null)
-    const retro = wordsOf(await $.ui.render(PANE(66, 'desktop')))
+    const classic = wordsOf(await $.ui.render(PANE(66, 'desktop')))
     state.set('windowMode', 'dark')
 
     for (const theme of THEME_NAMES) {
       state.set('theme', theme)
-      expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(retro)
+      expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(classic)
     }
   }
 })
@@ -656,7 +656,7 @@ test('a terminal keeps its own look whatever theme the window has', { options: {
 test('the theme menu saves a theme, and Auto, Light and Dark are offered in every one', { options: { panels: ALL } }, async ($, on) => {
   on('theme.set', () => ({ value: { isDrawn: true, requestId: 'theme' } }) as never)
   const { store } = await started($, on, SAVED)
-  await $.command.run({ command: 'hivemind', args: 'theme retro' } as never)
+  await $.command.run({ command: 'hivemind', args: 'theme classic' } as never)
   const keys = async () => nodesIn(await $.ui.render(PANE(66, 'desktop'))).map(n => n.props?.key)
   const looks = ['look-auto', 'look-light', 'look-dark']
   expect((await keys()).filter(key => looks.includes(String(key)))).toEqual(looks)

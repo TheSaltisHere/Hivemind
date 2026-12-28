@@ -16,7 +16,7 @@ import { little } from './props'
 type Look = {
   pose: Pose; tick: number; helpers: number; gaze: number; body?: Body | undefined; dress?: Pose | undefined; steps?: number | undefined
   level?: number | undefined; sign?: [string, string] | undefined
-  outfit?: Outfit | undefined // what a theme dresses it in, in place of the costumes of its scenes
+  outfit?: Outfit | undefined // what a theme dresses it in, in place of the costumes of its scenes unless it is plain
 }
 
 // The poses the earned things are worn in: the ones with no costume of their own.
@@ -46,12 +46,19 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
     // Where a scene moves the pet over to its right, it all moves back, so that a wing or a brim is not cut off at the end of the stage.
     const aside = Math.max(0, dx - 12 + ELBOW)
     const worn = level !== undefined && isWorn ? extras(at, level, outfit.crown) : []
-    const dressed = [...figure(outfit, LEFT + dx + 4, FLOOR - lift + sink, body, eyes, [gazeX, gazeY], isHolding), ...outlined(worn)]
+    const isPlain = outfit.isPlain === true
+    const dressed = [
+      ...(isPlain ? outlined(BEHIND[dress]?.(at, tick, arms) ?? []) : []),
+      ...figure(outfit, LEFT + dx + 4, FLOOR - lift + sink, body, eyes, [gazeX, gazeY], isHolding),
+      ...(isPlain ? outlined(fine(COSTUMES[dress]?.(at, tick, arms) ?? [])) : []),
+      ...outlined(worn),
+    ]
 
     return [
       ...outlined(behind),
       ...(body.isAway === true ? [] : dressed.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
-      ...outlined(front),
+      // An arm that a scene holds up is shaded as the pet is.
+      ...outlined((isPlain ? [...hat, ...front] : front).flatMap(pixel => (pixel.color === CLAY ? fine([pixel]) : [pixel]))),
       ...(pose === 'limit' && sign !== undefined ? signPixels(at, sign) : []),
       ...friends(helpers, steps ?? tick, at, 17, outfit),
     ].map(pixel => ({ ...pixel, x: pixel.x - aside })).filter(pixel => pixel.y + pixel.h > 0)

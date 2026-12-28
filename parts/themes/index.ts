@@ -12,17 +12,19 @@ import { nightRace } from './night-race'
 import { ninja } from './ninja'
 import { noodleBar } from './noodle-bar'
 import { potionLab } from './potion-lab'
+import { retro } from './retro'
 import { starMap } from './star-map'
 import { streetArt } from './street-art'
 import { tapeDeck } from './tape-deck'
 import type { Mode, Theme } from './theme'
 import { woodblock } from './woodblock'
 
-/** What a person can choose: a theme, the first look as Retro, or the theme that goes with the window. */
-export type Choice = ThemeName | 'auto' | 'retro'
+/** What a person can choose: a theme, the first look as Classic, or the theme that goes with the window. */
+export type Choice = ThemeName | 'auto' | 'classic'
 
 // In the order they are offered.
 const LOOKS: Record<ThemeName, Look> = {
+  retro,
   dragon,
   ninja,
   'star-map': starMap,
@@ -53,14 +55,14 @@ export const THEME_NAMES = Object.keys(LOOKS) as ThemeName[]
 const DEFAULT: Choice = 'auto'
 
 /** Everything to choose from, in the order it is offered. */
-export const CHOICES: readonly Choice[] = ['auto', 'retro', ...THEME_NAMES]
+export const CHOICES: readonly Choice[] = ['auto', ...THEME_NAMES, 'classic']
 
 export const isChoice = (value: unknown): value is Choice => CHOICES.includes(value as Choice)
-export const labelOf = (choice: Choice): string => (choice === 'auto' ? 'Auto' : choice === 'retro' ? 'Retro' : LOOKS[choice].label)
+export const labelOf = (choice: Choice): string => (choice === 'auto' ? 'Auto' : choice === 'classic' ? 'Classic' : LOOKS[choice].label)
 
 /** The saved choice; one that is damaged or no longer there counts as none. */
 export const choiceOf = (saved: unknown): Choice => (isChoice(saved) ? saved : DEFAULT)
 
-/** The theme a choice stands for on a window of this kind; null for Retro. */
+/** The theme a choice stands for on a window of this kind; null for Classic. */
 export const inForce = (choice: Choice, isDark: boolean): ThemeName | null =>
-  choice === 'retro' ? null : choice === 'auto' ? (isDark ? 'dragon' : 'woodblock') : choice
+  choice === 'classic' ? null : choice === 'auto' ? (isDark ? 'dragon' : 'woodblock') : choice

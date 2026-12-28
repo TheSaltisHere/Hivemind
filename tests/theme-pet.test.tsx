@@ -84,6 +84,13 @@ test('a theme dresses the pet in place of the costume of its scene, and keeps th
   expect(colors('building', OUTFITS.dragon).has('#f2cc60')).toBe(false)
 })
 
+test('in Retro the pet has no outfit and keeps the costumes of its scenes', () => {
+  const colors = (pose: Pose) => new Set(sprite({ pose, tick: 9, helpers: 0, gaze: 0, outfit: OUTFITS.retro }).map(p => p.color))
+  // The captain's coat, the hard hat and the nightcap's blue.
+  expect([colors('deploying').has('#1b2a4a'), colors('building').has('#f2cc60')]).toEqual([true, true])
+  expect(colors('idle').has('#1b2a4a')).toBe(false)
+})
+
 test('what was earned is worn over the outfit', () => {
   const count = (level: number) => sprite({ pose: 'idle', tick: 0, helpers: 0, gaze: 0, level, outfit: OUTFITS.dragon }).length
   expect([1, 2, 4, 7].map(count).every((n, i, all) => i === 0 || n > (all[i - 1] ?? 0))).toBe(true)
@@ -116,13 +123,13 @@ test('the hoard makes way for the text of the chat, and only for that', () => {
   expect(isOnText([{ ...text, kind: 'interface' }], 20, 14, 4)).toBe(false)
 })
 
-test('the question picture wears the outfit, and is another picture than in Retro', () => {
+test('the question picture wears the outfit, and is another picture than in Classic', () => {
   expect(asking(false, OUTFITS.dragon)).toContain('#3fc48a')
   expect(asking(false)).not.toContain('#3fc48a')
   for (const theme of THEME_NAMES) expect(`${theme} ${asking(false, OUTFITS[theme]).length < 131_072}`).toBe(`${theme} true`)
 })
 
-test('the pet draws in a theme, and in Retro after the theme is left', async ($, on) => {
+test('the pet draws in a theme, and in Classic after the theme is left', async ($, on) => {
   let theme: string | null = 'dragon'
   on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: theme, version: 1 } } as never) : next(e)))
   const colors = async () => {

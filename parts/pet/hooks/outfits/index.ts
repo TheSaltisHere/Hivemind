@@ -21,6 +21,8 @@ import { noodleBar } from './noodle-bar'
 import { noodleBarBeside } from './noodle-bar-beside'
 import { potionLab } from './potion-lab'
 import { potionLabBeside } from './potion-lab-beside'
+import { retro } from './retro'
+import { retroBeside } from './retro-beside'
 import { starMap } from './star-map'
 import { starMapBeside } from './star-map-beside'
 import { streetArt } from './street-art'
@@ -32,6 +34,7 @@ import { woodblockBeside } from './woodblock-beside'
 import type { Beside, Outfit } from './outfit'
 
 export const OUTFITS: Record<ThemeName, Outfit> = {
+  retro,
   dragon,
   ninja,
   'star-map': starMap,
@@ -49,6 +52,7 @@ export const OUTFITS: Record<ThemeName, Outfit> = {
   'street-art': streetArt,
 }
 export const BESIDES: Record<ThemeName, Beside> = {
+  retro: retroBeside,
   dragon: dragonBeside,
   ninja: ninjaBeside,
   'star-map': starMapBeside,

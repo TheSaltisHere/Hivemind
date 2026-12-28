@@ -8,7 +8,7 @@ export type Ink = Record<'main' | 'agent' | 'gate' | 'cleared' | 'amber' | 'warn
 
 export type Mode = 'light' | 'dark'
 
-/** The one color behind the whole window, the same in Retro and in every theme: the chat and the sidebar stay plain. */
+/** The one color behind the whole window, the same in Classic and in every theme: the chat and the sidebar stay plain. */
 export const GROUND = { light: '#f4ecdd', dark: '#0a0c10' } as const satisfies Record<Mode, string>
 
 /** One theme on a light or a dark window: everything that is drawn differently in it. */

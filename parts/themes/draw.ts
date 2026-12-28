@@ -236,12 +236,12 @@ export type Add = (color: string, d: string) => void
 
 /**
  * The pulse. `whole` draws one stretch around `x`, with `onTop` for what stands on it, `failed` what failed of it, `share` of its height from its foot up.
- * Where everything failed it is `whole` in red. The shapes of one color are one path, for a short drawing: it is sent again at every redraw.
+ * Where everything failed it is `whole` in red. `under` lies below them all. The shapes of one color are one path, for a short drawing: it is sent again at every redraw.
  */
 export function pulseOf(
   width: number,
   list: readonly Bar[],
-  o: { most: number; empty: string; whole: (add: Add, x: number, wide: number, tall: number, i: number, isRed: boolean, onTop: Add) => void; failed: (add: Add, x: number, wide: number, tall: number, red: number) => void },
+  o: { most: number; empty: string; under?: string; whole: (add: Add, x: number, wide: number, tall: number, i: number, isRed: boolean, onTop: Add) => void; failed: (add: Add, x: number, wide: number, tall: number, red: number) => void },
 ): string {
   const column = width / Math.max(1, list.length)
   const wide = Math.min(o.most, column * 0.84)
@@ -264,7 +264,7 @@ export function pulseOf(
     if (share > 0 && share < 1) o.failed(over, x, wide, tall, Math.max(4, Math.min(share * tall, tall - Math.min(9, tall * 0.6))))
   })
 
-  return svg(width, PULSE, stroke(empty, o.empty, 2) + layers.flatMap(map => [...map]).map(([color, d]) => path(d, color)).join(''))
+  return svg(width, PULSE, (o.under ?? '') + stroke(empty, o.empty, 2) + layers.flatMap(map => [...map]).map(([color, d]) => path(d, color)).join(''))
 }
 
 /**

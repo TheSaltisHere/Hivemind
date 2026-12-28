@@ -17,6 +17,7 @@ export type Outfit = {
   mark: readonly Pixel[] // what the little ones wear, on their own pixels
   crown: number // how much higher an earned crown sits, in pixels
   isBreath?: true // what it holds comes and goes, as fire does
+  isPlain?: true // the pet as it is: it puts on the costumes of its scenes
 }
 
 /** What stands beside the pet, as one part: from its left end, the floor at 0; `w` and `h` in half pixels. */
