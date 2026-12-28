@@ -7,6 +7,8 @@ import { crossStitchThings } from './cross-stitch'
 import { departuresThings } from './departures'
 import { dragonThings } from './dragon'
 import { honeycombThings } from './honeycomb'
+import { ironKingThings } from './iron-king'
+import { nightHeroThings } from './night-hero'
 import { nightRaceThings } from './night-race'
 import { ninjaThings } from './ninja'
 import { noodleBarThings } from './noodle-bar'
@@ -27,6 +29,8 @@ export const THINGS: Record<ThemeName, Things> = {
   departures: departuresThings,
   dragon: dragonThings,
   honeycomb: honeycombThings,
+  'iron-king': ironKingThings,
+  'night-hero': nightHeroThings,
   'night-race': nightRaceThings,
   ninja: ninjaThings,
   'noodle-bar': noodleBarThings,

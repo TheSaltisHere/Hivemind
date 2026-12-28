@@ -7,8 +7,10 @@ import { crossStitch } from './cross-stitch'
 import { departures } from './departures'
 import { dragon } from './dragon'
 import { honeycomb } from './honeycomb'
+import { ironKing } from './iron-king'
 import { makeTheme } from './make'
 import type { Look, PlainLook } from './make'
+import { nightHero } from './night-hero'
 import { nightRace } from './night-race'
 import { ninja } from './ninja'
 import { noodleBar } from './noodle-bar'
@@ -26,6 +28,8 @@ const LOOKS: Record<ThemeName, PlainLook | Look> = {
   retro,
   dragon,
   ninja,
+  'night-hero': nightHero,
+  'iron-king': ironKing,
   'star-map': starMap,
   departures,
   'tape-deck': tapeDeck,

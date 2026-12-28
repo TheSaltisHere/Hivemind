@@ -3,7 +3,7 @@
 **Makes Claude Code nicer to look at and easier to follow.**
 
 - **See what Claude is doing.** A side panel shows what's running, what it costs and how full the chat's memory is.
-- **Pick your look.** 17 themes, each light and dark, from Classic and Dragon to Noodle bar and Night race.
+- **Pick your look.** 19 themes, each light and dark, from Classic and Dragon to Night hero and Iron king.
 - **Meet the pet.** It acts out what Claude is doing, like jumping hurdles while your tests run. You can throw it, too.
 
 Free, for the Claude desktop app. Tested on Mac.
@@ -80,9 +80,9 @@ Free, for the Claude desktop app. Tested on Mac.
 
 ## The themes
 
-![The top of the dashboard and the resting pet in 16 themes, some dark and some light](docs/themes.webp)
+![The top of the dashboard and the resting pet in all 19 themes, some dark and some light](docs/themes.webp)
 
-*The 16 themes besides Classic. Every theme has a light and a dark side. The numbers are examples.*
+*Every theme has a light and a dark side. The numbers are examples.*
 
 ![The dashboard in Classic, dark on the left and light on the right, with example data](docs/dashboard.webp)
 

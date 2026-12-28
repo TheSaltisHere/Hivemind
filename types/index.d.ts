@@ -26,6 +26,8 @@ export type ThemeName =
   | 'retro'
   | 'dragon'
   | 'ninja'
+  | 'night-hero'
+  | 'iron-king'
   | 'star-map'
   | 'departures'
   | 'tape-deck'
