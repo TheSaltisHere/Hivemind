@@ -411,7 +411,8 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
       const isUnwatched = !(surface.isWindowFocused || latest.isWorking || hand !== undefined)
       const things = latest.theme === undefined ? undefined : THINGS[latest.theme]
 
-      if (isTick && things !== undefined) {
+      // Not at work, where there are none: a new count would have it drawn again for nothing.
+      if (isTick && things !== undefined && !isBusyWith(latest)) {
         show = !isUnwatched && !isClicked && isBringTime(last, latest, show) ? planned(show, things, free) : show
         show = { ...show, calm: show.calm + 1 }
       }

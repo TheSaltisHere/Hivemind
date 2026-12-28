@@ -1,8 +1,8 @@
 {
   "name": "hivemind",
   "displayName": "Hivemind",
-  "version": "1.17.1",
-  "description": "GitHub Light or Dark window, GitHub chat style, agent dashboard and pixel pet, in one mod",
+  "version": "1.20.0",
+  "description": "Agent dashboard, pixel pet and chat style in 16 themes, each light and dark, in one mod",
   "author": { "name": "TheSaltisHere" },
   "homepage": "https://github.com/TheSaltisHere/Hivemind",
   "repository": "https://github.com/TheSaltisHere/Hivemind",
@@ -23,7 +23,7 @@
     },
     "look": {
       "title": "GitHub look",
-      "description": "Color the window and style the chat like GitHub",
+      "description": "Color the window and style the chat; the themes need it",
       "type": "boolean",
       "default": true
     },

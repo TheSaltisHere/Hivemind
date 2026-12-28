@@ -30,6 +30,7 @@ function computer(on: On, saved: Map<string, unknown>, { refusesStyle = false, i
     saved.set(e.key, e.value)
     return { value: { isSet: true, version: 1 } } as never
   })
+  on('store.keys', () => ({ value: [...saved.keys()] }) as never)
   on('ui.log', () => ({ value: undefined }))
   on('ui.toast', (_$, e) => (toasts.push(String((e as { text?: string }).text)), { value: undefined }))
   on('ui.status', () => ({ value: undefined }))
@@ -66,8 +67,8 @@ test('Retro is a theme of its own, and Classic, the look from before, is none', 
 })
 
 for (const mode of ['dark', 'light'] as const) {
-  test(`with nothing chosen a ${mode} window is Retro, and the way back is said once`, async ($, on) => {
-    const saved = new Map<string, unknown>()
+  test(`with nothing chosen a ${mode} window is Retro, and the way back is said once to a person who had Hivemind before`, async ($, on) => {
+    const saved = new Map<string, unknown>([['score', { xp: 10 }]])
     const { clock, sets, toasts } = computer(on, saved, { isDark: mode === 'dark' })
     await $.session.start(start)
     expect(last(sets)?.style).toEqual(THEMES.retro(mode).style)
@@ -80,6 +81,17 @@ for (const mode of ['dark', 'light'] as const) {
     expect(toasts).toEqual([WAY_BACK])
   })
 }
+
+test('a person who is new to Hivemind is told nothing of an old look, then or later', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { clock, sets, toasts } = computer(on, saved)
+  await $.session.start(start)
+  saved.set('score', { xp: 10 })
+  await clock.advance(12_000)
+  await $.session.start(start)
+  expect(last(sets)?.style).toEqual(THEMES.retro('dark').style)
+  expect([toasts, saved.get('theme')]).toEqual([[], 'retro'])
+})
 
 for (const choice of ['classic', 'dragon', 'retro']) {
   test(`a person who chose ${choice} is told nothing, and their choice stays`, async ($, on) => {

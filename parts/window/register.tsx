@@ -119,10 +119,13 @@ export async function unpaint($: EngineInterface): Promise<void> {
   $.ui.status(undefined)
 }
 
-/** Says once how to get the first look back, to a person who never chose one. Saving the default is what remembers it. */
+/** Says once how to get the first look back, to a person who had it and never chose one. Saving the default is what remembers it. */
 async function tellWayBack($: EngineInterface): Promise<void> {
+  const saved = await $.store.keys()
+
   // Saved only while nothing is, so one chat alone says it, and a choice made in another chat meanwhile stays.
-  if ((await $.store.get('theme')) === undefined && (await $.store.set('theme', DEFAULT, { ifVersion: 0 })).isSet) {
+  // With nothing saved at all the person is new here, and has seen no other look.
+  if (!saved.includes('theme') && (await $.store.set('theme', DEFAULT, { ifVersion: 0 })).isSet && saved.length > 0) {
     $.ui.toast('New look. For the old one: /hivemind theme classic', { timeoutMs: 12_000 })
   }
 }

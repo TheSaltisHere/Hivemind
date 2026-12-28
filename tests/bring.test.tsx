@@ -303,3 +303,18 @@ test('each theme has 10 to 15 things of whole rectangles in known colors, and th
     expect(`${theme} ${heaviest < MOST_DRAWN}`).toBe(`${theme} true`)
   }
 })
+
+test('at work in its corner the pet is drawn as often in a theme as in Classic', () => {
+  const drawnIn = (theme: ThemeName | undefined) => {
+    let count = 0
+    const it = open({ isWorking: true, theme }, { isWindowFocused: true, columns: 24 })
+    const set = it.pet.setState
+    it.run(10)
+    it.pet.setState = state => { count += 1; set(state) }
+    it.run(10)
+
+    return count
+  }
+
+  expect(drawnIn('retro')).toBe(drawnIn(undefined))
+})
