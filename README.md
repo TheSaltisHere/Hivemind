@@ -6,7 +6,7 @@
 - **Pick your look.** 19 themes, each light and dark, from Classic and Dragon to Night hero and Iron king.
 - **Meet the pet.** It acts out what Claude is doing, like jumping hurdles while your tests run. You can throw it, too.
 
-Free, for the Claude desktop app. Tested on Mac, Windows and Linux.
+Free, for the Claude desktop app. Made on Mac. Automated tests also run on Windows and Linux.
 
 ![A short film about Hivemind. One glowing block falls and the rest fly in to build the pet. It jumps along the letters of the name, sends a message, edits a file, searches, hammers a bug, jumps the test hurdles and flies off in a rocket. Claude has a question. The dashboard appears as a city at night, with the limit, the cost, the agents and the actions above it. Then a real recording of the Claude desktop app plays on a big screen, the chat styles change, all 46 scenes stand together, a crown lands on the pet, and the install command appears.](docs/demo.webp)
 
@@ -44,7 +44,7 @@ Free, for the Claude desktop app. Tested on Mac, Windows and Linux.
   When a limit is used up it sleeps until the limit resets or you carry on. It earns a scarf at level 2, a medal at
   level 4 and a crown at level 7.
   After 15 quiet seconds it fetches a few things from its theme, such as an old computer or a campfire kettle, and sets
-  them down beside it. Each theme has 12. They go away as soon as there is work again.
+  them down beside it. Each theme has 12; Classic shares Retro's. They go away as soon as there is work again.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
   If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
 
@@ -209,7 +209,7 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 ## If something is wrong
 
-- **You want the first look back:** type `/hivemind theme classic`.
+- **You want the default look back:** type `/hivemind theme classic`.
 - **The look did not change:** quit Claude Code and open it again.
 - **The dashboard is gone:** type `/hivemind`, or click its button in the bottom bar.
 - **The chat looks odd:** `/skin off` turns off the chat style only, and the window keeps its colors. `/hivemind off`
