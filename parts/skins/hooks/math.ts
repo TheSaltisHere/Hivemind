@@ -28,16 +28,19 @@ export type MathNode =
 
 // --- Symbols ------------------------------------------------------------------------
 
-const GREEK: Readonly<Record<string, string>> = {
+// Tables looked up by a name from the reply: no prototype, so `\constructor` finds nothing.
+const table = <T>(entries: Readonly<Record<string, T>>): Readonly<Record<string, T>> => Object.assign(Object.create(null), entries)
+
+const GREEK: Readonly<Record<string, string>> = table({
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ϵ', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
   theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', omicron: 'ο',
   pi: 'π', varpi: 'ϖ', rho: 'ρ', varrho: 'ϱ', sigma: 'σ', varsigma: 'ς', tau: 'τ', upsilon: 'υ',
   phi: 'ϕ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
   Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ',
   Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
-}
+})
 
-const SYMBOLS: Readonly<Record<string, readonly [string, Role]>> = {
+const SYMBOLS: Readonly<Record<string, readonly [string, Role]>> = table<readonly [string, Role]>({
   times: ['×', 'op'], cdot: ['⋅', 'op'], pm: ['±', 'op'], mp: ['∓', 'op'], div: ['÷', 'op'], ast: ['∗', 'op'],
   star: ['⋆', 'op'], circ: ['∘', 'op'], bullet: ['∙', 'op'], oplus: ['⊕', 'op'], ominus: ['⊖', 'op'],
   otimes: ['⊗', 'op'], odot: ['⊙', 'op'], cup: ['∪', 'op'], cap: ['∩', 'op'], setminus: ['∖', 'op'],
@@ -69,20 +72,20 @@ const SYMBOLS: Readonly<Record<string, readonly [string, Role]>> = {
   lbrack: ['[', 'open'], rbrack: [']', 'close'],
   '{': ['{', 'open'], '}': ['}', 'close'], '|': ['‖', 'ord'], '%': ['%', 'ord'], '$': ['$', 'ord'],
   '&': ['&', 'ord'], '#': ['#', 'ord'], '_': ['_', 'ord'], colon: [':', 'punct'],
-}
+})
 
 // The spacing commands as plain text: a space, or nothing for `\!`.
 const RAW_SPACES: Readonly<Record<string, string>> = { ',': ' ', ';': ' ', ':': ' ', '>': ' ', ' ': ' ', '!': '' }
 
-const SPACES: Readonly<Record<string, number>> = {
+const SPACES: Readonly<Record<string, number>> = table({
   ',': 1 / 6, ':': 2 / 9, '>': 2 / 9, ';': 5 / 18, '!': -1 / 6, ' ': 1 / 3, quad: 1, qquad: 2, enspace: 0.5,
   thinspace: 1 / 6, medspace: 2 / 9, thickspace: 5 / 18, negthinspace: -1 / 6,
-}
+})
 
-const BIG: Readonly<Record<string, string>> = {
+const BIG: Readonly<Record<string, string>> = table({
   sum: '∑', prod: '∏', coprod: '∐', int: '∫', iint: '∬', iiint: '∭', oint: '∮', bigcup: '⋃', bigcap: '⋂',
   bigoplus: '⨁', bigotimes: '⨂', bigvee: '⋁', bigwedge: '⋀',
-}
+})
 
 const INTEGRALS = new Set(['int', 'iint', 'iiint', 'oint'])
 
@@ -92,32 +95,32 @@ const FUNCTIONS = new Set([
 ])
 
 // Functions whose scripts sit under them in display: lim_{x→0}.
-const LIMIT_FUNCTIONS: Readonly<Record<string, string>> = {
+const LIMIT_FUNCTIONS: Readonly<Record<string, string>> = table({
   lim: 'lim', liminf: 'lim inf', limsup: 'lim sup', max: 'max', min: 'min', sup: 'sup', inf: 'inf',
   det: 'det', gcd: 'gcd', Pr: 'Pr', argmax: 'arg max', argmin: 'arg min',
-}
+})
 
-const ACCENTS: Readonly<Record<string, Accent>> = {
+const ACCENTS: Readonly<Record<string, Accent>> = table<Accent>({
   hat: 'hat', widehat: 'hat', bar: 'bar', overline: 'bar', vec: 'vec', overrightarrow: 'vec', tilde: 'tilde',
   widetilde: 'tilde', dot: 'dot', ddot: 'ddot', underline: 'under',
-}
+})
 
-const NEGATED: Readonly<Record<string, string>> = {
+const NEGATED: Readonly<Record<string, string>> = table({
   '=': '≠', '∈': '∉', '<': '≮', '>': '≯', '≤': '≰', '≥': '≱', '⊂': '⊄', '⊆': '⊈', '∃': '∄', '≡': '≢',
   '∼': '≁', '≈': '≉', '∣': '∤', '∥': '∦',
-}
+})
 
 // Capital letters in the math alphabets Unicode has; the gaps are older letterlike symbols.
-const ALPHABETS: Readonly<Record<string, { start: number; held: Readonly<Record<string, string>> }>> = {
+const ALPHABETS: Readonly<Record<string, { start: number; held: Readonly<Record<string, string>> }>> = table<{ start: number; held: Readonly<Record<string, string>> }>({
   mathbb: { start: 0x1d538, held: { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' } },
   mathcal: { start: 0x1d49c, held: { B: 'ℬ', E: 'ℰ', F: 'ℱ', H: 'ℋ', I: 'ℐ', L: 'ℒ', M: 'ℳ', R: 'ℛ' } },
   mathscr: { start: 0x1d49c, held: { B: 'ℬ', E: 'ℰ', F: 'ℱ', H: 'ℋ', I: 'ℐ', L: 'ℒ', M: 'ℳ', R: 'ℛ' } },
   mathfrak: { start: 0x1d504, held: { C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ' } },
-}
+})
 
 type Environment = { open: string; close: string; align: GridAlign }
 
-const ENVIRONMENTS: Readonly<Record<string, Environment>> = {
+const ENVIRONMENTS: Readonly<Record<string, Environment>> = table<Environment>({
   matrix: { open: '', close: '', align: 'center' },
   smallmatrix: { open: '', close: '', align: 'center' },
   pmatrix: { open: '(', close: ')', align: 'center' },
@@ -134,7 +137,7 @@ const ENVIRONMENTS: Readonly<Record<string, Environment>> = {
   split: { open: '', close: '', align: 'pairs' },
   eqnarray: { open: '', close: '', align: 'pairs' },
   flalign: { open: '', close: '', align: 'pairs' },
-}
+})
 
 const OP_CHARS = new Set([...'+−×÷±∓⋅·∗∘∪∩⊕⊗∧∨'])
 const REL_CHARS = new Set([...'=<>≤≥≠≈≡∼≃≅∝∈∉⊂⊆⊃⊇→←↔⇒⇐⇔⟹⟺↦≪≫∥'])
@@ -1001,7 +1004,7 @@ function stacked(parts: readonly Art[], base: number, align: 'left' | 'center' =
 }
 
 // Tall delimiters from the bracket pieces: top, extension, bottom, and the middle piece.
-const TALL: Readonly<Record<string, readonly [string, string, string, string]>> = {
+const TALL: Readonly<Record<string, readonly [string, string, string, string]>> = table<readonly [string, string, string, string]>({
   '(': ['⎛', '⎜', '⎝', '⎜'],
   ')': ['⎞', '⎟', '⎠', '⎟'],
   '[': ['⎡', '⎢', '⎣', '⎢'],
@@ -1012,7 +1015,7 @@ const TALL: Readonly<Record<string, readonly [string, string, string, string]>> 
   '⌋': ['⎥', '⎥', '⎦', '⎥'],
   '⌈': ['⎡', '⎢', '⎢', '⎢'],
   '⌉': ['⎤', '⎥', '⎥', '⎥'],
-}
+})
 
 function tall(delimiter: string, height: number, base: number): Art {
   if (delimiter === '') {
@@ -1210,8 +1213,9 @@ export function mathArt(node: MathNode, maxWidth: number): string[] {
 
 // `$x$` as Pandoc reads it (no space inside either dollar, no digit after the closing
 // one, so "$5 and $10" stays money), `\(x\)`, and `$$x$$` inside a line. Code spans
-// come first so the formula inside one is left alone.
-const INLINE = /(`+)[^`]*?\1|\\\((.+?)\\\)|\$\$([^$\n]+?)\$\$|(?<![\\$\w])\$([^$\s](?:[^$\n]*[^$\s\\])?)\$(?![\w$])/g
+// come first so the formula inside one is left alone. A dollar before `{` starts a shell
+// variable, `${NAME}`, and ends no formula.
+const INLINE = /(`+)[^`]*?\1|\\\((.+?)\\\)|\$\$([^$\n]+?)\$\$|(?<![\\$\w])\$([^$\s](?:[^$\n]*[^$\s\\])?)\$(?![\w${])/g
 
 // A dollar pair only counts when what is inside reads as math.
 const looksLikeMath = (tex: string): boolean =>

@@ -218,6 +218,16 @@ test('readBill of a chat with no file yet is null', async () => {
   expect(await count({})).toBeNull()
 })
 
+test('readBill with since: a chat whose every reply came later is 0, and an earlier file keeps the full sum', async () => {
+  const later = disk({ [CHAT]: four('n1', T0 + MIN) + '\n' })
+  expect(await readBill({ fs: later.fs } as never, CHAT, T0 + 10 * MIN, T0)).toBe(0)
+  const earlier = disk({
+    [CHAT]: lines(derived([{ id: 'old1', via: 'compact' }]), four('n1', T0 + MIN)),
+    [`${PROJECTS}/a/old1.jsonl`]: four('m1', T0) + '\n',
+  })
+  expect(usd((await readBill({ fs: earlier.fs } as never, CHAT, T0 + 10 * MIN, T0 + 2 * MIN))!)).toBe(8)
+})
+
 test('readBill leaves out an earlier file that is missing, and reads the chat once', async () => {
   const fake = disk({ [CHAT]: derived([{ id: 'gone', via: 'compact' }]) + '\n' + four('m1', T0) })
   expect(usd((await readBill({ fs: fake.fs } as never, CHAT, T0 + 10 * MIN))!)).toBe(4)
@@ -388,6 +398,22 @@ test('a chat begun before Hivemind counted shows its whole cost once a turn comp
   cost.usd = 1.5
   await measure($, 1.5)
   expect(await drawn($)).toContain('$11.50')
+})
+
+test("a new chat's counter is not counted again when its replies all came after the counter started", { options: { panels: ALL } }, async ($, on) => {
+  const made = await started($, on, {}, { usd: 0.5 }, {})
+  made.fake.text.set(CHAT, four('m1', NOW + 2000) + '\n')
+  await finishTurn(made, $, 't1')
+  expect(costOf(made.state.get('cost'))?.before).toBe(0)
+  expect(await drawn($)).toContain('$0.50')
+})
+
+test("a new chat with an older reply counts its whole file, with the counter's dollars", { options: { panels: ALL } }, async ($, on) => {
+  const made = await started($, on, {}, { usd: 0.5 }, {})
+  made.fake.text.set(CHAT, lines(four('m1', T0), four('m2', NOW + 2000)))
+  await finishTurn(made, $, 't1')
+  expect(costOf(made.state.get('cost'))?.before).toBe(7.5)
+  expect(await drawn($)).toContain('$8.00')
 })
 
 test('a chat whose files are kept is never read again', { options: { panels: ALL } }, async ($, on) => {

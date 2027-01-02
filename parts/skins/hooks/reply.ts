@@ -36,6 +36,11 @@ export function replySegments(text: string, prefs: Prefs, surface: RenderSurface
   // Measured as Markdown will take it: hard breaks add two characters a line, and a
   // segment that grows past the cap is left to Claude Code whole.
   const fits = segments.every(segment => segment.kind === 'table' || (segment.kind === 'text' ? hardBreaks(segment.text) : segment.raw).length <= MAX_MARKDOWN)
+
+  if (!fits) {
+    return null
+  }
+
   // Off the terminal a shell fence keeps the app's drawing, for its Run button; a reply
   // with nothing else to draw is left to the app whole.
   const kept = surface === 'terminal' ? segments : segments.filter(segment => !isShell(segment))
@@ -46,5 +51,5 @@ export function replySegments(text: string, prefs: Prefs, surface: RenderSurface
       (math && inlineMath(segment.text) !== segment.text),
   )
 
-  return fits && drawn ? segments : null
+  return drawn ? segments : null
 }

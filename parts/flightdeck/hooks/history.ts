@@ -115,8 +115,11 @@ const CHAT_PATH = /^(.*)[\\/]([^\\/]+)[\\/]([^\\/]+)\.jsonl$/
  * what the original spent after a branch split off is not the branch's; after a restart nothing is dated later than the first
  * new reply. So a file's first reply that was not in an earlier one marks the split, and the replies dated later than it that
  * this file does not hold are dropped.
+ *
+ * With `since`, when this window began, a chat whose every reply came later is 0: the counter has seen them all, and at other
+ * prices than the list's the two would not match.
  */
-export async function readBill($: EngineInterface, path: string, until: number): Promise<number | null> {
+export async function readBill($: EngineInterface, path: string, until: number, since?: number): Promise<number | null> {
   if (!(await $.fs.exists(path))) return null
   const chat = CHAT_PATH.exec(path)
   const projects = chat?.[1]
@@ -177,5 +180,6 @@ export async function readBill($: EngineInterface, path: string, until: number):
       seen.add(rid)
     }
   }
+  if (since !== undefined && !hasEarlier && [...kept.values()].every(reply => reply.at >= since)) return 0
   return [...kept.values()].reduce((sum, reply) => sum + reply.usd, 0)
 }

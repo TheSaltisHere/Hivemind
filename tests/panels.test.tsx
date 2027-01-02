@@ -137,6 +137,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
   }
 }
 
+test('a five-hour limit at 100 says it is used up until the reset, not when it empties', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, SAVED, { percentUsed: 100, resetsAt: new Date(NOW + 4 * HOUR).toISOString() })
+  const text = await drawn($, 66, 'desktop')
+  expect(text.includes('used up until the reset')).toBe(true)
+  expect(text.includes('empty around')).toBe(false)
+})
+
 // A Bash call that asks for the person's OK, and stays open until it is released, as a call does while it waits.
 function holdAsk(on: On) {
   const finishers: Array<() => void> = []

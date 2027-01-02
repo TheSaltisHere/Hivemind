@@ -13,13 +13,15 @@ const HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
 const FILE_LINE = /^(?:index |--- |\+\+\+ |similarity |rename |new file|deleted file)/
 
 // The fence's hunks, or null when it holds no added or removed line. A fence without
-// `@@` headers is one hunk numbered from 1. A fence of several files gives each its hunks,
-// and its path is empty: one name over several files would be wrong.
+// `@@` headers is one hunk numbered from 1. A fence of several files is null: the card has
+// room for one name, and the code block keeps them all.
 export function fenceDiff(code: string): DiffInput | null {
   const lines = code.replace(/\n$/, '').split('\n')
   // The `+++` lines outside a hunk, one per file.
   const targets: string[] = []
   const hunks: Hunk[] = []
+  // The `diff ` lines, one per file.
+  let files = 0
   let current: { oldStart: number; newStart: number; lines: string[] } | null = null
 
   for (let i = 0; i < lines.length; i++) {
@@ -28,7 +30,13 @@ export function fenceDiff(code: string): DiffInput | null {
 
     // A `diff ` line starts a file, and so does a `---` line that a `+++` and an `@@` line follow.
     // A removed line can read `--- old`, so the next two lines are what tell them apart.
-    if (line.startsWith('diff ') || (line.startsWith('--- ') && (lines[i + 1] ?? '').startsWith('+++ ') && (lines[i + 2] ?? '').startsWith('@@ '))) {
+    if (line.startsWith('diff ')) {
+      files++
+      current = null
+      continue
+    }
+
+    if (line.startsWith('--- ') && (lines[i + 1] ?? '').startsWith('+++ ') && (lines[i + 2] ?? '').startsWith('@@ ')) {
       current = null
       continue
     }
@@ -55,8 +63,12 @@ export function fenceDiff(code: string): DiffInput | null {
     current.lines.push(/^[+\- \\]/.test(line) ? line : ` ${line}`)
   }
 
+  if (files > 1 || targets.length > 1) {
+    return null
+  }
+
   const changes = hunks.some(hunk => hunk.lines.some(line => line.startsWith('+') || line.startsWith('-')))
-  const path = targets.length === 1 ? (/^\+\+\+ (?:b\/)?(.+)$/.exec(targets[0] ?? '')?.[1]?.trim() ?? '') : ''
+  const path = /^\+\+\+ (?:b\/)?(.+)$/.exec(targets[0] ?? '')?.[1]?.trim() ?? ''
 
   return changes ? { path: path === '/dev/null' ? '' : path, hunks, isNewFile: false } : null
 }

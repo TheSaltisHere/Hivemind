@@ -298,9 +298,10 @@ async function countPast($: EngineInterface): Promise<void> {
 /**
  * Counts once what the chat cost before Hivemind kept a total, from the chat's own files at list prices, and keeps it as part of
  * `past`. It runs when a main turn completes, and nothing is read once it is kept. A count that cannot yet say where the chat split
- * from its earlier files is left to a later turn; the write is tried again when the cost moved meanwhile.
+ * from its earlier files is left to a later turn; the write is tried again when the cost moved meanwhile. `lock.since` is when the
+ * counter's window began: a chat whose every reply came after it is then 0 (see readBill).
  */
-async function countCost($: EngineInterface, lock: { isBusy: boolean }): Promise<void> {
+async function countCost($: EngineInterface, lock: { isBusy: boolean; since?: number }): Promise<void> {
   // Two counts of the chat's files at once would read them twice: one that starts while another runs is left to it.
   if (lock.isBusy) return
   lock.isBusy = true
@@ -312,7 +313,7 @@ async function countCost($: EngineInterface, lock: { isBusy: boolean }): Promise
     const usd = await costNow($)
     if (usd === null) return
     const until = await $.clock.now()
-    const billed = await readBill($, transcriptPath, until)
+    const billed = await readBill($, transcriptPath, until, lock.since)
     // The chat may have changed while its files were read: then nothing of the old one is written.
     if (billed === null || (await $.session.info()).transcriptPath !== transcriptPath) return
     for (let tries = 0; tries < 5; tries += 1) {
@@ -336,9 +337,10 @@ export const register: Register = (on, options) => {
   const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
-  const counting = { isBusy: false }
+  const counting: { isBusy: boolean; since?: number } = { isBusy: false }
 
   on('session.start', { cwd: /^/ }, async ($, e, next) => {
+    counting.since ??= await $.clock.now()
     // A host without usage (headless, an SDK host, a session not yet bound) just starts without it.
     const u = await $.session.usage().catch(() => null)
     // A resumed session has a fill to draw already: its compaction window is read now, not at its first
@@ -481,6 +483,7 @@ export const register: Register = (on, options) => {
       await say($, p.who, p.text)
     }
     // A session opened inside a running window skips session.start; by its first turn its kept values are back.
+    counting.since ??= await $.clock.now()
     void countPast($).catch(() => undefined)
     return next(e)
   })
@@ -1273,7 +1276,7 @@ export const register: Register = (on, options) => {
           })}
           {pace !== null ? (
             <Text color={pace === 'lasts' ? C.dim : C.amber} wrap="wrap">
-              {pace === 'lasts' ? 'at this pace: lasts until the reset' : `at this pace: empty around ${fmtHour(pace)}`}
+              {pace === 'lasts' ? 'at this pace: lasts until the reset' : (fiveHour?.pct ?? 0) >= 100 ? 'used up until the reset' : `at this pace: empty around ${fmtHour(pace)}`}
             </Text>
           ) : null}
         </Box>
