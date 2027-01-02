@@ -8,9 +8,9 @@
 
 Free, for the Claude desktop app. Made on Mac. Automated tests also run on Windows and Linux.
 
-![A short film about Hivemind. One glowing block falls and the rest fly in to build the pet. It jumps along the letters of the name, sends a message, edits a file, searches, hammers a bug, jumps the test hurdles and flies off in a rocket. Claude has a question. The dashboard appears as a city at night, with the limit, the cost, the agents and the actions above it. Then a real recording of the Claude desktop app plays on a big screen, the chat styles change, all 46 scenes stand together, a crown lands on the pet, and the install command appears.](docs/demo.webp)
+![A short film about Hivemind, built from 3D blocks. Orange blocks fly together, and the pet hops along as the name HIVEMIND appears. A message asks Claude to fix the login test, and the pet acts out the work: editing, searching, hammering the bug, jumping the test hurdle and riding the deploy rocket. It shows a question mark when Claude needs you, then runs through a green city of bars with the limit, the cost and the agents above it. The camera flies down the dashboard, all 19 themes appear one by one with their pets and then together on shelves, dark and light, followed by 16 chat styles and 46 scenes. At the end the pet wears a crown above the install command.](docs/demo.webp)
 
-*Made in 3D from the pet's own pixels. The part on the big screen is a real recording, sped up in places. The numbers above the city are examples.*
+*Everything is in 3D here; in the app the pet is pixel art and the dashboard is flat. The numbers are examples.*
 
 ## What you get
 
