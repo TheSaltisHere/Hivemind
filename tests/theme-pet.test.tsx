@@ -7,7 +7,7 @@ import { outlined } from '../parts/pet/hooks/figure'
 import { go, scene, setOut } from '../parts/pet/hooks/moves'
 import { OUTFITS } from '../parts/pet/hooks/outfits'
 import { FACE } from '../parts/pet/hooks/outfits/face'
-import type { Part } from '../parts/pet/hooks/outfits/outfit'
+import type { Outfit, Part } from '../parts/pet/hooks/outfits/outfit'
 import { asking } from '../parts/pet/hooks/portrait'
 import { placeOf } from '../parts/pet/hooks/pixels'
 import type { Pixel, Pose } from '../parts/pet/hooks/pixels'
@@ -18,6 +18,8 @@ import type { PetProps } from '../types'
 
 type Ui = { findAll: (query: object) => Promise<unknown[]>; unmount: () => Promise<void> }
 const POSE_NAMES = Object.keys(POSES) as Pose[]
+// The themes whose pet is dressed in an outfit; Retro has none, so it is drawn as it was before the themes.
+const DRESSED = THEME_NAMES.filter(theme => OUTFITS[theme] !== undefined)
 const WIDTH = 520
 const PLACE = { plugin: 'hivemind', surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 10, floatRows: 10, floatColumns: 120, view: {}, isWorking: true } } as never
 const mates = (['searching', 'building', 'browsing', 'thinking'] as const).map((work, seat): Mate =>
@@ -30,8 +32,8 @@ const sizeOf = (pixels: Pixel[]) => JSON.stringify(pixels.map(p => ({
 
 test('every prepared part is made of whole rectangles in known colors', () => {
   const lists: [string, Part, readonly string[]][] = Object.entries(FACE).flatMap(([name, part]) => (name === 'inks' ? [] : [[name, part as Part, FACE.inks] as [string, Part, readonly string[]]]))
-  for (const theme of THEME_NAMES) {
-    const { inks, behind, armLeft, armRight, leg, front, hold } = OUTFITS[theme]
+  for (const theme of DRESSED) {
+    const { inks, behind, armLeft, armRight, leg, front, hold } = OUTFITS[theme] as Outfit
     lists.push(...Object.entries({ behind, armLeft, armRight, leg, front, hold }).map(([name, part]) => [`${theme} ${name}`, part, inks] as [string, Part, readonly string[]]))
   }
 
@@ -59,12 +61,12 @@ for (const theme of THEME_NAMES) {
   })
 }
 
-for (const theme of THEME_NAMES) {
+for (const theme of DRESSED) {
   test(`${theme}: a dressed pet keeps its shape on half pixels, wherever a scene puts it`, () => {
-    const inks = new Set(OUTFITS[theme].inks)
+    const inks = new Set((OUTFITS[theme] as Outfit).inks)
     for (const pose of POSE_NAMES) {
       for (const tick of [0, 7, 13, 35, 50]) {
-        const off = sprite({ pose, tick, helpers: 0, gaze: 0, outfit: OUTFITS[theme] }).filter(p => inks.has(p.color) && p.color !== '#33161f' && ![p.x, p.y, p.w, p.h].every(isHalf))
+        const off = sprite({ pose, tick, helpers: 0, gaze: 0, outfit: OUTFITS[theme] as Outfit }).filter(p => inks.has(p.color) && p.color !== '#33161f' && ![p.x, p.y, p.w, p.h].every(isHalf))
         // What the scene itself brings may lie anywhere; it is never as many pieces as the pet.
         expect(`${pose} ${tick} ${off.length < 12}`).toBe(`${pose} ${tick} true`)
       }
@@ -84,11 +86,22 @@ test('a theme dresses the pet in place of the costume of its scene, and keeps th
   expect(colors('building', OUTFITS.dragon).has('#f2cc60')).toBe(false)
 })
 
-test('in Retro the pet has no outfit and keeps the costumes of its scenes', () => {
-  const colors = (pose: Pose) => new Set(sprite({ pose, tick: 9, helpers: 0, gaze: 0, outfit: OUTFITS.retro }).map(p => p.color))
+test('in Classic the pet is dressed and keeps the costumes of its scenes', () => {
+  const colors = (pose: Pose) => new Set(sprite({ pose, tick: 9, helpers: 0, gaze: 0, outfit: OUTFITS.classic }).map(p => p.color))
   // The captain's coat, the hard hat and the nightcap's blue.
   expect([colors('deploying').has('#1b2a4a'), colors('building').has('#f2cc60')]).toEqual([true, true])
   expect(colors('idle').has('#1b2a4a')).toBe(false)
+})
+
+test('in Retro the pet is drawn as it was before the themes', async ($, on) => {
+  // Classic is the only other theme whose outfit is plain: it keeps the costumes of its scenes.
+  expect(THEME_NAMES.filter(theme => OUTFITS[theme]?.isPlain === true)).toEqual(['classic'])
+  expect(OUTFITS.retro).toBeUndefined()
+  on('state.get', async (_$, e, next) => (e.key === 'theme' ? ({ value: { value: 'retro', version: 1 } } as never) : next(e)))
+  const ui = (await $.ui.mount(PLACE)) as unknown as Ui
+  const drawn = JSON.stringify(await ui.findAll({ type: 'Box', in: 'pet' }))
+  await ui.unmount()
+  expect([drawn.includes('#d97757'), drawn.includes('#e27d58')]).toEqual([true, false])
 })
 
 test('what was earned is worn over the outfit', () => {
@@ -97,8 +110,8 @@ test('what was earned is worn over the outfit', () => {
 })
 
 test("the window's edge does not cut a dressed pet at work in its corner", () => {
-  for (const theme of THEME_NAMES) {
-    const outfit = OUTFITS[theme]
+  for (const theme of DRESSED) {
+    const outfit = OUTFITS[theme] as Outfit
     for (const pose of ['idle', 'typing', 'building', 'reading', 'debugging', 'testing'] as const) {
       const look = { pose, tick: 20, helpers: 0, gaze: 0, outfit }
       const there = scene(setOut(WIDTH), look).filter(p => outfit.inks.includes(p.color))

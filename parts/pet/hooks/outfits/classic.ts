@@ -1,7 +1,7 @@
 // Made by a drawing script, so not to be edited by hand. Rows of x, y, width, height and ink, in half pixels from the body's top left corner.
 import type { Outfit } from './outfit'
 
-export const retro: Outfit = {
+export const classic: Outfit = {
   inks: ['#33161f', '#c2573f', '#e27d58', '#f3976b', '#a9483a', '#7f3035', '#cf6a49', '#94393a', '#fff1dc', '#ffc79c', '#ffa08f', '#f9857c'],
   behind: [],
   armLeft: [

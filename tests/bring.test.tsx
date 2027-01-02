@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { NOTHING, kept, planned } from '../parts/pet/hooks/bring'
 import Beside, { next } from '../parts/pet/hooks/beside'
 import { DONE_AT, DOWN_AT, HEAD, HOP, drawn, heldAt } from '../parts/pet/hooks/errand'
+import type { Errand } from '../parts/pet/hooks/errand'
 import { STAGE_H, STAGE_ROWS } from '../parts/pet/hooks/moves'
 import { OUTFITS } from '../parts/pet/hooks/outfits'
 import Pet from '../parts/pet/hooks/pet'
@@ -286,7 +287,7 @@ test('what did not change is the same object, so nothing is drawn anew', () => {
 test('each theme has 10 to 15 things of whole rectangles in known colors, and the pet can carry any of them', () => {
   const sizeOf = (pixels: ReturnType<typeof drawn>) => JSON.stringify(pixels.map(p => ({ type: 'Box', props: { position: 'absolute', ...placeOf(p), backgroundColor: p.color }, children: [] }))).length
   for (const [theme, things] of themes) {
-    const tallest = HEAD + OUTFITS[theme].crown + Math.max(...things.list.map(({ h }) => h)) / 2 + HOP
+    const tallest = HEAD + (OUTFITS[theme]?.crown ?? 0) + Math.max(...things.list.map(({ h }) => h)) / 2 + HOP
     expect(`${theme} ${tallest <= STAGE_H}`).toBe(`${theme} true`)
     expect(`${theme} ${things.list.length >= 10 && things.list.length <= 15}`).toBe(`${theme} true`)
     const pet = sprite({ pose: 'idle', tick: 1, helpers: 0, gaze: 0, level: 9, outfit: OUTFITS[theme], body: { arms: [6, 6] } })
@@ -316,5 +317,29 @@ test('at work in its corner the pet is drawn as often in a theme as without one'
     return count
   }
 
-  expect(drawnIn('retro')).toBe(drawnIn(undefined))
+  expect(drawnIn('classic')).toBe(drawnIn(undefined))
+})
+
+test('in Retro what the pet carries keeps its colors on a light window', () => {
+  const at = open({ isLight: true })
+  for (let i = 0; i < 800 && !((at.going().errand?.since ?? 0) > 28); i += 1) at.run(FRAME / 1000)
+  const errand = at.going().errand as unknown as Errand
+  const hand = heldAt(errand)
+  expect(hand !== undefined).toBe(true)
+  const carried = drawn(THINGS.retro, errand, hand?.right ?? 0, hand?.up ?? 0, WIDTH, STAGE_H).map(({ color }) => color)
+  const shown = JSON.stringify(Pet({ ...RESTING, isLight: true }, at.pet as never))
+  expect(carried.length > 0 && carried.every(color => shown.includes(`"backgroundColor":"${color}"`))).toBe(true)
+})
+
+test('in Retro the little ones stand where they stand without a theme: closer to the pet than beside an outfit', () => {
+  const helpers = ['a', 'b'].map(id => ({ id, work: 'reading' as const, count: 1, isOver: false }))
+  const standing = (theme: ThemeName | undefined) => {
+    const at = open({ isWorking: true, helpers, theme })
+    at.run(8)
+
+    return (at.pet.state as unknown as { crew: { mates: { x: number }[] } }).crew.mates.map(({ x }) => x)
+  }
+
+  expect(standing('retro')).toEqual(standing(undefined))
+  expect(standing('retro')).not.toEqual(standing('classic'))
 })

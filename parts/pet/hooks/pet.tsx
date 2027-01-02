@@ -12,7 +12,7 @@ import { ELBOW } from './figure'
 import { OUTFITS } from './outfits'
 import { FRAME_MS, STAGE_H, STAGE_ROWS, clearOf, go, isOnPet, isOnTheMove, scene, setOut } from './moves'
 import type { Going } from './moves'
-import { PIXEL_H, PIXEL_W, TICK_MS, placeOf } from './pixels'
+import { PIXEL_H, PIXEL_W, TICK_MS, clip, placeOf } from './pixels'
 import type { Pose, Rest, Trick } from './pixels'
 import { THINGS } from './things'
 
@@ -337,8 +337,10 @@ const crewOf = (shown: Shown): Crew => shown.crew ?? { mates: [], more: 0 }
 /** Whether any agent still works, or one of its little ones is on the stage. */
 const isCrewing = (props: PetProps, shown: Shown) => props.helpers.some(helper => helper.end === undefined) || crewOf(shown).mates.length > 0
 
+const outfitOf = ({ theme }: PetProps) => (theme === undefined ? undefined : OUTFITS[theme])
+
 /** The pet's place as its little ones see it: further from its corner when it wears an outfit. */
-const crewHome = (end: number, props: PetProps) => (props.theme === undefined ? end : end - ELBOW)
+const crewHome = (end: number, props: PetProps) => (outfitOf(props) === undefined ? end : end - ELBOW)
 
 /** Tells the drawing beside this one, by way of the mod, what is down now and what the pet has let go of on its way. */
 function tell(surface: ClientSurface<Shown>, was: Show, show: Show, held?: Errand) {
@@ -492,15 +494,17 @@ export default function Pet(props: PetProps, surface: ClientSurface<Shown>) {
   // With no seat for them it carries up to two, as before; with seats each little one stands at its own.
   const seats = seatsFor(crewHome(state.going.end, props), state.room?.low ?? clearOf(surface.beneath ?? [], width, false))
   const riding = seats === 0 ? Math.min(2, props.helpers.filter(helper => helper.end === undefined).length) : 0
-  const outfit = props.theme === undefined ? undefined : OUTFITS[props.theme]
+  const outfit = outfitOf(props)
   const crewDrawn = crewPixels(crewOf(state), state.steps ?? state.tick, surface.isMotionReduced, outfit)
   const things = props.theme === undefined ? undefined : THINGS[props.theme]
   const { errand } = state.going
   const at = errand === undefined ? undefined : heldAt(errand)
   const held = things === undefined || errand === undefined || at === undefined ? [] : drawnThing(things, errand, at.right, at.up, width, STAGE_H)
-  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps, level: props.level, sign: props.sign?.lines, outfit }, [...crewDrawn, ...held])
-  // A theme's own line round everything keeps it clear of a light window.
-  const pixels = props.isLight && outfit === undefined ? onLight(drawn) : drawn
+  // A theme's own line round everything keeps it clear of a light window; only the pet without an outfit has its pale colors made deeper.
+  // What it carries has that line too, and keeps its colors when it is set down.
+  const isDeepened = props.isLight && outfit === undefined
+  const drawn = scene(state.going, { pose: state.pose, tick: surface.isMotionReduced ? 0 : state.tick, helpers: riding, gaze: state.gaze, steps: surface.isMotionReduced ? 0 : state.steps, level: props.level, sign: props.sign?.lines, outfit }, isDeepened ? crewDrawn : [...crewDrawn, ...held])
+  const pixels = isDeepened ? [...held.flatMap(pixel => clip(pixel, width, STAGE_H)), ...onLight(drawn)] : drawn
 
   return (
     <Box width={width * PIXEL_W} height={STAGE_ROWS}>

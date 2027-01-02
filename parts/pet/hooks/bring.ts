@@ -70,7 +70,7 @@ export function planned(show: Show, things: Things, room: Room): Show {
     .filter(({ thing }) => !show.last.includes(thing))
     .sort((a, b) => a.at - b.at)
 
-  const head = HEAD + (show.theme === undefined ? 0 : OUTFITS[show.theme].crown)
+  const head = HEAD + (show.theme === undefined ? 0 : OUTFITS[show.theme]?.crown ?? 0)
 
   // From its corner to the left, as many as there is room for.
   let right = FROM_HOME

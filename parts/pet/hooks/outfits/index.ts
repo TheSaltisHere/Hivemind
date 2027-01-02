@@ -1,6 +1,7 @@
 import type { ThemeName } from '../../../../types'
 import { blueprint } from './blueprint'
 import { campfire } from './campfire'
+import { classic } from './classic'
 import { comic } from './comic'
 import { crossStitch } from './cross-stitch'
 import { departures } from './departures'
@@ -12,16 +13,15 @@ import { nightRace } from './night-race'
 import { ninja } from './ninja'
 import { noodleBar } from './noodle-bar'
 import { potionLab } from './potion-lab'
-import { retro } from './retro'
 import { starMap } from './star-map'
 import { streetArt } from './street-art'
 import { tapeDeck } from './tape-deck'
 import { woodblock } from './woodblock'
 import type { Outfit } from './outfit'
 
-export const OUTFITS: Record<ThemeName, Outfit> = {
-  classic: retro,
-  retro,
+export const OUTFITS: Record<ThemeName, Outfit | undefined> = {
+  classic,
+  retro: undefined, // the pet as it was before the themes, flat and square
   dragon,
   ninja,
   'night-hero': nightHero,
