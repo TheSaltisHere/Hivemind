@@ -16,7 +16,7 @@ const TOOL = {
 const start = { surface: 'desktop', isInteractive: true, cwd: '/work' } as const
 const PASSED = { result: { stdout: '12 passed, 0 failed', stderr: '' } }
 const USAGE =
-  'Commands: /hivemind (open the side panel), /hivemind close, /hivemind off, /hivemind on, /hivemind reset, /hivemind layout auto|compact|wide|mini'
+  'Commands: /hivemind (open the side panel), /hivemind close, /hivemind off, /hivemind on, /hivemind reset, /hivemind layout auto|compact|wide|mini, /hivemind theme (list the themes)'
 
 type Ui = {
   find: (q: object) => Promise<unknown>
@@ -397,7 +397,7 @@ test('the question has no pet picture while off, and has it when on', async ($, 
 })
 
 test('a level up while off raises no toast, and the points still count', async ($, on) => {
-  const saved = new Map<string, unknown>([['score', { xp: 90, tests: 9, commits: 0, merges: 0 }]])
+  const saved = new Map<string, unknown>([['theme', 'classic'], ['score', { xp: 90, tests: 9, commits: 0, merges: 0 }]])
   const { seen } = computer(on, saved)
   on('tool.call', () => PASSED as never)
   await $.session.start(start)

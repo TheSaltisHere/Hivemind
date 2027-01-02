@@ -131,6 +131,19 @@ test('a commit is a win, a clash is not, and a push outdoes a commit', () => {
   expect(winOf('cargo test --no-run', { result: { stdout: 'Executable unittests src/lib.rs (target/debug/deps/x)' } })).toBe(undefined)
 })
 
+test('a push that deletes a branch is no win, and a command sent to the background has no result yet', () => {
+  const ok = { result: { stdout: 'main -> main' } }
+  for (const command of ['git push origin --delete old', 'git push -d origin old', 'git push origin :old', 'git push --force origin :old', 'npm test > test.log 2>&1 &', 'npm test & echo started', 'cd app && npm test &', '(npm test &)', 'nohup npm test > x.log 2>&1 &\necho $!', 'git push origin :old 2>&1', 'git push origin :old --quiet', 'git push origin :old > /dev/null', 'npm test && git push &', 'npm test | tee x.log &', '(npm test) &', 'npm test \\\n  > t.log 2>&1 &', 'bash -c "npm test &"', 'bash -c "npm test" &']) {
+    expect([command, winOf(command, ok)]).toEqual([command, undefined])
+  }
+  for (const command of ['git push origin main', 'git push origin main :old', 'git push --follow-tags origin dev', 'git push -u origin feature/a-d', 'git push origin main # build & deploy', 'git push origin :old main', 'git push origin main 2>&1', 'npm start & git push']) {
+    expect([command, winOf(command, ok)]).toEqual([command, 'rocket'])
+  }
+  for (const command of ['npm test', 'npm test 2>&1', 'npm test &> out.log', 'npm start & npm test', 'npm test &\nwait', 'npm test && echo "a & b"', '& npm test', 'npm test # unit & integration', 'npm start & bash -c "npm test"', 'cd app; & "npm" test', 'cd app; & "C:/tools/pytest.exe" -q', 'npm test |& tee x.log', 'npm run build && npm test', 'npm start &\nsleep 2\nnpm test']) {
+    expect([command, winOf(command, { result: 'ok' })]).toEqual([command, 'trophy'])
+  }
+})
+
 // The sentence of a Bash call says what the pet acts out; the command still says what the run is.
 const ACTS: [string, string, string][] = [
   ['Run the tests on Mac, Windows and Linux', 'git merge x && git push -q origin y; gh run watch 1', 'testing'],

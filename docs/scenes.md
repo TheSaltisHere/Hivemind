@@ -1,6 +1,8 @@
 # The pet's scenes
 The pet picks its scene by what Claude is doing. All 46 are here, and so are its 9 reactions, such as the tricks it does when you click it.
 
+The pictures show the pet in Classic. In Retro it plays the same scenes as the flat, square pet it was before the themes, and in the other themes in that theme's outfit. [See the themes](../README.md#the-themes)
+
 ## With room to run
 Some scenes also have a way along the message box. While Claude works and there is room, the pet goes along it. Otherwise it plays the scene on the spot.
 
@@ -139,6 +141,8 @@ Some scenes also have a way along the message box. While Claude works and there 
 </table>
 
 ### Nothing to do
+
+After 15 quiet seconds it also brings a few things from its theme and sets them down beside it.
 
 <table>
 <tr>

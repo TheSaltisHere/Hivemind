@@ -3,14 +3,14 @@
 **Makes Claude Code nicer to look at and easier to follow.**
 
 - **See what Claude is doing.** A side panel shows what's running, what it costs and how full the chat's memory is.
-- **Pick your look.** Light or dark, with 16 chat styles.
+- **Pick your look.** 19 themes, each light and dark, from Classic and Dragon to Night hero and Iron king.
 - **Meet the pet.** It acts out what Claude is doing, like jumping hurdles while your tests run. You can throw it, too.
 
-Free, for the Claude desktop app. Tested on Mac.
+Free, for the Claude desktop app. Made on Mac. Automated tests also run on Windows and Linux.
 
-![A short film about Hivemind. One glowing block falls and the rest fly in to build the pet. It jumps along the letters of the name, sends a message, edits a file, searches, hammers a bug, jumps the test hurdles and flies off in a rocket. Claude has a question. The dashboard appears as a city at night, with the limit, the cost, the agents and the actions above it. Then a real recording of the Claude desktop app plays on a big screen, the chat styles change, all 46 scenes stand together, a crown lands on the pet, and the install command appears.](docs/demo.webp)
+![A short film about Hivemind, built from 3D blocks. Orange blocks fly together, and the pet hops along as the name HIVEMIND appears. A message asks Claude to fix the login test, and the pet acts out the work: editing, searching, hammering the bug, jumping the test hurdle and riding the deploy rocket. It shows a question mark when Claude needs you, then runs through a green city of bars with the limit, the cost and the agents above it. The camera flies down the dashboard, all 19 themes appear one by one with their pets and then together on shelves, dark and light, followed by 16 chat styles and 46 scenes. At the end the pet wears a crown above the install command.](docs/demo.webp)
 
-*Made in 3D from the pet's own pixels. The part on the big screen is a real recording, sped up in places. The numbers above the city are examples.*
+*Everything is in 3D here; in the app the pet is pixel art and the dashboard is flat. The numbers are examples.*
 
 ## What you get
 
@@ -25,8 +25,12 @@ Free, for the Claude desktop app. Tested on Mac.
   - **Spent:** what this chat has cost since its first message, every restart included, and what the last turn cost.
     What came before Hivemind is worked out once from the chat's own files at Claude's list prices; the rest is Claude
     Code's own counter. On a monthly plan it is only an estimate.
-- **The look** is GitHub's colors for the whole window: light, dark, or the same as your computer. Switch it with the
-  buttons at the top of the dashboard.
+- **The themes** change the dashboard, the pet, and the bubbles and step icons in the chat. In Dragon a limit is a
+  flame, in Tape deck a slider, in Noodle bar a tray of noodles. Pick one in the menu at the top of the dashboard, or
+  type `/hivemind theme dragon`. Classic is the default, and
+  leaves the chat as your chat style has it.
+- **The colors** of the window are GitHub's in every theme: light, dark, or the same as your computer. Switch them with
+  the buttons beside the theme menu.
 - **The chat style** gives each step Claude takes, such as reading a file or running a command, its own icon and color,
   and makes code and tables easier to read. `/skin` changes the style, or ask Claude to make you one.
 - **The pet** stands on the message box and acts out the work. It jumps hurdles for tests, chases bugs with a net,
@@ -39,6 +43,8 @@ Free, for the Claude desktop app. Tested on Mac.
   When a command still runs in the background after Claude has replied, it acts that out too, for up to half an hour.
   When a limit is used up it sleeps until the limit resets or you carry on. It earns a scarf at level 2, a medal at
   level 4 and a crown at level 7.
+  After 15 quiet seconds it fetches a few things from its theme, such as an old computer or a campfire kettle, and sets
+  them down beside it. Each theme has 12; Classic shares Retro's. They go away as soon as there is work again.
 - **The helpers:** each running agent gets a little one of its own, up to four, which acts out what that agent is doing.
   If they work on after Claude's own turn has ended, the pet directs them until the last one is done.
 
@@ -68,17 +74,23 @@ Free, for the Claude desktop app. Tested on Mac.
 
 **[See all 46 scenes](docs/scenes.md)**
 
-![The pet with four helpers, each acting out what its agent does](docs/helpers.svg)
+![The pet with four helpers, each acting out what its agent does](docs/helpers.webp)
 
-*Four agents at work, each with its helper: one builds, one searches, one reads and one tests.*
+*Claude writes code while four agents work, each with its helper: one builds, one searches, one reads and one tests.*
 
-![A simplified drawing of the dashboard in Dark and in Light, with example data](docs/dashboard.svg)
+## The themes
 
-*A simplified drawing of the dashboard, with example data.*
+![The top of the dashboard and the resting pet in all 19 themes, some dark and some light](docs/themes.webp)
 
-**The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made for
-the desktop app on macOS and tested there with Claude Code 2.1.358. The other parts are not tested in a terminal. On
-Windows and Linux the automated tests pass, but nobody has tried it in the app there.
+*Every theme has a light and a dark side. The numbers are examples.*
+
+![The dashboard in Classic, dark on the left and light on the right, with example data](docs/dashboard.webp)
+
+*The whole dashboard in Classic, the default, with example data.*
+
+**The pet needs the Claude desktop app:** it appears in the app's Code tab, not in a terminal. Hivemind was made
+in the desktop app on macOS with Claude Code 2.1.358, and the automated tests run on Mac, Windows and Linux with every
+change. The other parts are not tested in a terminal.
 
 ## Install
 
@@ -132,6 +144,8 @@ Type these to Claude in a session:
 | `/hivemind off` and `/hivemind on` | turn everything off (dashboard, look and pet) in every chat, or back on |
 | `/hivemind close` | close the dashboard only |
 | `/hivemind reset` | clear what it has counted: requests, compactions, pulse, agents, loops, architect, log, gate, turn and receipt, and the layout choice |
+| `/hivemind theme` | list the themes |
+| `/hivemind theme <name>` | switch theme, for example `/hivemind theme star map`; `classic` is the default |
 | `/hivemind layout auto`, `compact`, `wide` or `mini` | set the dashboard's layout |
 | `/skin` | open the chat style settings |
 | `/skin <name>` | switch style; the built-in names are listed below the table |
@@ -144,7 +158,7 @@ Type these to Claude in a session:
 
 The built-in styles are `noir`, `tokyo-night`, `dracula`, `nord`, `gruvbox`, `catppuccin`, `rose-pine`,
 `everforest`, `one-dark`, `solarized`, `github`, `kanagawa`, `ayu`, `night-owl`, `mono` and `terminal`. `github` is
-the default.
+the default. A theme draws the chat in its own colors only while `github` is chosen, so a style you picked yourself stays.
 
 ## Settings
 
@@ -154,11 +168,11 @@ These are the plugin's options. Change them in Claude Code's plugin settings.
 | --- | --- | --- |
 | Pet | on | Show the pixel pet |
 | Dashboard | on | Show the dashboard and its buttons |
-| GitHub look | on | Color the window and style the chat like GitHub |
+| GitHub look | on | Color the window and style the chat; the themes need it |
 | Panels | `main,fuel,spend,agents,loops,architect,receipt,pulse,gate,level,log` | Comma-separated panels in display order: main, fuel, spend, agents, loops, architect, receipt, pulse, gate, level, log. Leave one out to hide it. |
 | Open on start | on | Open the pane when a session starts |
 
-Auto, Light and Dark are chosen with the buttons in the dashboard.
+The theme and Auto, Light or Dark are chosen at the top of the dashboard.
 
 The layout is set with `/hivemind layout`. An agent or server tool whose name contains
 `advisor` or `architect` counts as the architect.
@@ -167,8 +181,8 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 - It asks the system whether it is in light or dark mode when a session starts, and every 5 seconds after that
   (`APPEARANCE_MS` in `parts/skins/hooks/register.tsx`). It uses macOS `defaults`, Windows `reg` and Linux
-  `gsettings` (`parts/window/system.ts`). It also checks every 5 seconds whether you turned Hivemind off or on in
-  another chat (`parts/switch/register.ts`).
+  `gsettings` (`parts/window/system.ts`). It also checks every 5 seconds whether you turned Hivemind off or on, or
+  picked another theme, in another chat (`parts/switch/register.ts`).
 - It reads the session's own events: prompts, tool calls and their results, permission decisions, turns, usage
   and agents, to draw the pet and the dashboard. It shows permission decisions and never changes them. The
   dashboard tries to mask things that look like keys or passwords before it shows them in its log (`redact` in
@@ -177,7 +191,7 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
   terminal.
 - The Copy buttons and `/skin copy` write to the clipboard.
 - The usage bar (`/skin band`, off by default) has a button that runs `/compact` when you press it.
-- It saves only its settings on your computer through Claude Code's plugin storage: the look, the chat style,
+- It saves only its settings on your computer through Claude Code's plugin storage: the look, the theme, the chat style,
   styles you made, styles pinned to folders (with the folder's path), your points, which usage limit it already
   warned about and whether Hivemind is off.
 - It keeps the requests, the permission checks, the pulse, the cost, the last turn and the log with the conversation, in the
@@ -195,6 +209,7 @@ The layout is set with `/hivemind layout`. An agent or server tool whose name co
 
 ## If something is wrong
 
+- **You want the default look back:** type `/hivemind theme classic`.
 - **The look did not change:** quit Claude Code and open it again.
 - **The dashboard is gone:** type `/hivemind`, or click its button in the bottom bar.
 - **The chat looks odd:** `/skin off` turns off the chat style only, and the window keeps its colors. `/hivemind off`
@@ -214,6 +229,8 @@ To send in a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `parts/pet/hooks/sprite.ts` | puts the pet together from its scene, face and costume |
 | `parts/pet/hooks/moves.ts` | how the pet gets about on the message box |
 | `parts/pet/hooks/crew.ts` | the little helpers of the running agents |
+| `parts/pet/hooks/outfits`, `parts/pet/hooks/things` | what the pet wears in each theme, and what it brings when it rests |
+| `parts/themes` | the themes: colors, bubbles and the dashboard's drawings |
 | `parts/progress` | the points, the levels and what is saved of them |
 | `parts/window/register.tsx` | the window's colors |
 | `parts/skins` | the chat style |

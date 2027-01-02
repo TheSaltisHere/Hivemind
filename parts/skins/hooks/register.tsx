@@ -51,6 +51,7 @@ import { kindOf, summarize, toolLabel } from './tools'
 import { commandOf, errorLine, isQuiet, quietLabel } from './quiet'
 import { MAX_MARKDOWN, replySegments } from './reply'
 import { hyperlinksFrom, touchOf } from './links'
+import { THEMES } from '../../themes'
 
 const SETTINGS = 'skins-settings'
 const GALLERY = 'skins-gallery'
@@ -90,6 +91,7 @@ const editingAtom = atom({ plugin: 'hivemind', key: 'editing' } as const, 'user'
 const lightAtom = atom({ plugin: 'hivemind', key: 'isLight' } as const, false)
 // Set by the window part: the chat has to go with the window it is drawn on, whatever the computer is set to.
 const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+const themeAtom = atom({ plugin: 'hivemind', key: 'theme' } as const, null)
 const imagesAtom = atom({ plugin: 'hivemind', key: 'images' } as const, false)
 // Whether a call only looked, so quiet output folds its result away.
 const quietAtom = atom({ plugin: 'hivemind', key: 'quiet' } as const, false)
@@ -127,6 +129,12 @@ const PAINTED: ReadonlySet<RenderSurface> = new Set<RenderSurface>(['desktop', '
 // The skin as this surface draws it: its light variant when the window or the chat is light.
 async function dressed($: EngineInterface, skin: Skin, surface?: RenderSurface): Promise<Skin> {
   const mode = surface !== undefined && PAINTED.has(surface) ? await read($, windowModeAtom) : null
+  const theme = mode === null ? null : await read($, themeAtom)
+
+  // A theme dresses the chat too, but for a person who picked a style of their own.
+  const own = mode !== null && theme !== null && skin.name === DEFAULT_PREFS.skin ? THEMES[theme](mode).skin : undefined
+  if (own !== undefined) return own
+
   const isLight = mode === null ? await read($, lightAtom) : mode === 'light'
 
   return forTheme(skin, isLight, mode === 'light')

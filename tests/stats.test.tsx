@@ -1,4 +1,4 @@
-import { PERIODS, beat, bars, emptyAt, fmtHour } from '../parts/flightdeck/hooks/stats'
+import { PERIODS, beat, bars, emptyAt, fmtHour, paceOf } from '../parts/flightdeck/hooks/stats'
 import type { Beat } from '../types'
 import { expect, test } from 'claude-code/testing'
 
@@ -124,4 +124,15 @@ test('bars over a longer period gather several minutes in one bar', () => {
     { level: 8, glyph: '█', calls: 4, errors: 1 },
     { level: 4, glyph: '▄', calls: 2, errors: 0 },
   ])
+})
+
+test('an even pace stands where the time gone does, and nowhere when the length or the reset is unknown', () => {
+  const now = at(12, 0)
+  expect(Math.round(paceOf({ kind: 'five_hour', resetsAt: now + 4 * HOUR }, now)! * 100)).toBe(20)
+  expect(Math.round(paceOf({ kind: 'seven_day', resetsAt: now + 84 * HOUR }, now)! * 100)).toBe(50)
+  // A reset further off than the limit is long, as clocks may differ: at its start.
+  expect(paceOf({ kind: 'five_hour', resetsAt: now + 6 * HOUR }, now)).toBe(0)
+  for (const limit of [{ kind: 'five_hour' }, { kind: 'five_hour', resetsAt: null }, { kind: 'five_hour', resetsAt: now }, { kind: 'other', resetsAt: now + HOUR }]) {
+    expect(paceOf(limit, now)).toBe(undefined)
+  }
 })

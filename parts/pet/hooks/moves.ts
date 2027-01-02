@@ -1,7 +1,11 @@
 // How the pet gets about on the message box: each kind of work has its own way of going along it.
+import { DOWN_AT, heightAt, standFor } from './errand'
+import type { Errand } from './errand'
+import { outlined, snap } from './figure'
+import type { Outfit } from './outfits/outfit'
 import type { Beneath } from 'claude-code'
 
-import type { PetProps } from '../../../types'
+import type { PetProps, Spot } from '../../../types'
 import { BLUE, BRICK, CONFETTI, DARK, EDGE, FLOOR, GOLD, GREEN, GREY, LEFT, PIXEL_H, PIXEL_W, RED, STEEL, WHITE, WOOD, beat, clip, maker, pick } from './pixels'
 import type { Body, Pixel, Pose } from './pixels'
 import { bow, broom, rope } from './props'
@@ -10,18 +14,19 @@ import { sprite } from './sprite'
 export const FRAME_MS = 62.5 // two to a tick: on the move the pet is drawn twice as often
 export const STAGE_ROWS = 7.2
 export const STAGE_H = STAGE_ROWS / PIXEL_H
-const PET_W = 32 // the pet's width
+export const PET_W = 32 // the pet's width
 const HOME_INSET = 42 // from the stage's right edge to the pet's left side, in its corner
 const EDGE_ROOM = 14 // so that a scene played at the left end is not cut
 const LEAST_WAY = 70 // with less room than this it stays where it is
 const TEXT_GAP = 8
+const STROLL = 2.2 // pixels a frame, with nothing to do
 const FASTEST = 7 // pixels a frame, when it has to make way
 const TIRED_AFTER = 2880 // frames of one turn: three minutes
 
-type Gait = 'walk' | 'jog' | 'jump' | 'ride' | 'push' | 'drive' | 'net' | 'bookwalk' | 'sweaty' | 'held' | 'dazed' | 'sweep' | 'tugged' | 'tied'
+type Gait = 'walk' | 'jog' | 'jump' | 'ride' | 'push' | 'drive' | 'net' | 'bookwalk' | 'sweaty' | 'held' | 'dazed' | 'sweep' | 'tugged' | 'tied' | 'carry' | 'pleased'
 type Way =
   | 'typing' | 'reading' | 'searching' | 'running' | 'testing' | 'debugging' | 'installing' | 'building' | 'browsing'
-  | 'deploying' | 'training' | 'delegating' | 'thinking' | 'long' | 'goal' | 'tidying' | 'untangling' | 'home'
+  | 'deploying' | 'training' | 'delegating' | 'thinking' | 'long' | 'goal' | 'tidying' | 'untangling' | 'home' | 'fetch'
 
 /** Where the pet is, and how it goes. */
 export type Going = {
@@ -36,6 +41,7 @@ export type Going = {
   from: number // where it began
   air?: { vx: number; vy: number; rest: number } | undefined // thrown
   hand?: { x: number; y: number } | undefined // held by the pointer
+  errand?: Errand | undefined // out for one of its things
 }
 
 /** One moment of a way: where the pet should be, how it looks, and what is around it. */
@@ -86,6 +92,8 @@ const GAITS: Record<Gait, (tick: number) => Body> = {
     1.6, 2.2, '#79c0ff')] }),
   tied: () => ({ arms: [-2, -2], eyes: 'happy', gaze: [0, 1.5], front: [...rope(at0, 0, 14, 9.4, RED), ...rope(at0, 18, 14, 9.4, BLUE), ...bow(at0, 16,
     9.4)] }),
+  carry: tick => ({ arms: [6, 6], eyes: tick % 24 > 21 ? 'shut' : 'open' }),
+  pleased: tick => ({ eyes: beat(tick, 5) === 1 ? 'open' : 'happy', gaze: [1.5, 0.5] }),
 }
 
 const box = (x: number, y: number, w: number, h: number, color: string): Pixel => ({ x, y, w, h, color })
@@ -119,7 +127,7 @@ const confetti = (x: number, frame: number) => Array.from(
 )
 
 /** Each way at a frame. `end` is the far right of it, `from` where it began; 0 is as far left as it may go. */
-export const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, from: number) => Moment> = {
+export const WAYS: Record<Exclude<Way, 'home' | 'fetch'>, (frame: number, end: number, from: number) => Moment> = {
   /** Types its way along, leaves the code behind it, then runs back for the next line. */
   typing: (frame, end, from) => {
     const start = from < 40 ? end : from
@@ -443,6 +451,8 @@ export const WAYS: Record<Exclude<Way, 'home'>, (frame: number, end: number, fro
 // These need more height clear of text.
 const TALL: ReadonlySet<Way> = new Set<Way>(['building', 'training', 'goal'])
 
+const WING = 3 // an outfit reaches further than the pet: so far from its corner it stands, or the window's edge cuts it
+
 export const setOut = (width: number): Going => ({ x: width - HOME_INSET, y: 0, end: width - HOME_INSET, frame: 0, worked: 0, seen: -1, low: 0, from: 0 })
 
 /** How far left the pet may go: past the end of every line of text it would walk into. */
@@ -455,7 +465,7 @@ export function clearOf(beneath: readonly Beneath[], width: number, isTall: bool
   return last === 0 ? EDGE_ROOM : Math.max(EDGE_ROOM, Math.ceil(last / 24) * 24)
 }
 
-type Now = { pose: Pose; props: PetProps; width: number; beneath: readonly Beneath[]; isStill: boolean; hand?: { x: number; y: number } | undefined }
+type Now = { pose: Pose; props: PetProps; width: number; beneath: readonly Beneath[]; isStill: boolean; hand?: { x: number; y: number } | undefined; errand?: Spot | undefined }
 
 /** The way that goes with what it does, if it has one. */
 function wayOf(going: Going, { pose, props, isStill }: Now): Way | undefined {
@@ -490,7 +500,9 @@ export function go(last: Going, now: Now): Going {
   const end = now.width - HOME_INSET
   const { isWorking } = now.props
   // A window made wider or narrower takes the pet's corner along.
-  const going: Going = last.end === end ? last : { ...last, x: Math.max(0, last.x + end - last.end), end, way: undefined }
+  const kept: Going = last.end === end ? last : { ...last, x: Math.max(0, last.x + end - last.end), end, way: undefined }
+  // Called away from an errand, it begins anew.
+  const going: Going = now.errand === undefined && kept.errand !== undefined ? { ...kept, errand: undefined, way: undefined } : kept
   const worked = isWorking ? going.worked + 1 : 0
 
   if (now.hand !== undefined) {
@@ -515,14 +527,19 @@ export function go(last: Going, now: Now): Going {
     return { ...fall({ ...going, hand: undefined }, going.air), worked, frame: going.frame + 1 }
   }
 
+  if (now.errand !== undefined) {
+    return fetching(going, now.errand, now.width)
+  }
+
   const way = wayOf(going, now)
   const low = clearOf(now.beneath, now.width, way !== undefined && TALL.has(way))
-  const hasRoom = end - low >= LEAST_WAY
+  // The helpers' seats are where it would walk: with some at work it stays in its corner, and acts there.
+  const hasRoom = end - low >= LEAST_WAY && !now.props.helpers.some(helper => helper.end === undefined)
 
   if (way === undefined || way === 'home' || !hasRoom) {
     // Where the pet stands, unless text comes there.
-    const to = !hasRoom ? end : way === 'home' ? going.x + 2.2 : Math.max(going.x, Math.min(low, end))
-    const x = now.isStill ? end : nearer(going.x, Math.min(end, to), hasRoom && way === 'home' ? 2.2 : FASTEST)
+    const to = !hasRoom ? end : way === 'home' ? going.x + STROLL : Math.max(going.x, Math.min(low, end))
+    const x = now.isStill ? end : nearer(going.x, Math.min(end, to), hasRoom && way === 'home' ? STROLL : FASTEST)
     const y = nearer(going.y, 0, 9)
     const isMoving = x !== going.x || y !== going.y
     const next: Way | undefined = isMoving && x !== going.x ? 'home' : undefined
@@ -556,6 +573,16 @@ export function go(last: Going, now: Now): Going {
   return moment.isOver === true ? { ...set, x, y, worked, frame: 0, from: Math.max(0, x - set.low) } : { ...set, x, y, worked }
 }
 
+/** One frame of an errand: over to where the thing goes, and there all the rest. */
+function fetching(going: Going, spot: Spot, width: number): Going {
+  const since = going.errand?.thing === spot.thing ? going.errand.since : 0
+  const x = nearer(going.x, standFor(width, spot), STROLL)
+  const isThere = x === going.x && (since > 0 || going.y === 0)
+  const errand = { ...spot, since: isThere ? since + 1 : 0 }
+
+  return { ...going, x, y: isThere ? heightAt(errand) : nearer(going.y, 0, 9), worked: 0, way: 'fetch', frame: going.frame + 1, errand }
+}
+
 /** Thrown: it bounces, and sits there dizzy for a moment. */
 function fall(going: Going, { vx, vy, rest }: { vx: number; vy: number; rest: number }): Going {
   if (rest > 0) {
@@ -584,15 +611,24 @@ function fall(going: Going, { vx, vy, rest }: { vx: number; vy: number; rest: nu
 export const isOnTheMove = (going: Going) => going.way !== undefined || going.air !== undefined
 
 function momentOf(going: Going): Moment | undefined {
-  return going.way === undefined || going.way === 'home' ? undefined : WAYS[going.way](going.frame, going.end - going.low, going.from)
+  if (going.errand !== undefined) {
+    const { x, end, errand } = going
+    const { since } = errand
+    const isLeft = since > 0 || standFor(end + HOME_INSET, errand) < x
+
+    return { x, dir: isLeft ? -1 : 1, gait: since === 0 ? 'walk' : since < DOWN_AT ? 'carry' : 'pleased' }
+  }
+
+  return going.way === undefined || going.way === 'home' || going.way === 'fetch' ? undefined : WAYS[going.way](going.frame, going.end - going.low, going.from)
 }
 
 /** All there is to draw on the stage: the little ones first, behind the pet and its things. */
 export function scene(
   going: Going,
-  look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined; level?: number | undefined; sign?: [string, string] | undefined },
+  look: { pose: Pose; tick: number; helpers: number; gaze: number; steps?: number | undefined; level?: number | undefined; sign?: [string, string] | undefined; outfit?: Outfit | undefined },
   crew: Pixel[] = [],
 ): Pixel[] {
+  const isDressed = look.outfit !== undefined
   const width = going.end + HOME_INSET
   const moment: Partial<Moment> =
     going.hand !== undefined || (going.air !== undefined && going.air.rest === 0)
@@ -602,7 +638,9 @@ export function scene(
         : going.way === 'home'
           ? { gait: 'walk', dir: 1 }
           : (momentOf(going) ?? {})
-  const { gait, dir, things = [], own = [] } = moment
+  const { gait, dir } = moment
+  const [things = [], own = []] = isDressed ? [outlined(moment.things ?? []), outlined(moment.own ?? [])] : [moment.things, moment.own]
+  const [x, y] = isDressed ? [snap(Math.min(going.x, going.end - WING)), snap(going.y)] : [going.x, going.y]
   const pose = moment.pose ?? look.pose
   const steps = going.frame >> 1
   const body = gait === undefined ? undefined : GAITS[gait](steps)
@@ -621,8 +659,8 @@ export function scene(
   return [
     ...crew,
     ...things.map(pixel => ({ ...pixel, x: pixel.x + going.low, y: pixel.y + STAGE_H })),
-    ...figure.map(pixel => facing(pixel, 2 * LEFT + PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x - LEFT, y: pixel.y + STAGE_H - 44 - going.y })),
-    ...own.map(pixel => facing(pixel, PET_W)).map(pixel => ({ ...pixel, x: pixel.x + going.x, y: pixel.y + STAGE_H })),
+    ...figure.map(pixel => facing(pixel, 2 * LEFT + PET_W)).map(pixel => ({ ...pixel, x: pixel.x + x - LEFT, y: pixel.y + STAGE_H - 44 - y })),
+    ...own.map(pixel => facing(pixel, PET_W)).map(pixel => ({ ...pixel, x: pixel.x + x, y: pixel.y + STAGE_H })),
   ].flatMap(pixel => clip(pixel, width, STAGE_H))
 }
 

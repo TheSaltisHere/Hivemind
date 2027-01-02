@@ -15,7 +15,8 @@ const WORN: Record<(typeof EXTRAS)[number]['name'], (at: At) => Pixel[]> = {
   ],
 }
 
-/** The things worn at this level, in the order they are earned. */
-export function extras(at: At, level: number): Pixel[] {
-  return EXTRAS.filter(extra => level >= extra.level).flatMap(extra => WORN[extra.name](at))
+/** The things worn at this level, in the order they are earned; `crownUp` is how much higher the crown sits on an outfit. */
+export function extras(at: At, level: number, crownUp = 0): Pixel[] {
+  return EXTRAS.filter(extra => level >= extra.level)
+    .flatMap(extra => WORN[extra.name](extra.name === 'crown' ? (x, y, w, h, color) => at(x, y - crownUp, w, h, color) : at))
 }

@@ -4,7 +4,7 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
 import type { AgentCard, Architect, Beat, Bucket, Check, Gate, Layout, LogLine, Loop, Main, Score, Turn, Usage, View } from '../../../types'
 import { EXTRAS, NO_SCORE, levelOf, scoreFrom } from '../../progress/score'
-import { LONGEST, PERIODS, beat, bars, emptyAt, fmtHour, gather } from './stats'
+import { LONGEST, PERIODS, beat, bars, emptyAt, fmtHour, gather, paceOf } from './stats'
 import { readBill, readPast } from './history'
 import {
   DEFAULT_ARCHITECT,
@@ -85,12 +85,16 @@ import {
   settleCheck,
   shorten,
   startConsult,
+  quickness,
   stepSpeed,
   stepLoop,
   WINDOW_COLORS,
 } from './core'
 import type { Panel } from './core'
-import { LOOKS, chooseLook } from '../../window/register'
+import { THEMES, THEME_NAMES, isTheme, labelOf } from '../../themes'
+import { CELL, CHECK, EDGE, EFFORT, FILL_HEIGHT, MARK, OUT, PULSE, ROW, mix } from '../../themes/draw'
+import type { Mark } from '../../themes/draw'
+import { LOOKS, chooseLook, chooseTheme, chosenTheme } from '../../window/register'
 import { isOff } from '../../switch/state'
 import { BLOCKS_HEIGHT, blocksSvg } from './blocks'
 
@@ -116,6 +120,7 @@ const view = atom({ plugin: 'hivemind', key: 'view' } as const, DEFAULT_VIEW)
 const LOOK_LABELS = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 const lookAtom = atom({ plugin: 'hivemind', key: 'look' } as const, 'auto')
 const windowModeAtom = atom({ plugin: 'hivemind', key: 'windowMode' } as const, null)
+const themeAtom = atom({ plugin: 'hivemind', key: 'theme' } as const, null)
 /** Whether the dashboard was closed, by the person or by command: then turning Hivemind on leaves it closed. */
 const deckClosed = atom({ plugin: 'hivemind', key: 'deckClosed' } as const, false)
 const score = atom({ plugin: 'hivemind', key: 'score' } as const, NO_SCORE)
@@ -293,9 +298,10 @@ async function countPast($: EngineInterface): Promise<void> {
 /**
  * Counts once what the chat cost before Hivemind kept a total, from the chat's own files at list prices, and keeps it as part of
  * `past`. It runs when a main turn completes, and nothing is read once it is kept. A count that cannot yet say where the chat split
- * from its earlier files is left to a later turn; the write is tried again when the cost moved meanwhile.
+ * from its earlier files is left to a later turn; the write is tried again when the cost moved meanwhile. `lock.since` is when the
+ * counter's window began: a chat whose every reply came after it is then 0 (see readBill).
  */
-async function countCost($: EngineInterface, lock: { isBusy: boolean }): Promise<void> {
+async function countCost($: EngineInterface, lock: { isBusy: boolean; since?: number }): Promise<void> {
   // Two counts of the chat's files at once would read them twice: one that starts while another runs is left to it.
   if (lock.isBusy) return
   lock.isBusy = true
@@ -307,7 +313,7 @@ async function countCost($: EngineInterface, lock: { isBusy: boolean }): Promise
     const usd = await costNow($)
     if (usd === null) return
     const until = await $.clock.now()
-    const billed = await readBill($, transcriptPath, until)
+    const billed = await readBill($, transcriptPath, until, lock.since)
     // The chat may have changed while its files were read: then nothing of the old one is written.
     if (billed === null || (await $.session.info()).transcriptPath !== transcriptPath) return
     for (let tries = 0; tries < 5; tries += 1) {
@@ -331,9 +337,10 @@ export const register: Register = (on, options) => {
   const isPetOn = options.pet !== false // the level box names the next thing the pet wears only while the pet is on
   // tool.check carries no loop id; the tool.call around it does, keyed by the call's id.
   const callLoop = new Map<string, string | null>()
-  const counting = { isBusy: false }
+  const counting: { isBusy: boolean; since?: number } = { isBusy: false }
 
   on('session.start', { cwd: /^/ }, async ($, e, next) => {
+    counting.since ??= await $.clock.now()
     // A host without usage (headless, an SDK host, a session not yet bound) just starts without it.
     const u = await $.session.usage().catch(() => null)
     // A resumed session has a fill to draw already: its compaction window is read now, not at its first
@@ -476,6 +483,7 @@ export const register: Register = (on, options) => {
       await say($, p.who, p.text)
     }
     // A session opened inside a running window skips session.start; by its first turn its kept values are back.
+    counting.since ??= await $.clock.now()
     void countPast($).catch(() => undefined)
     return next(e)
   })
@@ -789,8 +797,12 @@ export const register: Register = (on, options) => {
     const hasClock = hasClient && !faulted.has(faultKey(e.surface, 'elapsed.tsx'))
     const look = await read($, lookAtom)
     const mode = await read($, windowModeAtom)
-    // On a window the mod painted, the panel takes the window's own colours.
-    const C = colorsFor(e.surface === 'desktop' || e.surface === 'mobile' ? mode : null)
+    // On a window the mod painted, the panel takes the window's own colours, and a theme's own things where pictures are drawn.
+    const isPainted = e.surface === 'desktop' || e.surface === 'mobile'
+    const themeName = await read($, themeAtom)
+    const theme = isPainted && mode !== null && themeName !== null ? THEMES[themeName](mode) : null
+    const C = theme?.ink ?? colorsFor(isPainted ? mode : null)
+    const art = 'Svg' in els ? (theme?.art ?? null) : null
     const [m, stored, a, g, cards, lp, lines, t, r, v, now, mono, sc, pu, wt, spendKept] = await Promise.all([
       getMain($),
       getUsage($),
@@ -893,14 +905,92 @@ export const register: Register = (on, options) => {
     // own, lays truncating ones out as blocks of their own, and collapses runs of spaces. So pieces sit `gap`
     // cells apart (a piece's `lead` adds more), each keeps its width, and pieces that don't fit in `room` are
     // left out from the end; or a piece marked `fill` (one span) truncates to what the others leave.
-    type Span = { text: string; color?: string; dim?: boolean; bold?: boolean }
+    // With a theme, a span may be a picture instead, `cells` wide; a text with `cells` keeps that much room.
+    type Span = { text: string; color?: string; dim?: boolean; bold?: boolean; cells?: number; picture?: RenderChildren }
     type Piece = { spans: Span[]; lead?: number; fill?: boolean }
     const styleOf = (s: Span) => ({
       ...(s.color ? { color: s.color } : {}),
       ...(s.dim ? (s.color ? { dimColor: true } : { color: C.dim }) : {}),
       ...(s.bold ? { bold: true } : {}),
     })
-    const widthOf = (p: Piece) => p.spans.reduce((n, s) => n + cellWidth(s.text), 0)
+    const widthOf = (p: Piece) => p.spans.reduce((n, s) => n + (s.cells ?? cellWidth(s.text)), 0)
+    // The box has a size of its own, as the app takes a picture out while it redraws.
+    const pictured = (source: string, alt: string, cells: number, height = ROW) =>
+      'Svg' in els ? (
+        <Box width={cells} height={height / ROW} flexShrink={0}>
+          <els.Svg source={source} alt={alt} height={height} />
+        </Box>
+      ) : null
+    // The marks a text may begin with are a theme's own there.
+    const MARKS: Record<string, Mark['kind']> = { '■': 'full', '◆': 'full', '●': 'lit', '○': 'hollow', '◇': 'hollow' }
+    const inTheme = (s: Span): Span[] => {
+      const text = s.text.trim()
+      const kind = MARKS[text[0] ?? '']
+      if (!art || !kind || s.picture) return [s]
+      const rest = text.slice(1).trim()
+      const mark = { text: '', cells: MARK / CELL, picture: pictured(art.marks([{ hue: s.color ?? C.dim, kind }]), text[0]!, MARK / CELL) }
+      return rest ? [mark, { ...s, text: rest }] : [mark]
+    }
+    const spanned = (spans: Span[]) => {
+      const parts = spans.flatMap(inTheme)
+      if (parts.some(s => s.picture)) {
+        return (
+          <Box columnGap={0.5}>
+            {parts.map(s =>
+              s.picture ??
+                (s.cells ? (
+                  <Box width={s.cells} flexShrink={0}>
+                    <Text {...styleOf(s)}>{s.text.trim()}</Text>
+                  </Box>
+                ) : (
+                  <Text {...styleOf(s)}>{s.text.trim()}</Text>
+                )),
+            )}
+          </Box>
+        )
+      }
+      return parts.length === 1 && parts[0] ? <Text {...styleOf(parts[0])}>{parts[0].text}</Text> : <Text>{parts.map(s => <Text {...styleOf(s)}>{s.text}</Text>)}</Text>
+    }
+    // How much of something is used: `cells` blocks, or a theme's bar, `wide` columns of it. Its words follow it.
+    const LABEL = 4.5
+    const meter = (o: { label: string; pct: number; cells: number; wide: number; after: Span; pace?: number | undefined }): Span[] => {
+      const isHot = o.pct >= 80
+      if (art) {
+        const source = art.bar(o.wide * CELL, o.pct / 100, { isHot, isMoving: m.isRunning, pace: o.pace })
+        const alt = o.pace === undefined ? 'used' : `used, ${Math.round(o.pace * 100)}% of the time gone`
+        return [{ text: o.label, dim: true, cells: Math.max(LABEL, cellWidth(o.label) + 0.5) }, { text: '', cells: o.wide, picture: pictured(source, alt, o.wide) }, o.after]
+      }
+      const g = gauge(o.pct, o.cells)
+      return [{ text: `${o.label} `, dim: true }, { text: g.on, color: isHot ? C.warn : C.main }, { text: g.off, color: C.faint }, o.after]
+    }
+    // A theme's bar gets what the words beside it leave, the same in every panel, so that all of them end on one line.
+    const wideIn = (room: number) => Math.max(6, Math.min(24, room - 21))
+    // What a theme puts behind a panel and over its edge. The panel stands on it as it is.
+    const edged = (hue: string) => (theme ? mix(hue, theme.ink.fill, 0.4) : hue)
+    const framed = (hue: string, w: number, panel: RenderChildren, top = 0) =>
+      art && 'Svg' in els ? (
+        <Box flexDirection="column" width={w} flexShrink={0} marginTop={top}>
+          {/* A column, as the app centers a picture in a row. */}
+          <Box position="absolute" flexDirection="column" top={0} left={0} right={0} bottom={0} overflow="hidden">
+            {/* On its own the picture would be pressed flat, down to the height of the panel. */}
+            <Box flexDirection="column" flexShrink={0}>
+              <els.Svg source={art.fill(w * CELL, hue)} alt="" height={FILL_HEIGHT} />
+            </Box>
+          </Box>
+          {/* The edges are in here with the panel: only a box that holds a floating one is painted over the one behind it.
+              A row, so that a card is as tall as the tallest beside it. */}
+          <Box flexGrow={1}>
+            {panel}
+            {([true, false] as const).map(isTop => (
+              <Box position="absolute" flexDirection="column" {...(isTop ? { top: -OUT / ROW } : { bottom: -OUT / ROW })} left={-OUT / CELL} right={-OUT / CELL} height={EDGE / ROW}>
+                <els.Svg source={art.edge(w * CELL, hue, isTop)} alt="" height={EDGE} />
+              </Box>
+            ))}
+          </Box>
+        </Box>
+      ) : (
+        panel
+      )
     const line = (pieces: (Piece | null)[], room: number, gap = 1, justify?: 'center') => {
       const all = pieces.filter((p): p is Piece => p !== null)
       const shown = all.some(p => p.fill) ? all : all.slice(0, piecesThatFit(all.map(p => ({ width: widthOf(p), lead: p.lead })), room, gap))
@@ -917,11 +1007,7 @@ export const register: Register = (on, options) => {
             }
             return (
               <Box flexShrink={0} {...lead}>
-                {p.spans.length === 1 && p.spans[0] ? (
-                  <Text {...styleOf(p.spans[0])}>{p.spans[0].text}</Text>
-                ) : (
-                  <Text>{p.spans.map(s => <Text {...styleOf(s)}>{s.text}</Text>)}</Text>
-                )}
+                {spanned(p.spans)}
               </Box>
             )
           })}
@@ -932,23 +1018,18 @@ export const register: Register = (on, options) => {
     // ---- main
     const effortN = { low: 1, medium: 2, high: 3, xhigh: 4, max: 4 }[m.effort] ?? 0
     const ctxFill = contextFill(u)
-    const ctxGauge = ctxFill.pct !== null ? gauge(ctxFill.pct, 10) : null
     // The limits sit in the fuel panel when it is shown; the main box keeps them only when it is left out.
     const mainLimits = cfg.panels.includes('fuel') ? [] : u.limits
     // The cost sits in the spend box when it is shown; the main box keeps it only when that box is left out.
     const mainCost = cfg.panels.includes('spend') ? null : spent
     const mainPanel = (w: number) => (
-      <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
+      <Box flexDirection="column" borderStyle="round" borderColor={edged(C.main)} paddingX={1} width={w}>
         <Box justifyContent="space-between">
           <Text color={C.main} bold wrap="truncate">
             {modelName} · main
           </Text>
           <Box flexShrink={0}>
-            {wt ? (
-              <Text color={C.amber}>● waiting</Text>
-            ) : (
-              <Text color={m.isRunning ? C.main : C.dim}>{m.isRunning ? '● working' : '○ idle'}</Text>
-            )}
+            {spanned([wt ? { text: '● waiting', color: C.amber } : m.isRunning ? { text: '● working', color: C.main } : { text: '○ idle', color: C.dim }])}
           </Box>
         </Box>
         {line(
@@ -956,7 +1037,9 @@ export const register: Register = (on, options) => {
             {
               spans: [
                 { text: 'effort ', dim: true },
-                { text: `${'▮'.repeat(effortN) + '▯'.repeat(4 - effortN)} `, color: C.main },
+                art
+                  ? { text: '', cells: EFFORT / CELL, picture: pictured(art.effort(effortN, 4), `${effortN} of 4`, EFFORT / CELL) }
+                  : { text: `${'▮'.repeat(effortN) + '▯'.repeat(4 - effortN)} `, color: C.main },
                 { text: m.effort || '—', color: C.main, bold: true },
               ],
             },
@@ -966,16 +1049,17 @@ export const register: Register = (on, options) => {
           w - 4,
           3,
         )}
-        {ctxGauge
+        {ctxFill.pct !== null
           ? line(
               [
                 {
-                  spans: [
-                    { text: 'ctx ', dim: true },
-                    { text: ctxGauge.on, color: ctxFill.pct !== null && ctxFill.pct >= 80 ? C.warn : C.main },
-                    { text: ctxGauge.off, color: C.faint },
-                    { text: ` ${Math.round(ctxFill.pct ?? 0)}%`, bold: true },
-                  ],
+                  spans: meter({
+                    label: 'ctx',
+                    pct: ctxFill.pct,
+                    cells: 10,
+                    wide: wideIn(w - 4 - (u.compactions > 0 ? 2 + cellWidth(compactMark(u)) : 0)),
+                    after: { text: ` ${Math.round(ctxFill.pct)}%`, bold: true },
+                  }),
                 },
                 u.tokens !== null ? { spans: [{ text: `${kTokens(u.tokens)}/${kTokens(ctxFill.window)}`, dim: true }] } : null,
                 u.compactions > 0 ? { spans: [{ text: compactMark(u), color: C.amber }], lead: 1 } : null,
@@ -990,25 +1074,26 @@ export const register: Register = (on, options) => {
               [
                 mainCost !== null ? { spans: [{ text: fmtUsd(mainCost), color: C.text }] } : null,
                 ...mainLimits.slice(0, 2).map((l, i): Piece => {
-                  const lg = gauge(l.pct, 5)
                   // The time to each reset where the line has room for it: both windows fit from 56 columns,
                   // so a wide pane's half column (59 at 120) has them; a window that doesn't fit is left out.
                   const resetIn = w >= 56 ? fmtResetIn(l.resetsAt, now) : ''
                   return {
                     lead: i > 0 ? 1 : mainCost !== null ? 2 : 0,
-                    spans: [
-                      { text: `${limitLabel(l.kind)} `, dim: true },
-                      { text: lg.on, color: l.pct >= 80 ? C.warn : C.main },
-                      { text: lg.off, color: C.faint },
-                      { text: ` ${Math.round(l.pct)}%${resetIn ? ` ↻${resetIn}` : ''}`, dim: true },
-                    ],
+                    spans: meter({ label: limitLabel(l.kind), pct: l.pct, cells: 5, wide: 6, after: { text: ` ${Math.round(l.pct)}%${resetIn ? ` ↻${resetIn}` : ''}`, dim: true } }),
                   }
                 }),
               ],
               w - 4,
             )
           : null}
-        {m.speed ? <Text color={C.dim} wrap="truncate">{`last req  ${fmtSpeed(m.speed)}`}</Text> : null}
+        {m.speed && art?.speed && w >= 40 ? (
+          <Box justifyContent="space-between">
+            <Text color={C.dim}>{`last req  ${fmtSpeed(m.speed)}`}</Text>
+            {pictured(art.speed((w - 28) * CELL, quickness(m.speed)), 'the sooner it began, the more there is', w - 28)}
+          </Box>
+        ) : m.speed ? (
+          <Text color={C.dim} wrap="truncate">{`last req  ${fmtSpeed(m.speed)}`}</Text>
+        ) : null}
       </Box>
     )
 
@@ -1018,7 +1103,7 @@ export const register: Register = (on, options) => {
       // Both ends are anchors (the first consult, now): should it run past its box, it asks to lose the middle.
       const tl = consultTimeline(a, now, Math.max(8, w - 4))
       return (
-        <Box flexDirection="column" borderStyle="round" borderColor={C.arch} paddingX={1} width={w}>
+        <Box flexDirection="column" borderStyle="round" borderColor={edged(C.arch)} paddingX={1} width={w}>
           <Box justifyContent="space-between">
             <Text color={C.arch} bold wrap="truncate">
               ARCHITECT · {advising ? 'advising' : 'on call'}
@@ -1032,9 +1117,13 @@ export const register: Register = (on, options) => {
               </Text>
             </Box>
           </Box>
-          <Text color={C.arch} wrap="truncate-middle">
-            {tl}
-          </Text>
+          {art ? (
+            pictured(art.consults((w - 4) * CELL, tl, advising), 'when the architect was asked', w - 4)
+          ) : (
+            <Text color={C.arch} wrap="truncate-middle" {...(isPainted && mono ? { mono: true } : {})}>
+              {tl}
+            </Text>
+          )}
           {lastConsult ? (
             <Text color={C.dim} wrap="truncate">
               {advising
@@ -1047,11 +1136,7 @@ export const register: Register = (on, options) => {
           <Box flexWrap="wrap" columnGap={2}>
             {(['before a plan', 'error repeats', 'before done'] as const).map(mo => {
               const isOn = lastConsult?.moment === mo
-              return (
-                <Text color={isOn ? C.arch : C.dim} bold={isOn}>
-                  {isOn ? '◆' : '◇'} {mo}
-                </Text>
-              )
+              return spanned([{ text: `${isOn ? '◆' : '◇'} ${mo}`, color: isOn ? C.arch : C.dim, bold: isOn }])
             })}
             <Text color={C.faint}>(inferred)</Text>
           </Box>
@@ -1073,8 +1158,17 @@ export const register: Register = (on, options) => {
         {c.verdict === 'deny' ? '✗' : '■'}
       </Text>
     )
+    const checksIn = (cells: number) => Math.floor((cells * CELL) / CHECK)
+    const checkRow = (strip: Check[]) =>
+      art
+        ? pictured(
+            art.checks(strip.map(c => ({ hue: verdictColor(c), isDim: c.inSubagent, isDenied: c.verdict === 'deny' }))),
+            `the last ${plural(strip.length, 'check')}`,
+            (strip.length * CHECK) / CELL,
+          )
+        : markRow(strip.map(checkMark))
     const gatePanel = (w: number) => {
-      const strip = g.recent.slice(-Math.max(8, marksIn(w - 4, isTerminal)))
+      const strip = g.recent.slice(-Math.max(8, art ? checksIn(w - 4) : marksIn(w - 4, isTerminal)))
       const open = v.gateOpen
       // The totals in words where they all fit, in numbers alone where they don't: the colours say which is which.
       const totalsOf = (isShort: boolean): Piece[] => [
@@ -1087,7 +1181,7 @@ export const register: Register = (on, options) => {
       const isShort = piecesThatFit(words.map(p => ({ width: widthOf(p) })), w - 4, 2) < words.length
       const totals = isShort ? totalsOf(true) : words
       return (
-        <Box flexDirection="column" borderStyle="round" borderColor={C.gate} paddingX={1} width={w}>
+        <Box flexDirection="column" borderStyle="round" borderColor={edged(C.gate)} paddingX={1} width={w}>
           <Box justifyContent="space-between">
             <Text color={C.gate} bold wrap="truncate">
               GATE · permissions
@@ -1096,7 +1190,7 @@ export const register: Register = (on, options) => {
               <Text color={C.dim}>{plural(s.total, 'check')}</Text>
             </Box>
           </Box>
-          {strip.length === 0 ? <Text color={C.faint}>no checks yet</Text> : markRow(strip.map(checkMark))}
+          {strip.length === 0 ? <Text color={C.faint}>no checks yet</Text> : checkRow(strip)}
           {line(
             [
               ...totals,
@@ -1130,12 +1224,10 @@ export const register: Register = (on, options) => {
                   // The verdict sits in a box of its own width, not padded with spaces, which a graphical surface collapses.
                   <Box width={w - 4} columnGap={1} overflow="hidden">
                     <Box width={12} flexShrink={0}>
-                      <Text>
-                        <Text color={verdictColor(c)}>{c.verdict === 'deny' ? '✗ ' : '■ '}</Text>
-                        <Text color={C.dim}>
-                          {c.verdict === 'rule' ? 'allowed' : c.verdict === 'cleared' ? decider : c.verdict === 'ask' ? 'pending' : 'denied'}
-                        </Text>
-                      </Text>
+                      {spanned([
+                        { text: c.verdict === 'deny' ? '✗ ' : '■ ', color: verdictColor(c) },
+                        { text: c.verdict === 'rule' ? 'allowed' : c.verdict === 'cleared' ? decider : c.verdict === 'ask' ? 'pending' : 'denied', dim: true },
+                      ])}
                     </Box>
                     <Text {...(c.inSubagent ? { color: C.dim } : {})} wrap="truncate">
                       {shorten(c.detail, Math.max(10, w - 18))}
@@ -1148,24 +1240,25 @@ export const register: Register = (on, options) => {
     }
 
     // ---- fuel: the plan limits, and when the five-hour one runs out at this pace
+    const fuelHue = u.limits.some(l => l.pct >= 80) ? C.amber : C.main
     const fuelPanel = (w: number) => {
-      const isHot = u.limits.some(l => l.pct >= 80)
       const pace = fiveHour ? emptyAt(fiveHour, now) : null
       return (
-        <Box flexDirection="column" borderStyle="round" borderColor={isHot ? C.amber : C.main} paddingX={1} width={w}>
-          <Text color={isHot ? C.amber : C.main} bold wrap="truncate">
+        <Box flexDirection="column" borderStyle="round" borderColor={edged(fuelHue)} paddingX={1} width={w}>
+          <Text color={fuelHue} bold wrap="truncate">
             FUEL
           </Text>
           {u.limits.slice(0, 2).map(l => {
-            const lg = gauge(l.pct, 10)
             const resetIn = fmtResetIn(l.resetsAt, now)
             const bar: Piece = {
-              spans: [
-                { text: `${limitLabel(l.kind)} `, dim: true },
-                { text: lg.on, color: l.pct >= 80 ? C.warn : C.main },
-                { text: lg.off, color: C.faint },
-                { text: ` ${Math.round(l.pct)}%`, bold: true },
-              ],
+              spans: meter({
+                label: limitLabel(l.kind),
+                pct: l.pct,
+                cells: 10,
+                wide: wideIn(w - 4),
+                after: { text: ` ${Math.round(l.pct)}%`, bold: true },
+                pace: paceOf(l, now),
+              }),
             }
             const reset = resetIn ? `↻${resetIn}` : ''
             // At the right edge, as the other boxes' own notes are; left out where the bar needs the room.
@@ -1183,7 +1276,7 @@ export const register: Register = (on, options) => {
           })}
           {pace !== null ? (
             <Text color={pace === 'lasts' ? C.dim : C.amber} wrap="wrap">
-              {pace === 'lasts' ? 'at this pace: lasts until the reset' : `at this pace: empty around ${fmtHour(pace)}`}
+              {pace === 'lasts' ? 'at this pace: lasts until the reset' : (fiveHour?.pct ?? 0) >= 100 ? 'used up until the reset' : `at this pace: empty around ${fmtHour(pace)}`}
             </Text>
           ) : null}
         </Box>
@@ -1192,8 +1285,11 @@ export const register: Register = (on, options) => {
 
     // ---- level: what the pet has earned, and the next thing it wears
     const lvlGauge = gauge((level.into * 100) / level.needs, 10)
+    const xp = `${level.into}/${level.needs} XP`
+    const hoard = (cells: number): Span[] | null =>
+      art && [{ text: '', cells, picture: pictured(art.level(cells * CELL, level.into / level.needs), 'the way to the next level', cells) }]
     const levelPanel = (w: number) => (
-      <Box flexDirection="column" borderStyle="round" borderColor={C.arch} paddingX={1} width={w}>
+      <Box flexDirection="column" borderStyle="round" borderColor={edged(C.arch)} paddingX={1} width={w}>
         <Box justifyContent="space-between">
           <Text color={C.arch} bold wrap="truncate">
             {`LEVEL ${level.level}`}
@@ -1208,8 +1304,8 @@ export const register: Register = (on, options) => {
         </Box>
         {line(
           [
-            { spans: [{ text: lvlGauge.on, color: C.arch }, { text: lvlGauge.off, color: C.faint }] },
-            { spans: [{ text: `${level.into}/${level.needs} XP` }], fill: true },
+            { spans: hoard(Math.min(36, w - 5 - cellWidth(xp))) ?? [{ text: lvlGauge.on, color: C.arch }, { text: lvlGauge.off, color: C.faint }] },
+            { spans: [{ text: xp }], fill: true },
           ],
           w - 4,
           1,
@@ -1220,7 +1316,7 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    // ---- pulse: the calls of the period picked in its menu, red where one failed
+    // ---- pulse: the calls of the period picked in its menu, red for what failed
     const pulsePanel = (w: number) => {
       const period = PERIODS.find(p => p.minutes === v.pulseFor) ?? PERIODS[0]
       // Where its bars do not fit, there are fewer, each standing for a multiple of that time.
@@ -1248,7 +1344,7 @@ export const register: Register = (on, options) => {
       const ink = C.gate.startsWith('#') ? C : WINDOW_COLORS.dark
       const alt = `${calls} ${word}${errors > 0 ? `, ${errors} failed` : ''} in the last ${period.label.replace(/^1 /, '')}`
       return (
-        <Box flexDirection="column" borderStyle="round" borderColor={C.gate} paddingX={1} width={w}>
+        <Box flexDirection="column" borderStyle="round" borderColor={edged(C.gate)} paddingX={1} width={w}>
           <Box justifyContent="space-between">
             {w >= 56 ? (
               <Text>
@@ -1288,8 +1384,8 @@ export const register: Register = (on, options) => {
             // A surface without a picture element (the terminal's table has none) says the sentence in words. The box
             // has a height of its own, as the app takes the picture out while it redraws: without it, a scroll near the end is pulled back.
             'Svg' in els ? (
-              <Box flexDirection="column" height={3} flexShrink={0}>
-                <els.Svg source={blocksSvg(list, ink)} alt={alt} height={BLOCKS_HEIGHT} />
+              <Box flexDirection="column" height={art ? PULSE / ROW : 3} flexShrink={0}>
+                <els.Svg source={art ? art.pulse((w - 4) * CELL, list) : blocksSvg(list, ink)} alt={alt} height={art ? PULSE : BLOCKS_HEIGHT} />
               </Box>
             ) : (
               <Text color={C.dim}>{alt}</Text>
@@ -1307,7 +1403,7 @@ export const register: Register = (on, options) => {
 
     // ---- spend: this session's cost as the host counts it, and the last turn's when it cost something
     const spendPanel = (w: number) => (
-      <Box flexDirection="column" borderStyle="round" borderColor={C.main} paddingX={1} width={w}>
+      <Box flexDirection="column" borderStyle="round" borderColor={edged(C.main)} paddingX={1} width={w}>
         <Box justifyContent="space-between">
           <Text>
             <Text color={C.main} bold>
@@ -1355,8 +1451,10 @@ export const register: Register = (on, options) => {
           </Box>
         )
       }
-      return (
-        <Box flexDirection="column" borderStyle="round" borderColor={C.amber} paddingX={1} width={w}>
+      return framed(
+        C.amber,
+        w,
+        <Box flexDirection="column" borderStyle="round" borderColor={edged(C.amber)} paddingX={1} width={w}>
           <Box justifyContent="space-between" columnGap={1}>
             <Box columnGap={1} overflow="hidden" flexShrink={1}>
               {waitingMarker}
@@ -1369,7 +1467,8 @@ export const register: Register = (on, options) => {
           <Text color={C.dim} wrap="truncate">
             {waitingDetail(wt.on)}
           </Text>
-        </Box>
+        </Box>,
+        0.5,
       )
     }
 
@@ -1379,10 +1478,15 @@ export const register: Register = (on, options) => {
     const expandOnPress = (id: string) => () =>
       update($, view, x => ({ ...normalize(DEFAULT_VIEW, x), expanded: normalize(DEFAULT_VIEW, x).expanded === id ? null : id }))
 
-    const agentsPanel = (w: number) => {
+    // The way a helper has gone, as a theme draws it, `cells` wide.
+    const flight = (c: AgentCard, cells: number, from: number, to: number) => (art ? pictured(art.helper(cells * CELL, from, to, c.status), c.status, cells) : null)
+
+    const agentsPanel = (full: number) => {
       // Cards need 20 columns each; when the pane can't hold the limit, lanes take over.
-      const fit = cardsFit(w)
+      const fit = cardsFit(full)
       const useLanes = cards.length > fit
+      // A theme puts the lanes in a panel of their own; the cards are panels already.
+      const w = art && useLanes ? full - 4 : full
       const isNarrow = w < 40
       const header = (
         <Box justifyContent="space-between" width={w}>
@@ -1401,7 +1505,7 @@ export const register: Register = (on, options) => {
         const labelW = Math.min(17, Math.max(7, w - 17))
         const barW = Math.max(4, w - 11 - labelW)
         const geo = lanes(shown, now, barW)
-        return (
+        const list = (
           <Box flexDirection="column" width={w}>
             {header}
             {agentCount(cards) > shown.length ? <Text color={C.faint}>{`+${agentCount(cards) - shown.length} earlier`}</Text> : null}
@@ -1410,25 +1514,44 @@ export const register: Register = (on, options) => {
               const isViewed = viewed === c.id
               return (
                 <Box columnGap={1}>
-                  <Text color={statusColor(c)} bold={isViewed}>
-                    {isViewed ? '▶' : glyph(c)}
-                  </Text>
+                  {/* A window's marks are not all as wide as each other: in a box of their own the lanes still start on one line. */}
+                  <Box width={isPainted ? MARK / CELL : 1} flexShrink={0}>
+                    {art && !isViewed && c.status === 'running' ? (
+                      spanned([{ text: '●', color: C.agent }])
+                    ) : (
+                      <Text color={statusColor(c)} bold={isViewed}>
+                        {isViewed ? '▶' : glyph(c)}
+                      </Text>
+                    )}
+                  </Box>
                   <Box width={labelW} flexShrink={0}>
                     <Button key={`card-${c.id}`} plain hotkey={String(i + 1)} label={shorten(cardTitle(c), labelW - 3)} onPress={expandOnPress(c.id)} />
                   </Box>
-                  <Box flexShrink={0}>
-                    <Text>
-                      <Text color={C.line}>{'·'.repeat(gm?.before ?? 0)}</Text>
-                      <Text color={statusColor(c)}>{'━'.repeat(gm?.bar ?? 1)}</Text>
-                      <Text color={C.line}>{'·'.repeat(gm?.after ?? 0)}</Text>
-                    </Text>
-                  </Box>
+                  {flight(c, barW, (gm?.before ?? 0) / barW, ((gm?.before ?? 0) + (gm?.bar ?? 1)) / barW) ?? (
+                    <Box flexShrink={0}>
+                      {/* One column a character, which only a mono font gives on a window. */}
+                      <Text {...(isPainted && mono ? { mono: true } : {})}>
+                        <Text color={C.line}>{'·'.repeat(gm?.before ?? 0)}</Text>
+                        <Text color={statusColor(c)}>{'━'.repeat(gm?.bar ?? 1)}</Text>
+                        <Text color={C.line}>{'·'.repeat(gm?.after ?? 0)}</Text>
+                      </Text>
+                    </Box>
+                  )}
                   {clock(`lane-clock-${c.id}`, c.spawnedAt, c.endedAt, C.dim)}
                 </Box>
               )
             })}
           </Box>
         )
+        return art
+          ? framed(
+              C.agent,
+              full,
+              <Box borderStyle="round" borderColor={edged(C.agent)} paddingX={1} width={full}>
+                {list}
+              </Box>,
+            )
+          : list
       }
       const shown = cards.slice(-fit)
       const cardW = Math.max(20, Math.floor((w - (shown.length - 1)) / shown.length))
@@ -1441,7 +1564,12 @@ export const register: Register = (on, options) => {
             {shown.map((c, i) => {
               const isViewed = viewed === c.id
               const sameModel = !c.model || prettyModel(c.model) === modelName
-              return (
+              const said = cardW >= 26 ? `${glyph(c)} ${c.lastStop === 'max_tokens' ? 'max_tokens' : c.status}` : glyph(c)
+              // What its words and its clock leave of the last line.
+              const left = cardW - 12 - cellWidth(said)
+              return framed(
+                c.lastStop === 'max_tokens' ? C.warn : C.agent,
+                cardW,
                 <Box
                   flexDirection="column"
                   borderStyle={isViewed ? 'double' : 'round'}
@@ -1468,11 +1596,12 @@ export const register: Register = (on, options) => {
                   </Text>
                   <Box columnGap={1}>
                     <Text color={c.lastStop === 'max_tokens' ? C.warn : statusColor(c)}>
-                      {cardW >= 26 ? `${glyph(c)} ${c.lastStop === 'max_tokens' ? 'max_tokens' : c.status}` : glyph(c)}
+                      {said}
                     </Text>
                     <Box flexShrink={0}>{clock(`card-clock-${c.id}`, c.spawnedAt, c.endedAt, C.dim)}</Box>
+                    {left >= 5 ? flight(c, left, 0, 1) : null}
                   </Box>
-                </Box>
+                </Box>,
               )
             })}
           </Box>
@@ -1483,8 +1612,10 @@ export const register: Register = (on, options) => {
 
     const expandedCard = cards.find(c => c.id === v.expanded)
     const expandedPanel = (w: number) =>
-      expandedCard ? (
-        <Box flexDirection="column" borderStyle="single" borderColor={C.agent} paddingX={1} width={w}>
+      expandedCard ? framed(
+        C.agent,
+        w,
+        <Box flexDirection="column" borderStyle={art ? 'round' : 'single'} borderColor={edged(C.agent)} paddingX={1} width={w}>
           <Text bold wrap="wrap">
             {expandedCard.description || expandedCard.type}
           </Text>
@@ -1502,25 +1633,43 @@ export const register: Register = (on, options) => {
               {`» ${shorten(expandedCard.answer, 240)}`}
             </Text>
           ) : null}
-        </Box>
+        </Box>,
+        0.5,
       ) : null
 
     // ---- other loops (workflow agents, forks): ids that match no card
     const loopsPanel = (w: number) => {
       const active = lp.filter(l => isLoopActive(l, now)).length
-      const dots = lp.slice(-Math.max(4, marksIn(w - 38, isTerminal)))
       const isNarrow = w < 40
-      return (
-        <Box width={w} columnGap={1}>
-          <Text color={C.agent} bold>{isNarrow ? 'LOOPS' : 'OTHER LOOPS'}</Text>
-          <Text color={C.dim}>{isNarrow ? `${lp.length} · ${active} active` : `${lp.length} seen · ${active} active`}</Text>
-          {markRow(
-            dots.map(l => (
-              <Text color={isLoopActive(l, now) ? C.agent : l.isDone ? C.dim : C.faint}>{isLoopActive(l, now) ? '●' : l.isDone ? '✓' : '○'}</Text>
-            )),
-            1,
-          )}
+      const title = isNarrow ? 'LOOPS' : 'OTHER LOOPS'
+      const said = isNarrow ? `${lp.length} · ${active} active` : `${lp.length} seen · ${active} active`
+      // The dots get what the words leave, and none where that is nothing.
+      const free = Math.max(0, w - (art ? 4 : 0) - title.length - said.length - 3)
+      const dots = lp.slice(Math.max(0, lp.length - (art ? Math.floor((free * CELL) / MARK) : marksIn(free, isTerminal))))
+      const row = (
+        <Box width={art ? w - 4 : w} columnGap={1}>
+          <Text color={C.agent} bold>{title}</Text>
+          <Text color={C.dim} wrap="truncate">{said}</Text>
+          {dots.length === 0 ? null : art
+            ? pictured(
+                art.marks(dots.map(l => (isLoopActive(l, now) ? { hue: C.agent, kind: 'lit' } : l.isDone ? { hue: C.dim, kind: 'full' } : { hue: C.faint, kind: 'hollow' }))),
+                `${active} of the last ${dots.length} active`,
+                (dots.length * MARK) / CELL,
+              )
+            : markRow(
+                dots.map(l => (
+                  <Text color={isLoopActive(l, now) ? C.agent : l.isDone ? C.dim : C.faint}>{isLoopActive(l, now) ? '●' : l.isDone ? '✓' : '○'}</Text>
+                )),
+                1,
+              )}
         </Box>
+      )
+      return art ? (
+        <Box borderStyle="round" borderColor={edged(C.agent)} paddingX={1} width={w}>
+          {row}
+        </Box>
+      ) : (
+        row
       )
     }
 
@@ -1528,7 +1677,7 @@ export const register: Register = (on, options) => {
     const receiptPanel = (w: number) => {
       const isReview = t.isReviewing
       return (
-        <Box flexDirection="column" borderStyle="round" borderColor={C.main} borderDimColor={!m.isRunning && !isReview} paddingX={1} width={w}>
+        <Box flexDirection="column" borderStyle="round" borderColor={edged(C.main)} borderDimColor={!m.isRunning && !isReview} paddingX={1} width={w}>
           {m.isRunning ? (
             <Box width={w - 4} columnGap={1} overflow="hidden">
               <Text color={C.main} wrap="truncate">{`◐ back to ${modelName.toLowerCase()} · turn`}</Text>
@@ -1568,7 +1717,7 @@ export const register: Register = (on, options) => {
     const used = 2 + legendGap + 5 + (m.speed ? 1 : 0) + 1 + (showArchitect ? 6 : 0) + 6 + (v.gateOpen ? 5 : 0) +
       (cards.length > MAX_CARDS ? 3 + Math.min(6, cards.length) : 8) + (expandedCard ? 8 : 0) + (lp.length ? 1 : 0) + 3 +
       (panels.includes('fuel') ? 4 : 0) + (panels.includes('level') ? 5 : 0) + (panels.includes('pulse') ? (isTerminal ? 5 : 8) : 0) +
-      (panels.includes('spend') ? 4 : 0) + (wt ? 4 : 0) + (isTerminal ? 0 : Math.ceil(panels.length / 2))
+      (panels.includes('spend') ? 4 : 0) + (wt ? 4 : 0) + (art ? 1 + (lp.length ? 2 : 0) + (cards.length > MAX_CARDS ? 2 : 0) : 0) + (isTerminal ? 0 : Math.ceil(panels.length / 2))
     const bodyRows = e.props.scroll?.bodyRows ?? e.viewport?.rows ?? 40
     const nLog = logRows(bodyRows, used)
     const shownLines = (viewed ? lines.filter(l => l.agentId === viewed) : lines).slice(-nLog)
@@ -1576,7 +1725,7 @@ export const register: Register = (on, options) => {
       l.kind === 'error' ? C.warn : l.kind === 'consult' ? C.arch : l.who === 'main' ? C.main : l.who === 'gate' ? C.gate : l.who === 'you' ? C.text : C.agent
     // Below 40 columns a line keeps its minute, not its second, and a shorter name.
     const logPanel = (w: number) => (
-      <Box flexDirection="column" borderStyle="round" borderColor={C.line} paddingX={1} marginTop={boxGap || 1} width={w}>
+      <Box flexDirection="column" borderStyle="round" borderColor={edged(C.line)} paddingX={1} {...(art ? {} : { marginTop: boxGap || 1 })} width={w}>
         <Text color={C.dim} bold wrap="truncate">
           {viewed ? 'LOG · this agent' : 'LOG · this session'}
         </Text>
@@ -1599,7 +1748,13 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    const draw = (p: Panel, w: number) =>
+    // The color of each panel a theme puts a frame around; the agents' panel sees to its own.
+    const HUES: Record<Exclude<Panel, 'agents'>, string> = {
+      main: C.main, fuel: fuelHue, architect: C.arch, gate: C.gate, loops: C.agent,
+      receipt: C.main, level: C.arch, pulse: C.gate, spend: C.main, log: C.dim,
+    }
+    const draw = (p: Panel, w: number) => (p === 'agents' ? agentsPanel(w) : framed(HUES[p], w, plain(p, w), p === 'log' ? boxGap || 1 : 0))
+    const plain = (p: Exclude<Panel, 'agents'>, w: number) =>
       p === 'main'
         ? mainPanel(w)
         : p === 'fuel'
@@ -1608,19 +1763,17 @@ export const register: Register = (on, options) => {
             ? architectPanel(w)
             : p === 'gate'
               ? gatePanel(w)
-              : p === 'agents'
-                ? agentsPanel(w)
-                : p === 'loops'
-                  ? loopsPanel(w)
-                  : p === 'receipt'
-                    ? receiptPanel(w)
-                    : p === 'level'
-                      ? levelPanel(w)
-                      : p === 'pulse'
-                        ? pulsePanel(w)
-                        : p === 'spend'
-                          ? spendPanel(w)
-                          : logPanel(w)
+              : p === 'loops'
+                ? loopsPanel(w)
+                : p === 'receipt'
+                  ? receiptPanel(w)
+                  : p === 'level'
+                    ? levelPanel(w)
+                    : p === 'pulse'
+                      ? pulsePanel(w)
+                      : p === 'spend'
+                        ? spendPanel(w)
+                        : logPanel(w)
 
     // The boxes that stand on their own: no connector before them or after them.
     const isLoose = (p: Panel | undefined) => p === 'fuel' || p === 'level' || p === 'pulse' || p === 'spend'
@@ -1664,8 +1817,8 @@ export const register: Register = (on, options) => {
     if (isMini) {
       const live = [...cards.filter(c => c.status === 'running'), ...cards.filter(c => c.status !== 'running').reverse()].slice(0, 3)
       const counts = `${s.rule} allowed · ${s.cleared} ${decider}${s.ask > 0 ? ` · ${s.ask} pending` : ''} · ${s.deny} denied`
-      const strip = g.recent.slice(-Math.max(4, marksIn(W - 'gate'.length - 2 - counts.length, isTerminal)))
-      const mg = ctxFill.pct !== null ? gauge(ctxFill.pct, 6) : null
+      const free = W - 'gate'.length - 2 - counts.length
+      const strip = g.recent.slice(-(art ? Math.max(1, checksIn(free)) : Math.max(4, marksIn(free, isTerminal))))
       return (
         <Box flexDirection="column" width={W}>
           {waitingRow(W, false)}
@@ -1677,13 +1830,10 @@ export const register: Register = (on, options) => {
                   { text: m.isRunning ? ' ● working' : ' ○ idle', color: m.isRunning ? C.main : C.dim },
                 ],
               },
-              mg
+              ctxFill.pct !== null
                 ? {
                     spans: [
-                      { text: '· ctx ', dim: true },
-                      { text: mg.on, color: (ctxFill.pct ?? 0) >= 80 ? C.warn : C.main },
-                      { text: mg.off, color: C.faint },
-                      { text: ` ${Math.round(ctxFill.pct ?? 0)}%` },
+                      ...meter({ label: '· ctx', pct: ctxFill.pct, cells: 6, wide: 8, after: { text: ` ${Math.round(ctxFill.pct)}%` } }),
                       ...(u.compactions > 0 ? [{ text: ` ${compactMark(u)}`, color: C.amber }] : []),
                     ],
                   }
@@ -1698,7 +1848,7 @@ export const register: Register = (on, options) => {
           {strip.length > 0 ? (
             <Box columnGap={1}>
               <Text color={C.dim}>gate</Text>
-              {markRow(strip.map(checkMark))}
+              {checkRow(strip)}
               <Text color={s.deny > 0 ? C.warn : s.ask > 0 ? C.amber : C.dim} wrap="truncate">
                 {counts}
               </Text>
@@ -1706,7 +1856,10 @@ export const register: Register = (on, options) => {
           ) : null}
           {live.map(c => (
             <Box columnGap={1}>
-              <Text color={statusColor(c)}>{glyph(c)}</Text>
+              {/* As wide for every mark, so that the names line up. */}
+              <Box width={isTerminal ? 1 : 2} flexShrink={0}>
+                <Text color={statusColor(c)}>{glyph(c)}</Text>
+              </Box>
               <Box width={Math.max(6, W - 30)} flexShrink={0}>
                 <Text wrap="truncate">{cardTitle(c)}</Text>
               </Box>
@@ -1745,52 +1898,52 @@ export const register: Register = (on, options) => {
           {column(panels.filter(p => p === 'main' || p === 'fuel' || p === 'architect' || p === 'gate'), colW)}
           {column(panels.filter(p => p === 'agents' || p === 'loops' || p === 'receipt' || p === 'level' || p === 'pulse' || p === 'spend'), colW)}
         </Box>
-        {panels.includes('log') ? logPanel(W) : null}
+        {panels.includes('log') ? draw('log', W) : null}
       </Box>
     ) : (
       column(panels, W)
     )
 
+    // The frame's own title names the pane, so HIVEMIND is the first to go, then the architect, who has a panel. A window's
+    // capitals are wider than a column.
+    const model: Piece = {
+      spans: [
+        { text: modelName.toUpperCase(), color: C.main, bold: true },
+        wt ? { text: ' WAITING', color: C.amber, bold: true } : { text: m.isRunning ? ' WORKS' : ' IDLE', bold: true },
+      ],
+    }
+    const onCall: Piece = {
+      spans: [
+        { text: '· ', color: C.dim, bold: true },
+        { text: 'ARCHITECT', color: C.arch, bold: true },
+        { text: advising ? ' ADVISING' : ' ON CALL', bold: true },
+      ],
+    }
+    const withArchitect = showArchitect ? [model, onCall] : [model]
+    const titles = [[{ spans: [{ text: 'HIVEMIND', bold: true }, { text: ' ·', color: C.dim, bold: true }] }, ...withArchitect], withArchitect]
+    const titleThatFits = titles.find(pieces => pieces.reduce((sum, piece) => sum + widthOf(piece) + 1, -1) * (isPainted ? 1.15 : 1) <= W) ?? [model]
+
     return (
       <Box flexDirection="column" width={W}>
-        {/* Below 40 columns the frame's own title names the pane, so the header starts at the model. */}
-        {line(
-          [
-            W >= 40 ? { spans: [{ text: 'HIVEMIND', bold: true }, { text: ' ·', color: C.dim, bold: true }] } : null,
-            {
-              spans: [
-                { text: modelName.toUpperCase(), color: C.main, bold: true },
-                wt ? { text: ' WAITING', color: C.amber, bold: true } : { text: m.isRunning ? ' WORKS' : ' IDLE', bold: true },
-              ],
-            },
-            showArchitect
-              ? {
-                  spans: [
-                    { text: '· ', color: C.dim, bold: true },
-                    { text: 'ARCHITECT', color: C.arch, bold: true },
-                    { text: advising ? ' ADVISING' : ' ON CALL', bold: true },
-                  ],
-                }
-              : null,
-          ],
-          W,
-          1,
-          'center',
-        )}
+        {line(titleThatFits, W, 1, 'center')}
         {waitingRow(W, true)}
-        <Box key="legend" justifyContent="center" columnGap={2} marginBottom={legendGap}>
+        <Box key="legend" justifyContent="center" columnGap={2} marginBottom={legendGap} {...(art && wt ? { marginTop: 0.5 } : {})}>
           {legend.map(l => (
             <Box flexShrink={0}>
-              <Text>
-                <Text color={l.color}>■</Text>
-                <Text color={C.dim}>{` ${l.label}`}</Text>
-              </Text>
+              {spanned([{ text: '■', color: l.color }, { text: ` ${l.label}`, dim: true }])}
             </Box>
           ))}
         </Box>
         {/* Only where the window takes the colors; a terminal has its own. */}
-        {mode !== null && (e.surface === 'desktop' || e.surface === 'mobile') ? (
-          <Box key="look" justifyContent="center" columnGap={1} marginBottom={1}>
+        {mode !== null && isPainted ? (
+          <Box key="look" justifyContent="center" flexWrap="wrap" columnGap={1} marginBottom={1}>
+            <Select
+              key="theme"
+              label="theme"
+              value={chosenTheme()}
+              options={THEME_NAMES.map(value => ({ value, label: labelOf(value) }))}
+              onSelect={value => (isTheme(value) ? chooseTheme($, value) : undefined)}
+            />
             {LOOKS.map(name => (
               <Button key={`look-${name}`} variant={name === look ? 'primary' : 'secondary'} onPress={() => chooseLook($, name)}>
                 {LOOK_LABELS[name]}

@@ -35,6 +35,16 @@ export function emptyAt(limit: { pct: number; resetsAt?: number | null }, now: n
   return at >= resetsAt ? 'lasts' : at
 }
 
+const LENGTHS: Record<string, number> = { five_hour: WINDOW_MS, seven_day: WEEK * MINUTE }
+
+/** How much of a limit's time is gone, 0 to 1: where an even pace would stand. Undefined where it cannot be told. */
+export function paceOf(limit: { kind: string; resetsAt?: number | null }, now: number): number | undefined {
+  const length = LENGTHS[limit.kind]
+  const { resetsAt } = limit
+
+  return length === undefined || resetsAt === null || resetsAt === undefined || resetsAt <= now ? undefined : Math.max(0, 1 - (resetsAt - now) / length)
+}
+
 const TEN_MINUTES = 10
 
 /** Local clock time, `4:40 PM`, to the nearest ten minutes. */

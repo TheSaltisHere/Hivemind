@@ -20,11 +20,16 @@ const IN_FRONT = [
   String.raw`perl\s+-e\s+(?:'[^']*\bexec\s+@ARGV\b[^']*'|"[^"]*\bexec\s+\\?@ARGV\b[^"]*")(?:\s+(?:--|\d+))*\s+`,
 ].map(words => new RegExp(`^(?:${words})(?=\\S)`))
 
-/** The simple commands of a line, in order, each without what stands in front of it. Quoted text stays in one piece. */
-function commandsIn(line: string): string[] {
+/**
+ * The simple commands of a line, in order, each without what stands in front of it. Quoted text stays in one piece.
+ * With `isFront`, what a lone `&` sends to the background is left out.
+ */
+function commandsIn(line: string, isFront = false): string[] {
   const parts: string[] = []
   let part = ''
   let quote = ''
+  // Where the list a lone `&` would send to the background begins.
+  let start = 0
 
   for (let i = 0; i < line.length; i += 1) {
     const char = line[i] ?? ''
@@ -50,18 +55,27 @@ function commandsIn(line: string): string[] {
         part += line.slice(i, end < 0 ? line.length : end + 1)
         i = end < 0 ? line.length : end
       } else {
-        parts.push(part)
+        // `&&` and `|&` go on with the list.
+        const isLone = char === '&' && line[i - 1] !== '&' && line[i - 1] !== '|' && line[i + 1] !== '&'
+
+        if (isFront && isLone) {
+          parts.length = start
+        } else {
+          parts.push(part)
+        }
+
         part = ''
+        start = /[;\n({]/.test(char) || isLone ? parts.length : start
       }
     } else {
       part += char
     }
   }
 
-  return [...parts, part].flatMap(bare).filter(text => text !== '')
+  return [...parts, part].flatMap(text => bare(text, isFront)).filter(text => text !== '')
 }
 
-function bare(text: string): string[] {
+function bare(text: string, isFront: boolean): string[] {
   let rest = text.trim()
 
   for (let before = ''; before !== rest; ) {
@@ -79,7 +93,7 @@ function bare(text: string): string[] {
 
   const inner = /^(?:ba|z)?sh\s+-\w*c\s+(["'])([\s\S]*)\1/.exec(rest)?.[2]
 
-  return inner === undefined ? [rest] : commandsIn(inner)
+  return inner === undefined ? [rest] : commandsIn(inner, isFront)
 }
 
 type Sign = (command: string) => boolean
@@ -137,11 +151,13 @@ const PRETENDS = /\s(?:--(?:dry-run|collect-only|co|version|help|list[\w-]*|fixt
 // Quoted text, such as a commit message, is what the command says, not a flag of it: it is emptied before the flags are read.
 const unquoted = (text: string): string =>
   text.replace(/\\.|"(?:\\.|[^"\\])*"|'[^']*'|\$\([^()]*\)/g, part => (part.startsWith('\\') ? part : '""'))
+// `--delete`, `-d`, or only `:name` after the remote: the push takes a branch away and sends nothing.
+const DELETES = /\s(?:--delete|-[a-zA-Z]*d[a-zA-Z]*)(?=\s|$)|^git push(?:\s+-\S+)*\s+[^-\s]\S*(?:\s+(?:-\S+|[\d&]*>+\s*[^\s>]\S*))*\s+:\S+(?:\s+(?::\S+|-\S+|[\d&]*>+\s*[^\s>]\S*))*\s*$/
 // `-n` is a dry run for a push, though for a commit it is --no-verify and a real commit.
 const isPush: Sign = text => {
   const bare = unquoted(text)
 
-  return /^git push\b/.test(bare) && !PRETENDS.test(bare) && !/\s-[a-zA-Z]*n[a-zA-Z]*(?=\s|$)/.test(bare)
+  return /^git push\b/.test(bare) && !PRETENDS.test(bare) && !DELETES.test(bare) && !/\s-[a-zA-Z]*n[a-zA-Z]*(?=\s|$)/.test(bare)
 }
 const isCommit: Sign = text => /^git commit\b/.test(text) && !PRETENDS.test(unquoted(text))
 // A merge that is only queued for later (`--auto`) has not merged anything yet.
@@ -626,7 +642,8 @@ export function winOf(line: string, ran: object): Win | undefined {
     return undefined
   }
 
-  const commands = commandsIn(line)
+  // A command in the background has no result yet; after a `wait` it has.
+  const commands = commandsIn(line, !/\bwait\b/.test(unquoted(line)))
   const win = commands.some(isMerge) && !NO_MERGE.test(text) ? 'merged' : commands.some(isPush) ? 'rocket' : commands.some(isTest) ? 'trophy' : undefined
 
   if (win !== undefined && !failed(text) && !(win === 'rocket' ? NO_PUSH.test(text) : win === 'trophy' && noTests(text))) {

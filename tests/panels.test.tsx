@@ -4,6 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 import { WINDOW_COLORS, fmtUsd, gateSummary, keptGate, keptMain, normalizeGate, recordCheck } from '../parts/flightdeck/hooks/core'
 import { PERIODS } from '../parts/flightdeck/hooks/stats'
+import { THEMES, THEME_NAMES } from '../parts/themes'
 
 // Mid-afternoon, so the five-hour window below is an hour old and its empty time reads as 12:10 PM.
 const NOW = new Date(2026, 11, 24, 12, 0).getTime()
@@ -108,7 +109,7 @@ async function pulseRects($: Engine, bodyColumns: number) {
   return [...(await pulseSource($, bodyColumns)).matchAll(RECT)].map(m => ({ x: Number(m[1]), y: Number(m[2]), fill: m[3] ?? '', opacity: Number(m[4]) }))
 }
 // Every node of a drawn tree, at any depth.
-type Drawn = { type?: string; props?: Record<string, unknown> }
+type Drawn = { type?: string; props?: Record<string, unknown>; children?: unknown }
 function nodesIn(value: unknown, out: Drawn[] = []): Drawn[] {
   if (Array.isArray(value)) value.forEach(v => nodesIn(v, out))
   else if (value && typeof value === 'object') {
@@ -135,6 +136,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     })
   }
 }
+
+test('a five-hour limit at 100 says it is used up until the reset, not when it empties', { options: { panels: ALL } }, async ($, on) => {
+  await started($, on, SAVED, { percentUsed: 100, resetsAt: new Date(NOW + 4 * HOUR).toISOString() })
+  const text = await drawn($, 66, 'desktop')
+  expect(text.includes('used up until the reset')).toBe(true)
+  expect(text.includes('empty around')).toBe(false)
+})
 
 // A Bash call that asks for the person's OK, and stays open until it is released, as a call does while it waits.
 function holdAsk(on: On) {
@@ -580,4 +588,117 @@ test('one check is said as one, and two as two', { options: { panels: ALL } }, a
   state.set('gate', { recent: [], totals: { file: { ...zero, cleared: 1 }, shell: { ...zero, ask: 1 }, other: zero } })
   text = await drawn($, 66, 'desktop')
   expect(text).toContain('2 checks')
+})
+
+// Everything at once, for the themes: six helpers, one of them opened, a wait, an opened kind of check and a full log.
+const totals = { file: { rule: 5, ask: 0, cleared: 9, deny: 1 }, shell: { rule: 0, ask: 2, cleared: 0, deny: 0 }, other: { rule: 0, ask: 0, cleared: 0, deny: 0 } }
+const helper = (i: number, status = 'running') => ({ id: `a${i}`, type: 'Explore', model: 'claude-haiku-5-5', description: `find card ${i}`, status, spawnedAt: NOW - 60_000 - i, endedAt: status === 'running' ? null : NOW - 9000, ctx: 1000, out: 10, steps: 3, lastStop: null, tools: [], answer: '' })
+const BUSY = {
+  ...SAVED,
+  windowMode: 'dark',
+  main: { model: 'claude-opus-5-6', effort: 'high', mode: 'auto', steps: 12, isRunning: true, speed: { ttftMs: 900 } },
+  gate: { recent: Array.from({ length: 40 }, (_, i) => ({ id: `g${i}`, bucket: 'shell', verdict: ['rule', 'cleared', 'ask', 'deny'][i % 4], inSubagent: i % 5 === 0, detail: 'Bash → npm test' })), totals },
+  architect: { consults: [{ id: 'c', at: NOW - HOUR, endAt: NOW - HOUR / 2, moment: 'before a plan' }], ids: ['a'], seen: [], lastAdvice: 'keep it small' },
+  agents: [helper(1), helper(2), helper(3), helper(4, 'done'), helper(5, 'failed'), helper(6, 'stopped')],
+  loops: Array.from({ length: 30 }, (_, i) => ({ id: `L${i}`, steps: 2, lastAt: NOW, isDone: i % 2 === 0 })),
+  waiting: { since: NOW - 90_000, on: 'permission prompt' },
+  view: { gateOpen: 'shell', expanded: 'a1' },
+}
+// The words alone: a theme draws the marks and the bars.
+const wordsOf = (tree: unknown) => textOf(tree as Drawn).replace(/[\s▰▱▮▯■●○◐◆◇━─·✗✓]/g, '')
+
+test('the picture behind a panel keeps its height, however low the panel is', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, BUSY)
+  state.set('theme', 'blueprint')
+  state.set('windowMode', 'dark')
+  const holding = nodesIn(await $.ui.render(PANE(46, 'desktop'))).filter(n => [n.children].flat(9).some(c => (c as { props?: { height?: number } } | undefined)?.props?.height === 1200))
+  expect(holding.length > 5).toBe(true)
+  // Without this the app presses it flat, and its pattern with it.
+  expect(holding.every(n => n.props?.flexShrink === 0)).toBe(true)
+})
+
+for (const [theme, columns] of THEME_NAMES.flatMap(name => [24, 34, 46, 66, 120].map(size => [name, size] as const)))
+  test(`${theme} says what the dashboard says without a theme at ${columns} columns, in pictures that are whole and not too long`, { options: { panels: ALL } }, async ($, on) => {
+    const { state } = await started($, on, BUSY)
+    const plain = await $.ui.render(PANE(columns, 'desktop'))
+    state.set('theme', theme)
+    state.set('windowMode', 'dark')
+    const themed = await $.ui.render(PANE(columns, 'desktop'))
+
+    expect(wordsOf(themed)).toBe(wordsOf(plain))
+    const buttons = (tree: unknown) => nodesIn(tree).filter(n => n.type === 'Button' || n.type === 'Select').map(n => n.props?.key)
+    expect(buttons(themed)).toEqual(buttons(plain))
+    // All of it is sent again at every redraw.
+    expect(JSON.stringify(themed).length).toBeLessThan(97_000)
+
+    for (const { props } of nodesIn(themed).filter(n => n.type === 'Svg')) {
+      expect(String(props?.source)).not.toMatch(/NaN|undefined|Infinity|(?:width|height|r)="-/)
+    }
+  })
+
+test('a theme says what the dashboard says without one, with its helpers on cards, and in the small summary', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, { ...BUSY, agents: BUSY.agents.slice(2, 5) })
+
+  for (const view of [{}, { layout: 'mini' }]) {
+    state.set('view', view)
+    state.set('theme', null)
+    const plain = wordsOf(await $.ui.render(PANE(66, 'desktop')))
+    state.set('windowMode', 'dark')
+
+    for (const theme of THEME_NAMES) {
+      state.set('theme', theme)
+      expect(wordsOf(await $.ui.render(PANE(66, 'desktop')))).toBe(plain)
+    }
+  }
+})
+
+test('a terminal keeps its own look whatever theme the window has', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, BUSY)
+  const before = await drawn($, 66, 'terminal')
+  state.set('theme', 'dragon')
+  state.set('windowMode', 'dark')
+  expect(await drawn($, 66, 'terminal')).toBe(before)
+})
+
+test('the theme menu saves a theme, and Auto, Light and Dark are offered in every one', { options: { panels: ALL } }, async ($, on) => {
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 'theme' } }) as never)
+  const { store } = await started($, on, SAVED)
+  await $.command.run({ command: 'hivemind', args: 'theme classic' } as never)
+  const keys = async () => nodesIn(await $.ui.render(PANE(66, 'desktop'))).map(n => n.props?.key)
+  const looks = ['look-auto', 'look-light', 'look-dark']
+  expect((await keys()).filter(key => looks.includes(String(key)))).toEqual(looks)
+
+  await $.ui.select({ plugin: 'hivemind', key: 'theme', value: 'dragon' } as never)
+  expect(store.get('theme')).toBe('dragon')
+  expect((await keys()).filter(key => looks.includes(String(key)))).toEqual(looks)
+})
+
+// The app paints a floating box over its brothers, save one that holds a floating box itself, and it centers a picture in a row.
+test('no panel is hidden by what a theme puts behind it', { options: { panels: ALL } }, async ($, on) => {
+  const { state } = await started($, on, SAVED)
+  state.set('theme', 'dragon')
+  state.set('windowMode', 'dark')
+  const floats = (node: Drawn | undefined) => node?.props?.position === 'absolute'
+  const framed = nodesIn(await $.ui.render(PANE(66, 'desktop'))).filter(node => floats((node.children as Drawn[] | undefined)?.[0]))
+  expect(framed.length).toBeGreaterThan(5)
+
+  for (const { children } of framed) {
+    const [behind, panel] = children as Drawn[]
+    expect(behind?.props?.flexDirection).toBe('column')
+    expect((panel?.children as Drawn[]).some(floats)).toBe(true)
+  }
+})
+
+test('every theme draws any share', () => {
+  for (const name of THEME_NAMES) {
+    const { art } = THEMES[name]('light')
+
+    for (const share of [-1, 0, 0.5, 1, 3, NaN]) {
+      const drawings = [40, 300].flatMap(width => [
+        art.bar(width, share, { isHot: false, isMoving: true, pace: share }), art.level(width, share), art.speed?.(width, share) ?? '',
+        ...['running', 'done', 'failed', 'stopped'].map(state => art.helper(width, share, share, state)),
+      ])
+      for (const source of drawings) expect(source).not.toMatch(/NaN|undefined|Infinity|(?:width|height|r)="-/)
+    }
+  }
 })

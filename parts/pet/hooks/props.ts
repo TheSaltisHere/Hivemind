@@ -1,9 +1,15 @@
 // Things the scenes share: hats, ropes, sparks, and the little ones.
+import { LINE } from './figure'
+import type { Outfit } from './outfits/outfit'
 import { BLUE, BLUSH, DARK, GOLD, GREEN, GREY, LIGHT, RED, SHADE, WHITE, WOOD, beat } from './pixels'
 import type { At, Pixel } from './pixels'
 
-export function little(small: At): Pixel[] {
+/** One of the little ones; in a theme with a dark line round it and the theme's own mark. */
+export function little(small: At, outfit?: Outfit): Pixel[] {
   return [
+    ...(outfit === undefined ? [] : [small(0.5, -0.5, 9, 8, LINE), small(-0.5, 2.5, 11, 3, LINE), small(1.5, 7, 2, 2.5, LINE), small(6.5, 7, 2, 2.5, LINE)]),
+    // What it wears has the line too, or a pale horn is lost on a light window.
+    ...(outfit?.mark ?? []).filter(({ h }) => h > 1).map(({ x, y, w, h }) => small(x - 0.5, y - 0.5, w + 1, h + 1, LINE)),
     small(2, 7, 1, 2, SHADE),
     small(7, 7, 1, 2, SHADE),
     small(0, 3, 10, 2),
@@ -11,6 +17,7 @@ export function little(small: At): Pixel[] {
     small(1, 0, 8, 0.7, LIGHT),
     small(2.6, 2, 1, 2, DARK),
     small(6.4, 2, 1, 2, DARK),
+    ...(outfit?.mark ?? []).map(({ x, y, w, h, color }) => small(x, y, w, h, color)),
   ]
 }
 

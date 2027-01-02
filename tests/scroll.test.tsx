@@ -2,15 +2,17 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import { THEME_NAMES } from '../parts/themes'
+
 // The dashboard pane on a desktop: scrolling it draws the same panel again, and no picture in it can change its height.
 const SITE = { plugin: 'hivemind', viewport: { columns: 100, rows: 30 }, surface: 'desktop' }
 const PANE = { ...SITE, component: 'Pane', requestId: 'flightdeck', props: { bodyColumns: 60, bodyRows: 40, placement: 'dock' } }
 const TITLES = ['alpha', 'bravo', 'delta', 'echo']
 
 // The same computer as in panel-colors.test.tsx: a session that starts, with the window painted.
-function computer(on: On) {
+function computer(on: On, theme: string) {
   const clock = mock.clock(on, { now: 10_000 })
-  const store = new Map<string, unknown>()
+  const store = new Map<string, unknown>([['theme', theme]])
   on('session.cwd', () => ({ value: '/work' }))
   on('session.start', () => ({ cwd: '/work' }))
   on('env.get', () => ({ value: undefined }))
@@ -55,12 +57,8 @@ function picturesIn(node: unknown, parent?: Node): { alt: string; parent: Node |
   return picturesIn(children ?? [], node as Node)
 }
 
-test('scrolling the dashboard draws the same panel again, with no picture that can change its height', async ($, on) => {
-  const { clock } = computer(on)
-  const started = $.session.start(start)
-  await clock.advance(1000)
-  await started
-
+// Four agents come and go, a command runs, and a little time passes.
+async function work($: Engine, clock: { advance: (ms: number) => Promise<void> }) {
   for (const title of TITLES) {
     await $.agent.spawn({ subagentType: 'general-purpose', name: 'worker', description: title } as never)
     // One after another, so that their bars move along the axis as time goes on.
@@ -69,6 +67,15 @@ test('scrolling the dashboard draws the same panel again, with no picture that c
   }
   await $.tool.call({ tool: 'Bash', command: 'npm test', tool_use_id: 'c1' } as never)
   await clock.advance(5000)
+}
+
+test('scrolling the dashboard draws the same panel again, with no picture that can change its height', async ($, on) => {
+  const { clock } = computer(on, 'classic')
+  const started = $.session.start(start)
+  await clock.advance(1000)
+  await started
+
+  await work($, clock)
 
   const top = await drawn($, 0)
   await clock.advance(5000)
@@ -78,11 +85,33 @@ test('scrolling the dashboard draws the same panel again, with no picture that c
   // as tall in that moment; without it, a scroll near the end is pulled back up.
   for (const pane of [top, down]) {
     const pictures = picturesIn(JSON.parse(pane))
-    expect(pictures.map(p => p.alt)).toEqual([expect.stringContaining('1 action')])
-    expect(pictures.map(p => [p.parent?.type, p.parent?.props])).toEqual([['Box', { flexDirection: 'column', height: 3, flexShrink: 0 }]])
+    expect(pictures.some(p => p.alt.includes('1 action'))).toBe(true)
+    expect(loose(JSON.parse(pane))).toEqual([])
   }
   // (b) every agent is in both trees, so the pane is not empty
   for (const title of TITLES) {
     expect([title, top.includes(`"${title}"`), down.includes(`"${title}"`)]).toEqual([title, true, true])
   }
 })
+
+// Pictures whose taking out would change a height: neither laid over the panel nor in a box as tall as it is told to be.
+function loose(node: unknown, isHeld = false): unknown[] {
+  if (node === null || typeof node !== 'object') return []
+  if (Array.isArray(node)) return node.flatMap(n => loose(n, isHeld))
+  const { type, props = {}, children } = node as Node
+  if (type === 'Svg') return isHeld ? [] : [props.alt]
+  return loose(children ?? [], isHeld || props.position === 'absolute' || typeof props.height === 'number')
+}
+
+for (const theme of THEME_NAMES) {
+  test(`${theme}: no picture can change the panel's height`, async ($, on) => {
+    const { clock } = computer(on, theme)
+    const started = $.session.start(start)
+    await clock.advance(1000)
+    await started
+    await work($, clock)
+    const pane = await drawn($, 0)
+    expect(picturesIn(JSON.parse(pane)).length > 5).toBe(true)
+    expect(loose(JSON.parse(pane))).toEqual([])
+  })
+}

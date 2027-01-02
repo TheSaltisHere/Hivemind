@@ -20,6 +20,28 @@ export type SkinSlot =
   | 'err'
   | 'warn'
 
+// The themes there are. Classic is the look Hivemind began with.
+export type ThemeName =
+  | 'classic'
+  | 'retro'
+  | 'dragon'
+  | 'ninja'
+  | 'night-hero'
+  | 'iron-king'
+  | 'star-map'
+  | 'departures'
+  | 'tape-deck'
+  | 'honeycomb'
+  | 'blueprint'
+  | 'campfire'
+  | 'woodblock'
+  | 'cross-stitch'
+  | 'comic'
+  | 'noodle-bar'
+  | 'night-race'
+  | 'potion-lab'
+  | 'street-art'
+
 // What /skin and the settings pane change. `skin` is a skin's name, or 'off'.
 export type Prefs = {
   skin: string
@@ -269,7 +291,15 @@ export type PetProps = {
   helpers: Helper[] // the agents of the session, each with a little one of its own
   columns: number // of the stage the pet moves on
   isLight: boolean // the window behind the pet
+  theme?: ThemeName | undefined // whose outfit it wears; none while the app has its own colors
 }
+
+/** One of the things the pet brings in a theme, and where it goes: `right` is how far its right end is from the stage's, `head` how high
+ * the pet holds it, on its head or its hat. In pixels. */
+export type Spot = { thing: number; right: number; w: number; h: number; head: number }
+
+/** What the pet has set down beside it. `drop` is what it let go of, so far `up` from the floor. Each word of it has an `id` of its own. */
+export type Brought = { id: number; things: Spot[]; drop?: Spot & { up: number } }
 
 /** Points earned for real work, kept across sessions, and what they were earned for. */
 export type Score = { xp: number; tests: number; commits: number; merges: number }
@@ -302,6 +332,8 @@ declare module 'claude-code' {
       // The person's choice for the window, and what the window part painted: null while the app has its own colors.
       look: 'auto' | 'light' | 'dark'
       windowMode: 'light' | 'dark' | null
+      // The theme painted on the window: null while the app has its own colors.
+      theme: ThemeName | null
       // Whether Hivemind is off, as the saved switch says: null until it is read.
       isOff: boolean | null
       images: StateFamily<boolean>
@@ -336,6 +368,7 @@ declare module 'claude-code' {
       won: Won
       stuck: Stuck
       crew: Helper[]
+      brought: Brought | null
 
       score: Score
       limitSign: LimitSign

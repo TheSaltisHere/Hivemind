@@ -71,39 +71,21 @@ test('a late return of an earlier run does not end the call of the agent that ru
   expect(greens > 0).toBe(true)
 })
 
-test('settled: seats hold through a short wobble, give way after 1.5 s, come back after 3 s', () => {
-  // Asked alternately for 1 and 4 seats every 8 ticks: the room never changes.
-  let room: Room | undefined = { seats: 4, less: 0, more: 0 }
-  const seen = new Set<number>()
-  for (let i = 0; i < 240; i += 1) {
-    room = settled(room, Math.floor(i / 8) % 2 === 0 ? 1 : 4, 4)
-    seen.add(room.seats)
+test('settled: the seats keep their room through a short wobble, give way after 1.5 s, spread again after 3 s', () => {
+  const after = (start: Room | undefined, lows: number[]) => {
+    const seen: number[] = []
+    let room = start
+    for (const low of lows) seen.push((room = settled(room, low)).low)
+    return seen
   }
-  expect([...seen]).toEqual([4])
-
-  // Asked steadily for 1: 4 seats for 11 ticks, 1 from the 12th.
-  room = { seats: 4, less: 0, more: 0 }
-  const down: number[] = []
-  for (let i = 0; i < 12; i += 1) {
-    room = settled(room, 1, 4)
-    down.push(room.seats)
-  }
-  expect(down.slice(0, 11).every(s => s === 4)).toBe(true)
-  expect(down[11]).toBe(1)
-
-  // Then asked steadily for 4: 1 seat for 23 ticks, 4 at the 24th.
-  const up: number[] = []
-  for (let i = 0; i < 24; i += 1) {
-    room = settled(room, 4, 4)
-    up.push(room.seats)
-  }
-  expect(up.slice(0, 23).every(s => s === 1)).toBe(true)
-  expect(up[23]).toBe(4)
-
-  // The window fits only 2 at all: 2 at once, though 4 were there.
-  expect(settled({ seats: 4, less: 0, more: 0 }, 4, 2).seats).toBe(2)
-  // Nothing before: the asked seats at once.
-  expect(settled(undefined, 3, 4).seats).toBe(3)
+  const [wide, narrow] = [{ low: 14, less: 0, more: 0 }, { low: 200, less: 0, more: 0 }]
+  // Text comes and goes every 8 ticks: nothing changes.
+  expect(new Set(after(wide, Array.from({ length: 240 }, (_, i) => (Math.floor(i / 8) % 2 === 0 ? 200 : 14))))).toEqual(new Set([14]))
+  // Text that stays is made room for at the 12th tick, and the room is taken back at the 24th without it.
+  expect(after(wide, Array(12).fill(200))).toEqual([...Array(11).fill(14), 200])
+  expect(after(narrow, Array(24).fill(14))).toEqual([...Array(23).fill(200), 14])
+  // Nothing before, or a room saved by an earlier version: at once.
+  expect([after(undefined, [80]), after({ seats: 3, less: 0, more: 0 } as never, [80])]).toEqual([[80], [80]])
 })
 
 test('with the window unfocused and an agent at work, the pet directs it; its little ones go on', async ($, on) => {

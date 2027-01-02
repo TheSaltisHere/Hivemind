@@ -2,9 +2,12 @@ import { expect, test } from 'claude-code/testing'
 
 import { splitBlocks } from '../parts/skins/hooks/blocks'
 import type { Block } from '../parts/skins/hooks/blocks'
+import { DEFAULT_PREFS } from '../parts/skins/hooks/command'
 import { fenceDiff, newOnly } from '../parts/skins/hooks/diff-fence'
 import { FENCE, splitReply } from '../parts/skins/hooks/markdown'
 import type { Code, Table } from '../parts/skins/hooks/markdown'
+import { inlineMath, linear, parseTex } from '../parts/skins/hooks/math'
+import { replySegments } from '../parts/skins/hooks/reply'
 import { tableMarkdown } from '../parts/skins/hooks/rows'
 import { foldLines, outputLines } from '../parts/skins/hooks/svg-terminal'
 import { usageSvg } from '../parts/skins/hooks/svg-usage'
@@ -87,27 +90,17 @@ test('a paragraph of 2,000 lines is read in under 500 ms', () => {
   expect(blocks[0]?.kind === 'paragraph' && blocks[0].lines).toHaveLength(2000)
 })
 
-// Several files in one fence: each file's header lines are not changes.
-test('two files with diff lines are two hunks, each with only its own changes', () => {
+// Several files in one fence: one name would be wrong, so the fence stays a code block.
+test('two files with diff lines are left a code block', () => {
   const diff = fenceDiff(['diff --git a/a.txt b/a.txt', 'index 111..222 100644', '--- a/a.txt', '+++ b/a.txt', '@@ -1 +1 @@', '-a', '+b', 'diff --git a/c.txt b/c.txt', 'index 333..444 100644', '--- a/c.txt', '+++ b/c.txt', '@@ -1 +1 @@', '-c', '+d'].join('\n'))
 
-  expect(diff?.hunks.map(hunk => hunk.lines)).toEqual([
-    ['-a', '+b'],
-    ['-c', '+d'],
-  ])
-  expect(diff && newOnly(diff)).toBe('b\nd')
-  expect(diff?.path).toBe('')
+  expect(diff).toBeNull()
 })
 
-test('two files without diff lines are two hunks too', () => {
+test('two files without diff lines are left a code block too', () => {
   const diff = fenceDiff(['--- a', '+++ b', '@@ -1 +1 @@', '-a', '+b', '--- c', '+++ d', '@@ -1 +1 @@', '-c', '+d'].join('\n'))
 
-  expect(diff?.hunks.map(hunk => hunk.lines)).toEqual([
-    ['-a', '+b'],
-    ['-c', '+d'],
-  ])
-  expect(diff && newOnly(diff)).toBe('b\nd')
-  expect(diff?.path).toBe('')
+  expect(diff).toBeNull()
 })
 
 test('one file keeps its path', () => {
@@ -175,4 +168,28 @@ test('a very long run of backticks is read in time', () => {
   }
 
   expect(took < 300).toBe(true)
+})
+
+test('shell variables in braces are not read as a formula', () => {
+  expect(inlineMath('Set ${HOME_DIR}/${USER} first')).toBe('Set ${HOME_DIR}/${USER} first')
+  expect(inlineMath('cd ${BUILD_DIR}/${TARGET}')).toBe('cd ${BUILD_DIR}/${TARGET}')
+  expect(inlineMath('so $x_1$ here')).not.toBe('so $x_1$ here')
+})
+
+test('TeX names that an object inherits read as plain text, without a throw', () => {
+  expect(() => inlineMath('so $\\constructor$ here')).not.toThrow()
+  expect(() => inlineMath('$\\toString x$')).not.toThrow()
+  expect(() => parseTex('\\begin{constructor} a \\end{constructor}')).not.toThrow()
+  expect(() => parseTex('\\mathbb{x}\\valueOf')).not.toThrow()
+  expect(inlineMath('so $\\constructor$ here')).toContain('constructor')
+})
+
+test('a terminal reply past the markdown cap is left to Claude Code, in under 500 ms', () => {
+  // Long lines of words with bold that is never closed are what took seconds to read.
+  const text = `${'word 1 2 3 file.ts **x '.repeat(400)}\n`.repeat(8)
+  const started = performance.now()
+  const segments = replySegments(text, DEFAULT_PREFS, 'terminal')
+
+  expect(performance.now() - started).toBeLessThan(500)
+  expect(segments).toBeNull()
 })

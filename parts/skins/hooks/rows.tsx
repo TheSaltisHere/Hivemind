@@ -182,16 +182,21 @@ function stack(look: Look, line: ReturnType<Ui['Text']>) {
   )
 }
 
+// The color of a row that a theme draws: its own, unless a call failed or was stopped. None for a row no theme draws.
+const markHue = (look: Look, calls: readonly Call[]): string | undefined =>
+  look.skin.mark !== undefined && calls.some(call => call.isErrored || call.isInterrupted) ? status(look, calls).color : look.skin.mark?.hue
+
 // On a surface with vector icons, the icon leads the row in place of the status glyph.
 function iconRow(look: Look, Svg: SvgElement, kind: Kind, calls: readonly Call[], line: ReturnType<Ui['Text']>) {
   const { Box } = look.ui
-  const { color } = status(look, calls)
+  const { mark } = look.skin
   // Calm keeps a running icon still.
-  const source = toolIcon(kind, color, look.prefs.calm === null && calls.some(call => call.isRunning))
+  const isMoving = look.prefs.calm === null && calls.some(call => call.isRunning)
+  const source = mark === undefined ? toolIcon(kind, status(look, calls).color, isMoving) : mark.draw(markHue(look, calls)!, isMoving)
 
   return (
     <Box flexDirection="row" columnGap={1} alignItems="center">
-      <Svg source={source} alt={kind} width={16} height={16} />
+      <Svg source={source} alt={kind} width={16} height={mark === undefined ? 16 : 20} />
       {line}
     </Box>
   )
@@ -206,7 +211,7 @@ export function toolRow(look: Look, call: Call, kind: Kind, target: string, meta
   if (look.svg !== undefined) {
     const line = (
       <Text wrap="truncate-end">
-        <Text color={palette[kind]} bold>
+        <Text color={markHue(look, [call]) ?? palette[kind]} bold>
           {label}
         </Text>
         <Text color={targetColor}>{`  ${target}`}</Text>

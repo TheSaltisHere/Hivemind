@@ -20,6 +20,7 @@ export type Body = {
   eyes?: Eyes | undefined
   gaze?: [number, number]
   behind?: Pixel[]
+  hat?: Pixel[] // over everything it wears; a theme's outfit has its own
   front?: Pixel[]
 }
 
@@ -28,6 +29,13 @@ export const GRID_W = 56
 export const GRID_H = 44
 export const PIXEL_W = 0.25 // of a character cell's width
 export const PIXEL_H = 0.1 // of its height
+
+/** Where a pixel lies on the stage, in cells. To the thousandth: the app takes a drawing of up to 100,000 characters, and long numbers fill it. */
+export const placeOf = ({ x, y, w, h }: Pixel) => {
+  const [left = 0, top = 0, width = 0, height = 0] = [x * PIXEL_W, y * PIXEL_H, w * PIXEL_W, h * PIXEL_H].map(value => Math.round(value * 1000) / 1000)
+
+  return { left, top, width, height }
+}
 export const COLUMNS = GRID_W * PIXEL_W
 
 export const CLAY = '#d97757'

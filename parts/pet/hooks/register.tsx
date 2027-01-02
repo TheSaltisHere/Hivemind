@@ -4,9 +4,10 @@ import type { EngineInterface, Register } from 'claude-code'
 import { limitOf } from '../../flightdeck/hooks/core'
 import { isOff } from '../../switch/state'
 import { changeSaved } from '../../progress/saved'
-import type { Doing, Helper, LimitSign, PetProps, Stuck, Won, Work } from '../../../types'
+import type { Brought, Doing, Helper, LimitSign, PetProps, Stuck, Won, Work } from '../../../types'
 import { NO_SCORE, levelOf } from '../../progress/score'
 import { STAGE_ROWS } from './moves'
+import { OUTFITS } from './outfits'
 import { COLUMNS } from './pixels'
 import { asking } from './portrait'
 import { WARN_AT, dueLimit, isSameWindow, signLines, spentUntil } from './sign'
@@ -16,7 +17,10 @@ import { actedOut, amid, backgroundWork, commandOf, conflictAfter, draftOf, isBr
 const ended = atom({ plugin: 'hivemind', key: 'ended' } as const, { count: 0, isGood: true })
 const doing = atom({ plugin: 'hivemind', key: 'doing' } as const, { count: 0, work: 'thinking', isOver: true } as Doing)
 const won = atom({ plugin: 'hivemind', key: 'won' } as const, { count: 0, win: 'trophy' } as Won)
+const theme = atom({ plugin: 'hivemind', key: 'theme' } as const, null)
 const stuck = atom({ plugin: 'hivemind', key: 'stuck' } as const, { count: 0, isOn: false } as Stuck)
+// What the pet has brought out while it rests: the pet says so, and the drawing beside it shows it.
+const broughtOut = atom({ plugin: 'hivemind', key: 'brought' } as const, null)
 // Each running agent's little one: the work it does now, and how it ended once it is over.
 export const crew = atom({ plugin: 'hivemind', key: 'crew' } as const, [] as Helper[])
 // The usage limit sign: a count that moves with each new one, the count last shown in full, and the limit it is for.
@@ -509,7 +513,12 @@ export const register: Register = on => {
   // The pet has held its sign up in full: it counts as shown, and its window is saved as warned of. A count that has moved
   // on since is not shown. Never throws.
   on('ui.message', { component: 'BesidePrompt', element: 'pet' }, async ($, e, next) => {
-    const shown = (e.data as { shown?: unknown } | null)?.shown
+    const { shown, brought } = (e.data ?? {}) as { shown?: unknown; brought?: Brought }
+
+    if (brought !== undefined) {
+      await update($, broughtOut, () => brought).catch(() => undefined)
+    }
+
     const sign = signOf(await read($, limitSign).catch(() => undefined))
 
     if (typeof shown === 'number' && sign.limit !== null && sign.count === shown && sign.shown !== shown) {
@@ -552,6 +561,9 @@ export const register: Register = on => {
       isLight: (await read($, windowMode)) === 'light',
     }
 
+    const name = await read($, theme)
+    if (name !== null) props.theme = name
+
     // Left out when nothing waits: a prop holds no undefined.
     if (sign !== undefined) props.sign = sign
 
@@ -564,6 +576,11 @@ export const register: Register = on => {
     // A cell of no width takes no room; the pet floats from it, standing on the message box.
     return (
       <Box width={0}>
+        {name === null ? null : (
+          <Box position="absolute" anchor="above" right={1}>
+            <Client key={`beside-${name}`} module="./beside.tsx" props={{ theme: name, columns, brought: await read($, broughtOut) }} width={columns} height={STAGE_ROWS} />
+          </Box>
+        )}
         <Box position="absolute" anchor="above" right={1}>
           <Client key="pet" module="./pet.tsx" props={props} width={columns} height={STAGE_ROWS} />
         </Box>
@@ -581,10 +598,11 @@ export const register: Register = on => {
 
     const { Box, Svg } = $.ui.resolve(e)
     const isLight = (await read($, windowMode)) === 'light'
+    const name = await read($, theme)
 
     return (
       <Box flexDirection="column">
-        <Svg source={asking(isLight)} alt="The pet asks you a question" />
+        <Svg source={asking(isLight, name === null ? undefined : OUTFITS[name])} alt="The pet asks you a question" />
         {theirs}
       </Box>
     )

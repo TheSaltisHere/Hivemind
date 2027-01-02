@@ -2,6 +2,8 @@
 import { EXTRAS } from '../../progress/score'
 import { BEHIND, COSTUMES } from './costumes'
 import { extras } from './extras'
+import { ELBOW, figure, outlined, snap } from './figure'
+import type { Outfit } from './outfits/outfit'
 import { signPixels } from './sign'
 import { BLUSH, CLAY, DARK, FLOOR, GRID_H, GRID_W, LEFT, LIGHT, SHADE, WHITE, beat, clip, maker } from './pixels'
 import type { At, Body, Eyes, Pixel, Pose } from './pixels'
@@ -14,6 +16,7 @@ import { little } from './props'
 type Look = {
   pose: Pose; tick: number; helpers: number; gaze: number; body?: Body | undefined; dress?: Pose | undefined; steps?: number | undefined
   level?: number | undefined; sign?: [string, string] | undefined
+  outfit?: Outfit | undefined // what a theme dresses it in, in place of the costumes of its scenes unless it is plain
 }
 
 // The poses the earned things are worn in: the ones with no costume of their own.
@@ -25,11 +28,12 @@ const WEARS: ReadonlySet<Pose> = new Set<Pose>([
 const CROWN_LEVEL = EXTRAS.find(extra => extra.name === 'crown')?.level ?? Infinity
 
 /** What to draw at a tick, counted from when the pose began. */
-export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose, steps, level, sign }: Look): Pixel[] {
+export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose, steps, level, sign, outfit }: Look): Pixel[] {
   const own = POSES[pose](tick, maker(LEFT, FLOOR))
   // With a book it walks as it reads; any other posture replaces the scene's.
   const body = posture === undefined ? own : dress === 'reading' ? { ...own, ...posture } : posture
-  const { dx = 0, lift = 0, sink = 0, arms = [0, 0], legs = [0, 0], turn = 0, behind = [], front = [] } = body
+  const { arms = [0, 0], legs = [0, 0], turn = 0, behind = [], hat = [], front = [] } = body
+  const [dx, lift, sink] = [body.dx ?? 0, body.lift ?? 0, body.sink ?? 0].map(value => (outfit === undefined ? value : snap(value))) as [number, number, number]
   const at = maker(LEFT + dx, FLOOR - lift + sink)
   const isBlinking = tick % 36 >= 34
   const eyes = body.eyes ?? (isBlinking ? 'shut' : 'open')
@@ -37,7 +41,30 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
   const isWorn = level !== undefined && WEARS.has(dress)
   const isCrowned = isWorn && (level ?? 0) >= CROWN_LEVEL
 
-  const figure = [
+  if (outfit !== undefined) {
+    const isHolding = dress === 'thinking' && (outfit.isBreath !== true || tick % 32 >= 16)
+    // Where a scene moves the pet over to its right, it all moves back, so that a wing or a brim is not cut off at the end of the stage.
+    const aside = Math.max(0, dx - 12 + ELBOW)
+    const worn = level !== undefined && isWorn ? extras(at, level, outfit.crown) : []
+    const isPlain = outfit.isPlain === true
+    const dressed = [
+      ...(isPlain ? outlined(BEHIND[dress]?.(at, tick, arms) ?? []) : []),
+      ...figure(outfit, LEFT + dx + 4, FLOOR - lift + sink, body, eyes, [gazeX, gazeY], isHolding),
+      ...(isPlain ? outlined(fine(COSTUMES[dress]?.(at, tick, arms) ?? [])) : []),
+      ...outlined(worn),
+    ]
+
+    return [
+      ...outlined(behind),
+      ...(body.isAway === true ? [] : dressed.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
+      // An arm that a scene holds up is shaded as the pet is.
+      ...outlined((isPlain ? [...hat, ...front] : front).flatMap(pixel => (pixel.color === CLAY ? fine([pixel]) : [pixel]))),
+      ...(pose === 'limit' && sign !== undefined ? signPixels(at, sign) : []),
+      ...friends(helpers, steps ?? tick, at, 17, outfit),
+    ].map(pixel => ({ ...pixel, x: pixel.x - aside })).filter(pixel => pixel.y + pixel.h > 0)
+  }
+
+  const plain = [
     ...(BEHIND[dress]?.(at, tick, arms) ?? []),
     ...[6, 10].map(x => at(x, 15, 2, 5 - legs[0] - sink, SHADE)),
     ...[20, 24].map(x => at(x, 15, 2, 5 - legs[1] - sink, SHADE)),
@@ -55,7 +82,8 @@ export function sprite({ pose, tick, helpers, gaze, body: posture, dress = pose,
 
   return [
     ...behind,
-    ...(body.isAway === true ? [] : figure.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
+    ...(body.isAway === true ? [] : plain.map(pixel => turned(pixel, turn, LEFT + dx + 16, FLOOR - lift + 10))),
+    ...hat,
     ...front,
     ...(pose === 'limit' && sign !== undefined ? signPixels(at, sign) : []),
     ...friends(helpers, steps ?? tick, at, COSTUMES[dress] === undefined && !isCrowned ? 9 : 17),
@@ -118,11 +146,11 @@ function face(eyes: Eyes, x: number, y: number, at: At): Pixel[] {
 }
 
 /** Little ones for the helper agents at work: one at the pet's side, one on its head. */
-function friends(count: number, tick: number, at: At, above: number): Pixel[] {
+function friends(count: number, tick: number, at: At, above: number, outfit?: Outfit): Pixel[] {
   const spots = [
     maker(0, GRID_H - 9 - beat(tick, 3)),
     (x: number, y: number, w: number, h: number, color = CLAY) => at(11 + x, y - above + beat(tick + 2, 3), w, h, color),
   ]
 
-  return spots.slice(0, count).flatMap(little)
+  return spots.slice(0, count).flatMap(spot => little(spot, outfit))
 }
